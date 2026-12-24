@@ -1,0 +1,98 @@
+# Wonders
+
+Inglizcha, o'zbekcha va ruscha lug'at sayti: qidiruv, tarjimon, mavzular, mashqlar, daraja bo'yicha safar. Reklamasiz, kompyuterning o'zida yoki Vercel'da ishlaydi. Premium hamma uchun ochiq: paketni tanlagan odamga «Siz allaqachon Premium'dasiz» deyiladi, to'lov yo'q.
+
+## Ishga tushirish
+
+`Wonders.cmd` faylini ikki marta bosing. Birinchi safar u kerakli paketlarni o'rnatadi (internet kerak) va saytni yig'adi, keyin brauzerda http://localhost:3000 ochiladi. To'xtatish uchun qora oynani yoping.
+
+Kerak: Node.js 24 yoki yangiroq.
+
+## Internetga joylash (GitHub va Vercel)
+
+Loyiha tayyor, sozlash shart emas. Kerak: GitHub hisobi va vercel.com da bepul hisob (GitHub orqali kiriladi).
+
+1. **GitHub.** Loyiha papkasida: `gh repo create wonders --private --source . --push` (yopiq ombor ochadi va yuklaydi, 90 MB atrofida).
+2. **Vercel.** https://vercel.com/new ni oching, `wonders` omborini tanlang, «Deploy» ni bosing. Ombor ko'rinmasa, «Adjust GitHub App Permissions» orqali unga ruxsat bering. Bir necha daqiqada `https://...vercel.app` manzil chiqadi.
+3. **Ixtiyoriy: Google kaliti.** https://aistudio.google.com/apikey da bepul kalit oching. Vercel'da loyiha, Settings, Environment Variables: nomi `GEMINI_API_KEY`, qiymati kalit. Keyin Deployments, oxirgi joylash, «Redeploy». Kalitni kodga yoki chatga yozmang.
+
+Keyingi o'zgarishlar `git push` dan keyin o'zi joylanadi.
+
+| Imkoniyat | Kalitsiz | `GEMINI_API_KEY` bilan |
+| --- | --- | --- |
+| So'z qidiruvi, so'z sahifalari, tarjimon, qoidalar, mashqlar, rasmdan o'qish | ishlaydi | ishlaydi |
+| Ovoz bilan yozish | brauzerning o'z xizmati yozadi (Chrome yoki Edge), har safar bitta til | Gemini yozadi: inglizcha, ruscha, o'zbekcha, aralash ham |
+| Ustoz javoblari | ichki yordamchi | istalgan savolga Gemini |
+| Ustoz ovozi | Microsoft ovozlari, javob bermasa qurilma ovozi | o'zbekchani Gemini o'qiydi |
+
+Bilib qo'ying:
+
+- Kompyuterdagi diktofon modeli (1,6 GB) Vercel'ning bepul tarifiga mos emas, shuning uchun u yerda ovozni brauzer yoki Gemini yozadi.
+- Baza GitHub'ga sig'ishi uchun `data/db/` da siqilgan bo'laklarda turadi (56 MB). Sayt yig'ilishidan oldin `npm run unpack` uni o'zi yig'adi. `data/wonders.db` ni qayta yasasangiz, `npm run pack` qiling va bo'laklarni ham yuklang.
+- Vercel'ning bepul (Hobby) tarifi shaxsiy, notijorat saytlar uchun. Oylik chegarasi bor (4 soat protsessor vaqti, 1 million so'rov); tugasa, sayt keyingi davrgacha to'xtashi mumkin.
+- Google'ga bir kishi kuniga 300 ta ovozli gap va 40 ta xabar yubora oladi (`lib/limit.ts`). Hisob har bir server nusxasida alohida yuradi, shuning uchun bu taxminiy chegara.
+
+## Mikrofon va kamera
+
+Brauzer ularni faqat http://localhost:3000 da yoki https manzilda yoqadi.
+
+Ovozni yozuvga saytning o'zi aylantiradi, internet va kalit kerak emas, ovoz kompyuterdan chiqmaydi. Model: GigaAM-Multilingual v2 (Sber, MIT litsenziyasi). U o'zbekcha, ruscha va inglizchani bir gapda aralash eshitadi; sayt sonlarni raqamga aylantiradi («yuz foiz» o'rniga 100%) va inglizcha so'zlarni asl yozuvida qoldiradi. Yangi kompyuterda bir marta `npm run ear` ni ishga tushiring (790 MB yuklanadi). Loyiha sekin diskda bo'lsa, model tez diskka, `C:\Users\<ism>\.wonders\ear` papkasiga tushadi (1,6 GB). Model bo'lmasa, Chrome yoki Edge'ning o'z xizmati yozadi.
+
+## Telefonda ochish
+
+Avval `Wonders.cmd`, keyin `Telefon.cmd` ni oching. Oynada ikkita havola chiqadi, telefon shu Wi-Fi da bo'lsin:
+
+- `https://...:3443`: mikrofon, kamera va jonli suhbat ishlaydi. Sertifikatni shu kompyuter o'zi yasagani uchun telefon birinchi safar ogohlantiradi: «Qo'shimcha», keyin «Saytga o'tish» ni bosing.
+- `http://...:3001`: ogohlantirishsiz, lekin mikrofonsiz. Klaviaturadagi mikrofon bilan yozsa bo'ladi.
+
+Sertifikat va kalit `data/phone/` da turadi, uni hech kimga bermang.
+
+## Jonli suhbat va ustoz ovozi
+
+`/tutor` sahifasida «Jonli suhbat»: ustoz tinglaydi, ovoz bilan javob beradi, his-tuyg'usini ko'rsatadi va yana tinglaydi. Ovoz «Ustoz ovozi» tugmasidan yoki sozlamalardan tanlanadi.
+
+Ikki bot bor. Qiz bot Madina, Lola va Nilufar ovozida, o'g'il bot Sardor, Ali va Botir ovozida gapiradi. Bot almashsa, ovoz ham, saytdagi ustoz rasmi va jonli 3D ustoz ham almashadi. Hammasi uch tilda gapiradi. Ovozni Microsoft Edge'ning o'qib berish xizmati yasaydi (`msedge-tts` kutubxonasi):
+
+- kalit kerak emas, internet kerak. O'qiladigan matn Microsoft serveriga boradi;
+- bu Edge brauzerining xizmati, boshqa dasturlar uchun rasmiy kafolat yo'q. U o'chib qolsa, qurilmaning o'z ovozi o'qiydi;
+- o'zbek tilida so'zlovchi ovozlar ikkita (Madina va Sardor), qolgan to'rttasi shu ikkisidan ozgina o'zgartirib yasalgan. O'zgartirish kuchli bo'lsa, ovoz sun'iy chiqadi, `lib/readers.ts` dagi sonlar o'lchab tanlangan;
+- `Kalit.cmd` orqali bepul Google kaliti qo'yilsa, o'zbekchani Gemini 3.8 Flash TTS o'qiydi. Uning kunlik bepul ulushi tugasa, Madina va Sardor davom ettiradi;
+- aytilgan gaplar `data/voice/` da saqlanadi, ikkinchi safar darrov yangraydi. Papkani bemalol o'chirsa bo'ladi.
+
+## AI ustoz
+
+`/tutor` sahifasi uch xil ishlaydi. Claude ulangan bo'lsa u, bo'lmasa Google, ikkalasi ham bo'lmasa ichki yordamchi javob beradi:
+
+1. **Ichki yordamchi (hozir yoqilgan).** Til savollariga sayt lug'ati va qoidalaridan, hisob va sanaga o'zi, boshqa savollarga Vikipediyadan javob beradi (manbasini ko'rsatadi). Kalit kerak emas.
+2. **Google Gemini (bepul kalit).** Istalgan savolga erkin javob beradi va o'zbekchani o'z ovozida o'qiydi. `Kalit.cmd` ni ikki marta bosing: u kalit olinadigan sahifani ochadi va kalitni shu kompyuterda (`data/google.json`) saqlaydi. Bepul tarifda yozganlaringizni Google o'z mahsulotlarini yaxshilash uchun ishlatishi mumkin.
+3. **Claude.** Istalgan savolga erkin javob beradi. Buning uchun pullik Claude Console hisobi kerak (claude.ai obunasidan alohida):
+   - `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
+   - `npm run tutor`, keyin saytni qayta yoqing.
+   - Qaytarish: `npm run tutor -- off`. Bu Anthropic'dagi suhbatlarni ham o'chiradi.
+
+Suhbatni Anthropic serverlari yuritadi (Managed Agents, beta): token puliga sessiya vaqti qo'shiladi, suhbat o'chirilguncha saqlanadi. Sayt bir kundan eski suhbatlarni o'zi o'chiradi. Xarajat chegarasi: bir suhbatga 0,50 dollar, bir kishiga kuniga 40 xabar, butun saytga 400 (`TUTOR_DAILY` bilan o'zgaradi). Chegara tugasa yoki aloqa uzilsa, ichki yordamchi javob beradi.
+
+## Dasturchi uchun
+
+| Buyruq | Vazifasi |
+| --- | --- |
+| `npm run dev` | O'zgartirishlarni darrov ko'rsatadigan rejim |
+| `npm run build`, `npm start` | Tez ishlaydigan yakuniy sayt |
+| `npm test` | Sayt testlari |
+| `npm run typecheck` | Tiplarni tekshirish |
+| `npm run pack`, `npm run unpack` | Bazani GitHub uchun bo'laklarga siqish, qayta yig'ish |
+
+- `data/wonders.db`: tayyor lug'at bazasi.
+- `data/uz/*.txt`, `data/fix/*.txt`, `data/curated.tsv`: qo'lda tuzatsa bo'ladigan tarjimalar. O'zgartirgandan keyin bazani qayta yig'ing (`data/uz/phrases.txt`: kundalik iboralar).
+- `data/names.txt`: Vikilug'at ko'chirmasida yo'q so'zlar: oylar, davlatlar, shaharlar, «depend on», «a lot of». Yangi so'z qo'shish uchun eng qulay joy: `so'z: o'zbekcha = ruscha = inglizcha ma'nosi`.
+- `content/`: mavzular, iboralar, rasmli lug'at. `tenses.ts`: 12 zamon, `grammar.ts` va `more-rules.ts`: qolgan qoidalar va ko'p uchraydigan xatolar (`/grammar` sahifasi va AI ustoz shulardan foydalanadi). `support.ts`: Yordam sahifasining savol-javoblari.
+- `lib/tutor.ts`: ichki yordamchi. `lib/facts.ts`: hisob, sana va Vikipediya. `lib/google.ts`: Google. `lib/agent.ts`: Claude bilan ishlaydigan qism.
+- `lib/robot.ts`, `lib/girl.ts`, `lib/mood.ts`: ikki 3D bot va kayfiyatlari. `/render?look&mood=happy,sorry` ularni rasmga oladi. `lib/speech.ts`: javobni ovozga tayyorlaydi. `lib/voice.ts`, `lib/listen.ts`: gapirish va tinglash. `lib/readers.ts`: ikki bot va olti ovoz. `lib/ear.ts`, `scripts/ear.ts`, `lib/tongues.ts`, `lib/mixed.ts`: diktofon. `lib/write.ts`, `lib/mixed.ts`: aytilgan gapni to'g'ri yozish. `components/LiveTalk.tsx`: jonli suhbat.
+- `public/ocr/`: rasmdagi yozuvni o'qiydigan Tesseract (rasm qurilmadan chiqmaydi).
+- `lib/plans.ts`: Premium paketlarning narxi va muddati. `OPEN = true` turganda Premium hammada ochiq.
+- `lib/models.ts`: saytning 3D buyumlari. O'zgartirgandan keyin `npm run dev` ni ishga tushirib, `/render` sahifasini oching: u buyumlarni katta qilib suratga oladi. Keyin `python scripts/pictures.py 3d .next/shots` hamma o'lchamlarni `public/3d` ga yozadi (Pillow va NumPy kerak).
+- `public/emoji/`: so'z rasmlari, asli Microsoft Fluent Emoji (MIT). Kattalashtirilgan va konturi qayta chizilgan.
+- `scripts/`: bazani qayta yig'ish. Saytni to'xtating va `python scripts/build_dictionary.py data-raw data/wonders.db` ni ishga tushiring (1-3 daqiqa), keyin `npm run sounds` (ovoz bilan yozish uchun so'zlar talaffuzi) va `npm run pack` (GitHub uchun bo'laklar).
+- `data-raw/`: ochiq manbalarning tayyorlangan nusxasi. `slim.py` va `forms.py` faqat kaikki.org dan yangi Wiktionary faylini olganda kerak.
+
+Lug'at manbalari va litsenziyalari saytning "Manbalar" sahifasida.

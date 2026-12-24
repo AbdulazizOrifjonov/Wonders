@@ -1,0 +1,43 @@
+{
+  "name": "wonders",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "prebuild": "node scripts/pack.ts un",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "tutor": "node scripts/tutor.ts",
+    "phone": "node scripts/phone.ts",
+    "sounds": "node scripts/sounds.ts",
+    "pack": "node scripts/pack.ts",
+    "unpack": "node scripts/pack.ts un",
+    "key": "node scripts/key.ts",
+    "ear": "node scripts/getear.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "msedge-tts": "2.1.1",
+    "next": "^16.5.3",
+    "onnxruntime-node": "1.31.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

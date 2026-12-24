@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+// A stand-in for Google on this computer: it checks what is sent and answers in the documented form.
+const seen: { path: string; key?: string; body: any }[] = []; let mood: "well" | "used up" | "broken" | "slow" = "well";
+const server = createServer((req, res) => { let all = ""; req.on("data", (d) => (all += d)).on("end", () => {
+  const body = JSON.parse(all); seen.push({ path: req.url!, key: req.headers["x-goog-api-key"] as string, body });
+  if (body.model.endsWith("-tts")) { if (mood === "used up" && body.model === "gemini-3.8-flash-tts") { res.statusCode = 429; return res.end("{}"); } if (mood === "broken") { res.statusCode = 500; return res.end("{}"); } return setTimeout(() => res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: Buffer.alloc(4000, body.model.includes("lite") ? 2 : 1).toString("base64") }] }] })), mood === "slow" ? 400 : 0); }
+  if (body.model === "gemini-transcribe-1") return res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "text", text: "Menga 100% university kerak, хорошо?" }] }] }));
+  if (mood === "used up" && body.model === "gemini-3.8-flash") { res.statusCode = 429; return res.end("{}"); }
+  if (mood === "broken") { res.statusCode = 500; return res.end("{}"); }
+  res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`, whole = line({ event_type: "step.delta", delta: { type: "thought", text: "hidden" } }) + line({ event_type: "step.delta", delta: { type: "text", text: "Toshkent — " } }) + line({ event_type: "step.delta", delta: { type: "text", text: `poytaxt (${body.model}).` } }) + "data: [DONE]\n\n", bytes = Buffer.from(whole);
+  res.write(bytes.subarray(0, 95)); setTimeout(() => { res.write(bytes.subarray(95, 173)); setTimeout(() => res.end(bytes.subarray(173)), 5); }, 5); // cut in the middle of lines and letters
+}); });
+await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+const home = mkdtempSync(join(tmpdir(), "wonders-")); mkdirSync(join(home, "data")); writeFileSync(join(home, "data", "google.json"), JSON.stringify({ key: "test-key-of-this-file" }));
+process.env.WONDERS_GOOGLE = `http://127.0.0.1:${(server.address() as { port: number }).port}`; const here = process.cwd(); process.chdir(home);
+const { googleKey, answer, googleReady, hear, say } = await import("../lib/google.ts"), { aloud } = await import("../lib/aloud.ts"); process.chdir(here);
+const all = async (message: string, past: { me: string; you: string }[] = []) => { let s = ""; for await (const x of answer(message, past, ["book: kitob | книга"], "uz", AbortSignal.timeout(5000))) s += x; return s; };
+test.after(() => server.close());
+
+test("an answer comes piece by piece, without the hidden thoughts", async () => {
+  assert.ok(googleReady("answer")); assert.equal(await all("poytaxt?", [{ me: "salom", you: "Salom!" }]), "Toshkent — poytaxt (gemini-3.8-flash).");
+  const { path, key, body } = seen.at(-1)!; assert.equal(path, "/v1beta/interactions?alt=sse"); assert.equal(key, "test-key-of-this-file"); assert.equal(body.store, false); assert.equal(body.stream, true);
+  assert.match(body.system_instruction, /Uzbek in Latin/); assert.match(body.input, /Learner: salom[\s\S]*book: kitob[\s\S]*<message>\npoytaxt\?/);
+});
+test("when the free share of one model is used up, the next one answers", async () => {
+  mood = "used up"; assert.match(await all("yana"), /gemini-3\.5-flash-lite/); const before = seen.length; await all("yana bir"); assert.equal(seen.length, before + 1, "the used-up model is not asked again");
+});
+test("speech is written down with free languages", async () => {
+  assert.equal(await hear(new Uint8Array([1, 2, 3]), "audio/webm", ["IELTS"], AbortSignal.timeout(5000)), "Menga 100% university kerak, хорошо?");
+  const { body } = seen.at(-1)!; assert.deepEqual(body.input, [{ type: "audio", data: "AQID", mime_type: "audio/webm" }]); assert.deepEqual(body.generation_config.transcription_config, { language_codes: [], custom_vocabulary: ["IELTS"], mode: "smart" });
+});
+test("Uzbek is read by Gemini word for word, in the voice of the chosen person", async () => {
+  mood = "well"; const x = await aloud({ who: "madina", lang: "uz", text: "Salom <laugh> dunyo!", rate: 1, pitch: 0, mood: "happy" }); assert.ok(x.google && x.audio.length === 4000 && !x.marks.length);
+  const { body } = seen.at(-1)!; assert.equal(body.model, "gemini-3.8-flash-tts"); assert.deepEqual(body.generation_config, { speech_config: [{ voice: "Sulafat" }] }); assert.deepEqual(body.response_format, { type: "audio" });
+  assert.deepEqual(body.input, [{ type: "user_input", content: [{ type: "text", text: "Salom  laugh  dunyo!", annotations: [{ type: "speech_metadata", style: "cheerful and delighted" }] }] }]);
+  const before = seen.length; assert.ok((await aloud({ who: "madina", lang: "uz", text: "Salom <laugh> dunyo!", rate: 1, pitch: 0, mood: "happy" })).google); assert.equal(seen.length, before, "what was said once is kept");
+});
+test("a used-up voice hands over, a slow one is left alone", async () => {
+  mood = "used up"; assert.equal((await say("yana", "Kore", "", AbortSignal.timeout(5000)))[0], 2); assert.ok(googleReady("say"));
+  mood = "slow"; await assert.rejects(say("sekin", "Kore", "", AbortSignal.timeout(60))); assert.equal(googleReady("say"), false); mood = "well";
+});
+test("a broken service is an error, so that the helper of the site can answer", async () => { mood = "broken"; await assert.rejects(all("yana"), /500/); assert.equal(googleReady("answer"), false); });
+test("on Vercel the key comes from the settings of the project, elsewhere that name is left alone", () => {
+  const { GEMINI_API_KEY: was } = process.env, file = googleKey(); try { process.env.GEMINI_API_KEY = " abc "; assert.equal(googleKey(), file); process.env.VERCEL = "1"; assert.equal(googleKey(), "abc"); delete process.env.GEMINI_API_KEY; assert.equal(googleKey(), ""); } finally { delete process.env.VERCEL; delete process.env.GEMINI_API_KEY; if (was !== undefined) process.env.GEMINI_API_KEY = was; }
+});

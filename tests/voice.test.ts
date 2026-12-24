@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import test from "node:test";
+import { firstOf, placeWords, ssml } from "../lib/aloud.ts";
+import { guess, placeAt, shapeOf } from "../lib/clip.ts";
+import { botOf, isWho, PEOPLE, person, shiftOf } from "../lib/readers.ts";
+import { LANGS } from "../lib/text.ts";
+
+test("six different people read in three languages", () => {
+  const all = Object.keys(PEOPLE); assert.equal(all.length, 6); assert.ok(isWho("lola") && !isWho("toString") && !isWho(null));
+  for (const l of LANGS) assert.equal(new Set(all.map((w) => JSON.stringify(person(w as never).takes[l]))).size, 6, l);
+  for (const w of all) { const p = person(w as never); assert.match(p.takes.uz.voice, /^uz-UZ-/); assert.match(p.takes.ru.voice, /^ru-RU-/); for (const l of LANGS) assert.ok(p.sample[l].length > 40); }
+  assert.deepEqual([...new Set(all.map((w) => person(w as never).sex))].sort(), ["f", "m"]);
+});
+test("three voices belong to each of the two robots, and every robot has its picture", () => {
+  const all = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]; assert.deepEqual(all.filter((w) => botOf(w) === "robotGirl"), ["madina", "lola", "nilufar"]); assert.deepEqual(all.filter((w) => botOf(w) === "robot"), ["sardor", "ali", "botir"]);
+  assert.equal(new Set(all.map((w) => person(w).takes.uz.google)).size, 6); assert.equal(new Set(all.map((w) => person(w).look)).size, 6);
+  for (const w of all) { assert.ok(person(w).look.startsWith(botOf(w))); for (const dir of ["", "160/", "640/", "960/"]) assert.ok(existsSync(`public/3d/${dir}${person(w).look}.webp`)); }
+  for (const w of all) for (const l of LANGS) assert.ok(Math.abs(person(w).takes[l].pitch ?? 0) <= 10, "a voice bent further than this sounds like a machine");
+});
+test("the words of a sound without marks are guessed from its loudness", () => {
+  const loud = new Float32Array(100); loud.fill(0.5, 10, 50); loud.fill(0.5, 70, 90); // speech, silence, speech
+  const marks = guess("bir ikki uch", { from: 0, to: 2, loud }); assert.deepEqual(marks.map((m) => m[1]), [0, 4, 9]); assert.ok(marks[0][0] >= 180 && marks[0][0] <= 220 && marks[1][0] < marks[2][0] && marks[2][0] >= 980, JSON.stringify(marks));
+});
+test("a request cannot carry marks of its own, and a child is read slower than it is played", () => {
+  const x = ssml({ who: "lola", lang: "uz", text: `<break/> "a" & b\u0000`, rate: 1, pitch: 0 });
+  assert.ok(x.includes("&lt;break/&gt;") && x.includes("&amp; b") && !x.includes("\u0000")); assert.match(x, /rate="-17%"/); assert.ok(shiftOf("lola", "uz") > 1.1);
+  assert.match(ssml({ who: "sardor", lang: "uz", text: "a", rate: 1, pitch: 0 }), /pitch="\+0%" rate="\+0%"/); assert.match(ssml({ who: "ali", lang: "uz", text: "a", rate: 9, pitch: 99 }), /pitch="\+50%" rate="\+100%"/);
+});
+test("words are found in the text in their order", () => {
+  assert.deepEqual(placeWords("Salom, salom! Bu men.", [{ ms: 100.4, word: "Salom" }, { ms: 500, word: "salom" }, { ms: 800, word: "yo'q" }, { ms: 900, word: "men" }]), [[100, 0], [500, 7], [900, 17]]);
+  const marks: [number, number][] = [[100, 0], [500, 7], [900, 17]]; assert.equal(placeAt(marks, 50, 1200, 21), 0); assert.equal(placeAt(marks, 500, 1200, 21), 7); assert.ok(placeAt(marks, 700, 1200, 21) > 10); assert.equal(placeAt(marks, 5000, 1200, 21), 21); assert.equal(placeAt([], 10, 20, 5), 0);
+});
+test("silence is cut from both ends and loudness is measured", () => {
+  const rate = 24000, x = new Float32Array(rate * 2); for (let i = rate / 2; i < rate; i++) x[i] = 0.5 * Math.sin(i / 10);
+  const s = shapeOf(x, rate); assert.ok(Math.abs(s.from - 0.47) < 0.03 && Math.abs(s.to - 1.06) < 0.05, JSON.stringify([s.from, s.to])); assert.equal(s.loud[5], 0); assert.equal(s.loud[35], 1);
+  const quiet = shapeOf(new Float32Array(2400), rate); assert.deepEqual([quiet.from, quiet.to], [0, 0.1]);
+});
+test("a slow or broken try is overtaken by the next one", async () => {
+  const wait = (ms: number, x: string, bad = false) => () => new Promise<string>((done, fail) => setTimeout(() => (bad ? fail(new Error(x)) : done(x)), ms));
+  assert.deepEqual(await firstOf([{ after: 0, run: wait(5, "a") }, { after: 50, run: wait(1, "b") }]), { value: "a", which: 0 });
+  assert.deepEqual(await firstOf([{ after: 0, run: wait(500, "a") }, { after: 20, run: wait(5, "b") }]), { value: "b", which: 1 });
+  const began = performance.now(); assert.equal((await firstOf([{ after: 0, run: wait(1, "a", true) }, { after: 5000, run: wait(1, "b") }])).value, "b"); assert.ok(performance.now() - began < 1000, "a failure does not wait for the delay");
+  await assert.rejects(firstOf([{ after: 0, run: wait(1, "a", true) }, { after: 1, run: wait(5, "b", true) }]), /[ab]/);
+});

@@ -1,0 +1,65 @@
+word	pos	uz	ru	example	example_uz	example_ru
+book	noun	kitob	книга	I left my book on the bus.	Kitobimni avtobusda qoldirib ketibman.	Я забыл свою книгу в автобусе.
+book	verb	band qilmoq, buyurtma bermoq	бронировать, заказывать	We booked two seats by the window.	Deraza yonidan ikkita joy band qildik.	Мы забронировали два места у окна.
+water	noun	suv	вода	The water in this spring is ice cold.	Bu buloqning suvi muzdek.	Вода в этом роднике ледяная.
+bread	noun	non	хлеб	My grandmother bakes bread every Friday.	Buvim har juma kuni non yopadi.	Моя бабушка печёт хлеб каждую пятницу.
+house	noun	uy, hovli	дом	Their house has a green gate.	Ularning uyi yashil darvozali.	У их дома зелёные ворота.
+family	noun	oila	семья	My family eats dinner together.	Oilamiz kechki ovqatni birga yeydi.	Моя семья ужинает вместе.
+friend	noun	do'st, o'rtoq	друг, подруга	A friend helped me move the table.	Stolni surishda menga do'stim yordam berdi.	Друг помог мне передвинуть стол.
+teacher	noun	o'qituvchi, ustoz	учитель	Our teacher explains things slowly.	O'qituvchimiz hammasini shoshmasdan tushuntiradi.	Наш учитель объясняет всё не спеша.
+school	noun	maktab	школа	The school is ten minutes away.	Maktab o'n daqiqalik yo'l.	Школа в десяти минутах отсюда.
+city	noun	shahar	город	The city is quiet on Sunday mornings.	Yakshanba ertalab shahar jimjit bo'ladi.	По воскресеньям утром в городе тихо.
+road	noun	yo'l	дорога	The road to the village is narrow.	Qishloqqa boradigan yo'l tor.	Дорога в деревню узкая.
+day	noun	kun	день	It rained the whole day.	Kun bo'yi yomg'ir yog'di.	Весь день шёл дождь.
+time	noun	vaqt, payt	время	We still have time for tea.	Choy ichishga hali vaqtimiz bor.	У нас ещё есть время на чай.
+work	noun	ish	работа	Her work starts at eight.	Uning ishi soat sakkizda boshlanadi.	Её работа начинается в восемь.
+work	verb	ishlamoq	работать	He works in a small bakery.	U kichkina novvoyxonada ishlaydi.	Он работает в маленькой пекарне.
+go	verb	bormoq, ketmoq	идти, ехать	I go to the market on foot.	Bozorga piyoda boraman.	Я хожу на рынок пешком.
+come	verb	kelmoq	приходить, приезжать	Come early if you can.	Iloji bo'lsa, ertaroq keling.	Приходите пораньше, если сможете.
+read	verb	o'qimoq	читать	She reads before going to sleep.	U uxlashdan oldin kitob o'qiydi.	Она читает перед сном.
+write	verb	yozmoq	писать	Write your name at the top.	Ismingizni tepaga yozing.	Напишите своё имя сверху.
+speak	verb	gapirmoq, so'zlashmoq	говорить	They speak three languages at home.	Ular uyda uch tilda gaplashadi.	Дома они говорят на трёх языках.
+learn	verb	o'rganmoq	учить, учиться	I learn five new words a day.	Kuniga beshta yangi so'z o'rganaman.	Я учу пять новых слов в день.
+give	verb	bermoq	давать	Give me the small spoon, please.	Kichkina qoshiqni bering, iltimos.	Дайте мне маленькую ложку, пожалуйста.
+take	verb	olmoq	брать, взять	Take an umbrella with you.	O'zingiz bilan soyabon oling.	Возьмите с собой зонт.
+break	verb	sindirmoq, buzmoq	ломать, разбивать	Be careful not to break the cup.	Piyolani sindirib qo'ymang.	Осторожно, не разбейте чашку.
+break	noun	tanaffus, dam	перерыв	Let's take a short break.	Kelinglar, biroz tanaffus qilamiz.	Давайте сделаем небольшой перерыв.
+big	adjective	katta	большой	That is a big melon!	Qovun juda katta ekan!	Какая большая дыня!
+small	adjective	kichik, kichkina	маленький	We rented a small room.	Kichkina xona ijaraga oldik.	Мы сняли маленькую комнату.
+good	adjective	yaxshi	хороший	This is a good place to rest.	Bu dam olish uchun yaxshi joy.	Это хорошее место для отдыха.
+new	adjective	yangi	новый	The new bridge opens in spring.	Yangi ko'prik bahorda ochiladi.	Новый мост откроется весной.
+beautiful	adjective	chiroyli, go'zal	красивый	The garden is beautiful in May.	Bog' may oyida juda chiroyli bo'ladi.	В мае сад очень красивый.
+happy	adjective	baxtli, xursand	счастливый, довольный	The children were happy with the snow.	Bolalar qordan xursand bo'lishdi.	Дети обрадовались снегу.
+quickly	adverb	tez, tezda	быстро	The soup went cold quickly.	Sho'rva tezda sovib qoldi.	Суп быстро остыл.
+mother	noun	ona, oyi	мать, мама	My mother sings while she cooks.	Onam ovqat pishirayotib qo'shiq aytadi.	Моя мама поёт, когда готовит.
+father	noun	ota, dada	отец, папа	His father repairs old clocks.	Uning otasi eski soatlarni tuzatadi.	Его отец чинит старые часы.
+child	noun	bola, farzand	ребёнок	The child hid behind the door.	Bola eshik orqasiga yashirindi.	Ребёнок спрятался за дверью.
+morning	noun	ertalab, tong	утро	I water the flowers every morning.	Har kuni ertalab gullarga suv quyaman.	Каждое утро я поливаю цветы.
+night	noun	tun, kecha	ночь	The dog barked all night.	It tuni bilan hurib chiqdi.	Собака лаяла всю ночь.
+year	noun	yil	год	We moved here a year ago.	Biz bu yerga bir yil oldin ko'chib keldik.	Мы переехали сюда год назад.
+money	noun	pul	деньги	She keeps her money in a tin box.	U pulini tunuka qutida saqlaydi.	Она хранит деньги в жестяной коробке.
+window	noun	deraza, oyna	окно	Open the window, it is hot in here.	Derazani oching, bu yer issiq.	Откройте окно, здесь жарко.
+door	noun	eshik	дверь	Someone left the door open.	Kimdir eshikni ochiq qoldiribdi.	Кто-то оставил дверь открытой.
+table	noun	stol	стол	Put the plates on the table.	Likopchalarni stolga qo'ying.	Поставьте тарелки на стол.
+tree	noun	daraxt	дерево	We planted a walnut tree last spring.	O'tgan bahorda yong'oq daraxti ekdik.	Прошлой весной мы посадили ореховое дерево.
+mountain	noun	tog'	гора	The mountain disappeared behind the clouds.	Tog' bulutlar ortida ko'rinmay qoldi.	Гора скрылась за облаками.
+sun	noun	quyosh	солнце	The sun came out after lunch.	Tushlikdan keyin quyosh chiqdi.	После обеда выглянуло солнце.
+question	noun	savol	вопрос	That is a difficult question.	Bu qiyin savol.	Это трудный вопрос.
+answer	noun	javob	ответ	Nobody knew the answer.	Javobni hech kim bilmadi.	Никто не знал ответа.
+answer	verb	javob bermoq	отвечать	He answered with a smile.	U jilmayib javob berdi.	Он ответил с улыбкой.
+see	verb	ko'rmoq	видеть	I can see the river from my room.	Xonamdan daryo ko'rinadi.	Из моей комнаты видно реку.
+hear	verb	eshitmoq	слышать	Did you hear that noise?	Anavi shovqinni eshitdingizmi?	Вы слышали этот шум?
+know	verb	bilmoq, tanimoq	знать	I know this street very well.	Bu ko'chani juda yaxshi bilaman.	Я очень хорошо знаю эту улицу.
+think	verb	o'ylamoq	думать	I think the shop is closed today.	Menimcha, bugun do'kon yopiq.	Я думаю, магазин сегодня закрыт.
+help	verb	yordam bermoq	помогать	Could you help me with this box?	Mana bu qutiga yordam berib yuborasizmi?	Вы не поможете мне с этой коробкой?
+buy	verb	sotib olmoq	покупать	We buy milk from our neighbour.	Sutni qo'shnimizdan sotib olamiz.	Мы покупаем молоко у соседа.
+eat	verb	yemoq	есть, кушать	The birds ate all the cherries.	Qushlar hamma gilosni yeb qo'yibdi.	Птицы съели всю вишню.
+drink	verb	ichmoq	пить	He drinks his tea without sugar.	U choyni shakarsiz ichadi.	Он пьёт чай без сахара.
+sleep	verb	uxlamoq	спать	The baby is sleeping, so speak softly.	Chaqaloq uxlayapti, sekinroq gapiring.	Малыш спит, говорите потише.
+open	verb	ochmoq	открывать	The library opens at nine.	Kutubxona soat to'qqizda ochiladi.	Библиотека открывается в девять.
+cold	adjective	sovuq	холодный	My hands are cold.	Qo'llarim sovuq.	У меня холодные руки.
+hot	adjective	issiq	горячий, жаркий	Careful, the pan is hot.	Ehtiyot bo'ling, tova issiq.	Осторожно, сковорода горячая.
+easy	adjective	oson	лёгкий, простой	The first exercise is easy.	Birinchi mashq oson.	Первое упражнение лёгкое.
+difficult	adjective	qiyin	трудный, сложный	It was difficult to say goodbye.	Xayrlashish qiyin bo'ldi.	Прощаться было трудно.
+important	adjective	muhim	важный	Sleep is as important as food.	Uyqu ovqatdek muhim.	Сон так же важен, как еда.
+always	adverb	doim, har doim	всегда	She always sits by the window.	U doim deraza yonida o'tiradi.	Она всегда сидит у окна.

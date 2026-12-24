@@ -1,0 +1,17 @@
+node_modules
+.next
+.vercel
+data-raw
+data/*.db
+data/*.db.part
+next-env.d.ts
+*.tsbuildinfo
+data/phone
+data/tutor.json
+.env*
+data/voice
+data/google.json
+data/ear
+.claude
+.impeccable
+__pycache__

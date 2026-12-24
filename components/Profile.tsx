@@ -1,0 +1,85 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { active, has, OPEN } from "@/lib/plans";
+import { badges, GOALS, LOOKS, MAX_NAME, streak, week } from "@/lib/progress";
+import type { Ui } from "@/lib/ui";
+import { update, useProgress } from "@/lib/useProgress";
+import { Art } from "./Art";
+import { BotArt } from "./BotArt";
+import { Count } from "./Count";
+import { Icon } from "./Icon";
+import type { Stop } from "./JourneyMap";
+import { Live } from "./Live";
+import { day } from "./Premium";
+import { Ring } from "./Ring";
+import { Sheet } from "./Sheet";
+
+const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+
+export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "uz" | "ru" | "en" }) {
+  const p = useProgress(), now = Date.now(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
+  const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
+  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim();
+  const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
+  const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
+  const rows: [string, string, string, string?][] = [["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  return (
+    <div className="mx-auto max-w-3xl">
+      <header className="text-center">
+        <div className="relative mx-auto w-fit">
+          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]"><Live key={p.look} name={p.look} className="size-full" size={1.12} /></span></Ring>
+          {has(p.premium, now) && <Art name="crown" className="pop absolute -top-10 left-1/2 size-20 -translate-x-1/2 rotate-6" />}
+          <button type="button" onClick={() => setEdit(true)} aria-label={t.editLook} title={t.editLook} className="round absolute right-1 bottom-3 bg-fill text-white shadow-[0_10px_20px_-8px_#0b2f83cc]"><Icon name="pencil-simple" className="size-5" /></button>
+        </div>
+        <h1 className="rise mt-4 font-display text-2xl font-bold break-words sm:text-3xl">{name ? t.hello.replace("{n}", name) : t.yourProfile}</h1>
+        <dl className="mt-5 grid grid-cols-3 divide-x divide-line">{([[t.streakName, streak(p, now), "flame"], [t.goal, null, "target"], [t.learnedWords, known.size, "trophy"]] as const).map(([name, value, art], i) => (
+          <div key={name} className="rise flex flex-col-reverse items-center px-1" style={turn(i + 1)}><dt className="text-sm text-soft sm:text-base">{name}</dt><dd className="flex items-center gap-2 font-display text-2xl font-bold sm:text-3xl"><Art name={art} className="hidden size-12 sm:block" />{value === null ? <span><Count to={today} /><span className="text-base font-medium text-soft">/{p.goal}</span></span> : <Count to={value} />}</dd></div>))}</dl>
+        <Link href="/practice" className="btn rise mt-6 w-full max-w-md text-lg" style={turn(4)}>{today ? t.goOn : t.go}<Icon name="arrow-right" className="size-5" /></Link>
+      </header>
+
+      <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block font-display text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <section className="tile rise p-5 sm:p-6" style={turn(6)}>
+          <h2 className="font-semibold">{t.thisWeek}</h2>
+          <div className="relative mt-8 h-40 border-b border-line">
+            <span className="absolute inset-x-0 border-t-[1.5px] border-dashed border-soft/70" style={{ bottom: `${(p.goal / top) * 100}%` }}><span className="absolute right-0 bottom-0.5 text-xs text-soft">{t.goal}: {p.goal}</span></span>
+            <ul className="absolute inset-0 grid grid-cols-7">{days.map((d, i) => (
+              <li key={d.at} tabIndex={0} aria-label={`${DAYS[locale][new Date(d.at).getDay()]}: ${d.count} ${t.answers}`} className="group flex flex-col items-center justify-end rounded-lg">
+                <span className={`mb-1 text-sm font-semibold transition-opacity ${i === 6 ? "" : "opacity-0 group-hover:opacity-100 group-focus:opacity-100"}`}>{d.count}</span>
+                <span className={`grow-y w-6 max-w-[70%] rounded-t-[4px] transition-colors ${i === 6 ? "bg-fill dark:bg-sky" : "bg-[#7fa9ee] group-hover:bg-fill dark:bg-[#3c66b8]"}`} style={{ height: d.count ? `max(4px, ${(d.count / top) * 88}%)` : 0, "--i": i } as React.CSSProperties} /></li>))}</ul>
+          </div>
+          <ul aria-hidden className="mt-2 grid grid-cols-7 text-center text-xs text-soft sm:text-sm">{days.map((d, i) => <li key={d.at} className={i === 6 ? "font-semibold text-ink" : ""}>{DAYS[locale][new Date(d.at).getDay()]}</li>)}</ul>
+          <fieldset className="mt-5"><legend className="mb-2 text-sm text-soft">{t.goal}</legend><div className="flex gap-2">{GOALS.map((g) => <button key={g} type="button" aria-pressed={p.goal === g} onClick={() => update((x) => ({ ...x, goal: g }))} className="chip flex-1 justify-center px-0">{g}</button>)}</div></fieldset>
+        </section>
+        <section className="tile rise p-5 sm:p-6" style={turn(7)}>
+          <h2 className="font-semibold">{t.byLevelLearned}</h2>
+          <ul className="mt-5 space-y-4">{stops.map((s, i) => { const n = s.words.filter((w) => known.has(w)).length; return (
+            <li key={s.level}><Link href="/journey" className="group block"><span className="mb-1.5 flex items-baseline gap-2"><b className="font-semibold">{s.level}</b><span className="flex-1 truncate text-sm text-soft">{s.place}</span><span className="text-sm"><Count to={n} />/{s.words.length}</span></span>
+              <span className="block h-2 overflow-hidden rounded-full bg-tint">{n > 0 && <span className="grow-x block h-full rounded-full bg-fill dark:bg-sky" style={{ width: `${(n / s.words.length) * 100}%`, "--i": i } as React.CSSProperties} />}</span></Link></li>); })}</ul>
+        </section>
+      </div>
+
+      <section className="tile rise mt-4 p-5 sm:p-6" style={turn(8)}>
+        <h2 className="flex items-baseline justify-between font-semibold">{t.awards}<span className="text-base font-medium text-soft">{awards.filter((a) => a.done).length}/{awards.length}</span></h2>
+        <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4">{awards.map((a, i) => (
+          <li key={a.id} className="flex flex-col items-center text-center"><Art name={a.art} className={`size-20 ${a.done ? "pop" : "opacity-45 grayscale"}`} /><span className={`mt-2 text-sm leading-tight ${a.done ? "font-semibold" : "text-soft"}`}>{t[`badge_${a.id}`]}</span>
+            {a.done ? <span className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-good"><Icon name="check" className="size-4" />{t.done}</span> : <span className="mt-1.5 flex w-full max-w-28 items-center gap-2 text-xs text-soft"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-tint">{a.have > 0 && <span className="grow-x block h-full rounded-full bg-fill dark:bg-sky" style={{ width: `${(a.have / a.need) * 100}%`, "--i": i } as React.CSSProperties} />}</span>{a.have}/{a.need}</span>}</li>))}</ul>
+      </section>
+
+      <Link href="/tutor" className="tile tap rise mt-4 flex items-center gap-4 overflow-hidden p-4 pr-5" style={turn(9)}><BotArt className="-my-2 size-20 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t.tutor}</b><span className="text-soft">{t.tutorAsk}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
+      <ul className="mt-3 space-y-3">{rows.map(([href, icon, name, value], i) => <li key={name} className="rise" style={turn(10 + i)}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}</ul>
+
+      <Sheet open={edit} onClose={() => setEdit(false)} title={t.editLook} close={t.close}>
+        <form onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
+          <label className="block"><span className="mb-2 block font-medium">{t.yourName}</span><input value={p.name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => update((x) => ({ ...x, name: e.target.value }))} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /></label>
+          <p className="mt-2 text-sm text-soft">{t.nameNote}</p>
+          <fieldset className="mt-5 grid grid-cols-3 gap-3"><legend className="sr-only">{t.editLook}</legend>{LOOKS.map((l) => (
+            <label key={l} className={`flex cursor-pointer flex-col items-center gap-1 rounded-3xl border-2 p-2 text-center transition-colors has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill bg-tint dark:border-sky" : "border-line hover:border-sky"}`}><input type="radio" name="look" checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><Art name={l} className="size-22 sm:size-28" /><span className="text-sm leading-tight">{t[`look_${l}`]}</span></label>))}</fieldset>
+          <button className="btn mt-6 w-full">{t.done}</button>
+        </form>
+      </Sheet>
+    </div>
+  );
+}
