@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Topic } from "@/content/topics";
 import { sameAnswer } from "@/lib/practice";
@@ -10,6 +9,7 @@ import { Art, Pic } from "./Art";
 import { Icon } from "./Icon";
 import { SaveWord } from "./SaveWord";
 import { Speak } from "./Speak";
+import { WordLink } from "./WordLink";
 
 export const picked = (shown: boolean, right: boolean, mine: boolean) => (shown && right ? "border-good bg-good/12 text-good" : shown && mine ? "shake border-bad bg-bad/12 text-bad" : "border-line bg-card enabled:hover:border-sky");
 
@@ -24,7 +24,7 @@ export function Lesson({ topic, t, locale }: { topic: Topic; t: Ui; locale: "uz"
       <div key={tab} role="tabpanel">
         {tab === "words" && <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">{topic.words.map((w, i) => (
           <li key={w.en} className="tile tap rise relative flex items-center gap-4 p-4 sm:p-5" style={{ "--i": i } as React.CSSProperties}><Pic icon={w.icon} className="size-18 sm:size-20" />
-            <span className="min-w-0 flex-1"><Link href={`/word/${encodeURIComponent(w.en)}`} className="block text-xl font-semibold after:absolute after:inset-0 sm:text-2xl">{w.en}</Link><span className="text-soft">{locale === "en" ? `${w.uz}, ${w.ru}` : meaning(w, locale)}</span></span>
+            <span className="min-w-0 flex-1"><WordLink word={w.en} sub={meaning(w, locale)} className="block text-xl font-semibold after:absolute after:inset-0 sm:text-2xl">{w.en}</WordLink><span className="text-soft">{locale === "en" ? `${w.uz}, ${w.ru}` : meaning(w, locale)}</span></span>
             <span className="relative flex flex-col gap-2"><Speak text={w.en} label={t.listen2} /><SaveWord word={{ word: w.en, uz: w.uz, ru: w.ru }} save={t.save} saved={t.saved} /></span></li>))}</ul>}
         {tab === "listening" && <Listening topic={topic} t={t} />}
         {tab === "reading" && <Reading topic={topic} t={t} />}

@@ -22,7 +22,7 @@ export function PictureGroups({ groups, t, none, locale }: Text & { groups: { id
       <div className="mx-auto max-w-3xl"><Find value={q} set={setQ} label={t.findPicture} /></div>
       {ask ? hits.length ? <PictureGrid key={ask} words={hits} t={t} none={none} locale={locale} /> : <p className="py-10 text-center text-soft">{none}</p>
         : <ul className="grid gap-3 sm:gap-5 md:grid-cols-2">{groups.map((g, i) => (
-          <li key={g.id} className="rise" style={{ "--i": Math.min(i, 10) } as React.CSSProperties}><Link href={`/pictures/${g.id}`} className="tile tap group block p-5"><span className="flex items-center justify-between gap-3"><b className="text-xl font-semibold">{g.title}</b><span className="round transition-transform group-hover:translate-x-1"><Icon name="arrow-right" className="size-5" /></span></span>
+          <li key={g.id} className={i < 4 ? "rise" : "later"} style={{ "--i": i } as React.CSSProperties}><Link href={`/pictures/${g.id}`} className="tile tap group block p-5"><span className="flex items-center justify-between gap-3"><b className="text-xl font-semibold">{g.title}</b><span className="round transition-transform group-hover:translate-x-1"><Icon name="arrow-right" className="size-5" /></span></span>
             <span className="mt-4 grid grid-cols-4 gap-2 sm:gap-3">{g.words.slice(0, 4).map((w, n) => <span key={w.en} className="grid aspect-square place-items-center rounded-2xl bg-tint transition-transform duration-500 ease-out group-hover:-translate-y-1.5" style={{ transitionDelay: `${n * 45}ms` }}><Pic icon={w.icon} className="size-3/4" /></span>)}</span></Link></li>))}</ul>}
     </>
   );

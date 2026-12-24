@@ -63,7 +63,7 @@ test("the help page and the teacher give the same answers", () => {
   assert.equal(new Set(help.map((h) => h.id)).size, help.length);
   for (const h of help) {
     LANGS.forEach((l, i) => assert.ok(said(ask(h.ask[i], l)).includes(h.answer[i]), `${l}: ${h.ask[i]}`));
-    if (h.href) assert.ok(existsSync(`app${h.href.split("#")[0]}/page.tsx`), h.href);
+    if (h.href) assert.ok(existsSync(`app/[lang]${h.href.split("#")[0]}/page.tsx`), h.href);
   }
 });
 

@@ -93,7 +93,7 @@ Suhbatni Anthropic serverlari yuritadi (Managed Agents, beta): token puliga sess
 - `data/uz/*.txt`, `data/fix/*.txt`, `data/curated.tsv`: qo'lda tuzatsa bo'ladigan tarjimalar. O'zgartirgandan keyin bazani qayta yig'ing (`data/uz/phrases.txt`: kundalik iboralar).
 - `data/names.txt`: Vikilug'at ko'chirmasida yo'q so'zlar: oylar, davlatlar, shaharlar, «depend on», «a lot of». Yangi so'z qo'shish uchun eng qulay joy: `so'z: o'zbekcha = ruscha = inglizcha ma'nosi`.
 - `content/`: mavzular, iboralar, rasmli lug'at. `tenses.ts`: 12 zamon, `grammar.ts` va `more-rules.ts`: qolgan qoidalar va ko'p uchraydigan xatolar (`/grammar` sahifasi va AI ustoz shulardan foydalanadi). `support.ts`: Yordam sahifasining savol-javoblari.
-- `lib/tutor.ts`: ichki yordamchi. `lib/facts.ts`: hisob, sana va Vikipediya. `lib/google.ts`: Google. `lib/agent.ts`: Claude bilan ishlaydigan qism.
+- `lib/tutor.ts`: ichki yordamchi. `lib/teach.ts`: bitta so'z haqidagi savollar (fe'l shakllari, ko'plik, sinonim, antonim, talaffuz) va gapdagi xatoni tuzatish. `content/forms.ts` va `content/advice.ts`: shular uchun jadvallar va maslahatlar. `lib/facts.ts`: hisob, sana va Vikipediya. `lib/google.ts`: Google. `lib/agent.ts`: Claude bilan ishlaydigan qism.
 - `lib/robot.ts`, `lib/girl.ts`, `lib/mood.ts`: ikki 3D bot va kayfiyatlari. `/render?look&mood=happy,sorry` ularni rasmga oladi. `lib/speech.ts`: javobni ovozga tayyorlaydi. `lib/voice.ts`, `lib/listen.ts`: gapirish va tinglash. `lib/readers.ts`: ikki bot va olti ovoz. `lib/ear.ts`, `scripts/ear.ts`, `lib/tongues.ts`, `lib/mixed.ts`: diktofon. `lib/write.ts`, `lib/mixed.ts`: aytilgan gapni to'g'ri yozish. `components/LiveTalk.tsx`: jonli suhbat.
 - `public/ocr/`: rasmdagi yozuvni o'qiydigan Tesseract (rasm qurilmadan chiqmaydi).
 - `lib/plans.ts`: Premium paketlarning narxi va muddati. `OPEN = true` turganda Premium hammada ochiq.
@@ -104,5 +104,14 @@ Suhbatni Anthropic serverlari yuritadi (Managed Agents, beta): token puliga sess
 
 - `scripts/more.py`: qo'shimcha manbalar (UzWordNet, PanLex, o'zbek va rus Vikilug'ati, Vikipediya nomlari). Tekshirilgan tarjima doim birinchi turadi; faqat shu manbalardan olingan tarjima sahifada «avtomatik topilgan» deb belgilanadi. `uzwik.py`, `ruwik.py`, `titles.py`, `panlex.py` yuklab olingan fayllarni o'qiydi.
 - `lib/web.ts`: bazada yo'q so'zni Vikidata va Vikilug'atdan qidiradi. Faqat so'zning o'zi yuboriladi, kalit kerak emas.
+
+### Tezlik qoidalari
+
+Bosilgan bo'lim darrov ochilishi uchun (`tests/quick.test.ts` tekshiradi):
+
+- `app/[lang]/` dagi sahifalar oldindan tayyorlanadi. Ularda cookie, sarlavha yoki `searchParams` o'qilmaydi: ko'rinishni `lib/look.ts`, manzildagi savolni `lib/useAsked.ts` brauzerning o'zida oladi.
+- 3D faqat `lib/useStage.ts` orqali, alohida oqimda (`lib/stage.worker.ts`) chiziladi va sahifa chizilgandan keyin boshlanadi (`lib/calm.ts`).
+- So'z sahifasi ro'yxat ustida ochiladi (`components/WordLink.tsx`), eng kerakli so'zlar brauzerning o'zida qidiriladi (`lib/quick.ts`).
+- Uzun ro'yxatlar bo'lib-bo'lib keladi (`lib/useMore.ts`), ekrandan pastdagi qismlarga `later` klassi qo'yiladi.
 
 Lug'at manbalari va litsenziyalari saytning "Manbalar" sahifasida. Lug'at bazasi (`data/`) CC BY-SA 4.0 litsenziyasi bilan tarqatiladi.

@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePlace } from "@/lib/usePlace";
 import { BotArt } from "./BotArt";
 
 /** The way to the AI teacher: a card in the side menu, a round button above the phone menu. */
 export function TutorLink({ title, text }: { title: string; text: string }) {
-  const path = usePathname(), here = path === "/tutor", hide = here || ["/search", "/practice", "/premium", "/library/scan", "/translate"].some((p) => path.startsWith(p));
+  const path = usePlace(), here = path === "/tutor", hide = here || ["/search", "/practice", "/premium", "/library/scan", "/translate"].some((p) => path.startsWith(p));
   return (
     <>
       <Link href="/tutor" aria-current={here ? "page" : undefined} className={`group relative mt-auto hidden items-center gap-3 overflow-hidden rounded-3xl bg-linear-to-br from-navy to-fill p-4 pr-3 text-white transition-transform duration-300 hover:-translate-y-1 lg:flex ${here ? "outline-3 outline-offset-2 outline-sky" : ""}`}>

@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { addGroup, toggleInGroup, toggleSaved, type Saved } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
+
+type Words = Pick<Ui, "toGroup" | "close" | "groupName" | "create">;
 import { update, useProgress } from "@/lib/useProgress";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
@@ -13,13 +15,13 @@ export function SaveWord({ word, save, saved, wide = false }: { word: Saved; sav
 }
 
 /** Field that makes a new group; used on the word page and in "My words". */
-export function NewGroup({ t, onDone }: { t: Ui; onDone?: (name: string) => void }) {
+export function NewGroup({ t, onDone }: { t: Words; onDone?: (name: string) => void }) {
   const [name, setName] = useState("");
   return <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const n = name.trim(); if (!n) return; update((p) => addGroup(p, n)); setName(""); onDone?.(n.slice(0, 40)); }}>
     <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t.groupName} aria-label={t.groupName} className="min-w-0 flex-1 rounded-2xl border-[1.5px] border-line bg-paper px-4 focus:border-sky" /><button className="btn" disabled={!name.trim()}>{t.create}</button></form>;
 }
 
-export function GroupWord({ word, t }: { word: Saved; t: Ui }) {
+export function GroupWord({ word, t }: { word: Saved; t: Words }) {
   const [open, setOpen] = useState(false);
   const { groups } = useProgress();
   return (

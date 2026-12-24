@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { lang } from "next/root-params";
 import { ui } from "./ui";
 
 const uz = {
@@ -19,8 +19,9 @@ const en: typeof uz = {
 const all = { uz, ru, en };
 export type Locale = keyof typeof all;
 
+/** The language is the first folder of the page (app/[lang]); next.config.ts leads every visitor to the folder of the language in their cookie. */
 export async function getText() {
-  const saved = (await cookies()).get("lang")?.value;
+  const saved = await lang();
   const locale: Locale = saved === "ru" || saved === "en" ? saved : "uz";
   return { locale, t: { ...all[locale], ...ui(locale) } };
 }

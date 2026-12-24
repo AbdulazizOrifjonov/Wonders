@@ -4,14 +4,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { moodOf, type Mood } from "@/lib/mood";
 import { cry, spoken } from "@/lib/speech";
-import type { Stage } from "@/lib/stage";
 import { LANGS, type Lang } from "@/lib/text";
 import { grow, type Answered, type Turn } from "@/lib/turns";
 import type { Locale } from "@/lib/tutor";
 import type { Ui } from "@/lib/ui";
+import { useAsked } from "@/lib/useAsked";
 import { useBot } from "@/lib/useBot";
 import { useListen } from "@/lib/useListen";
 import { useProgress } from "@/lib/useProgress";
+import type { Stage } from "@/lib/useStage";
 import { hush, tell, wake } from "@/lib/voice";
 import { Piece } from "./Answer";
 import { Icon } from "./Icon";
@@ -24,8 +25,8 @@ const LiveTalk = dynamic(() => import("./LiveTalk").then((m) => m.LiveTalk), { s
 const KEY = "wonders.tutor", ALOUD = "wonders.aloud", MAX = 1500;
 const ICONS = ["cards-three", "book-open-text", "question", "pencil-simple", "lightbulb", "translate"];
 
-export function Tutor({ t, locale, starters, first }: { t: Ui; locale: Locale; starters: string[]; first?: string }) {
-  const bot = useBot();
+export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters: string[] }) {
+  const bot = useBot(), first = useAsked()?.get("ask")?.slice(0, 200);
   const progress = useProgress(), router = useRouter();
   const [turns, setTurns] = useState<Turn[] | null>(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [lang, setLang] = useState<Lang>(locale);
   const [live, setLive] = useState(false), [voices, setVoices] = useState(false), [aloud, setAloud] = useState(false), [reading, setReading] = useState(-1), [feel, setFeel] = useState<Mood>("calm");

@@ -57,4 +57,4 @@ export function gloss(input: string): Piece[] {
   return out;
 }
 /** Only fixed phrases such as "look after": both the words and the dictionary entry must contain a space. */
-const isPhrase = (text: string) => exact(text, 1).some((h) => h.word.includes(" ")) || bases(text).some((b) => b.includes(" "));
+const isPhrase = (text: string) => exact(text, 1).some((h) => h.word.includes(" ") && (h.pos !== "name" || / \p{Lu}/u.test(text))) || bases(text).some((b) => b.includes(" "));

@@ -9,7 +9,7 @@ test("a phone gets everything it needs to install the app, and the app takes the
   assert.deepEqual([m.display, m.display_override], ["fullscreen", ["fullscreen", "standalone"]]);
   for (const purpose of ["any", "maskable"]) for (const wide of ["192x192", "512x512"]) assert.ok(m.icons!.some((i) => i.purpose === purpose && i.sizes === wide), `${purpose} ${wide}`);
   for (const i of m.icons!) assert.equal(size(`public${i.src}`), i.sizes);
-  for (const s of m.shortcuts!) assert.ok(existsSync(`app${s.url}/page.tsx`), s.url);
+  for (const s of m.shortcuts!) assert.ok(existsSync(`app/[lang]${s.url}/page.tsx`), s.url);
   assert.equal(size("public/app/apple-180.png"), "180x180");
 });
 test("what the offline page needs is really there", () => {

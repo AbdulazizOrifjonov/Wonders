@@ -18,7 +18,7 @@ export function Support({ parts, t }: { parts: Part[]; t: Ui }) {
     <div className="mx-auto max-w-3xl">
       <label className="rise flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-line bg-card px-4 focus-within:border-sky"><Icon name="magnifying-glass" className="size-6 text-blue" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t.helpFind} aria-label={t.helpFind} className="min-w-0 flex-1 bg-transparent outline-none" /></label>
       {shown.map((p, i) => (
-        <section key={p.id} className="rise mt-6" style={{ "--i": i + 1 } as React.CSSProperties}>
+        <section key={p.id} className={`mt-6 ${i > 1 ? "later" : "rise"}`} style={{ "--i": i + 1 } as React.CSSProperties}>
           <h2 className="mb-3 flex items-center gap-2 px-1 font-semibold"><Icon name={p.icon} className="size-5 text-blue" />{p.title}</h2>
           <div className="space-y-2">{p.items.map((x) => (
             <details key={x.id} id={x.id} open={!!q} className="tile"><summary className="flex min-h-14 items-center gap-3 px-5 py-3 text-lg font-medium"><span className="flex-1">{x.ask}</span><Icon name="caret-right" className="chevron size-5 shrink-0 text-soft" /></summary>
@@ -43,7 +43,7 @@ function MyData({ t }: { t: Ui }) {
   };
   const row = "flex min-h-18 w-full items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-tint";
   return (
-    <section id="data" className="mt-8 scroll-mt-6">
+    <section id="data" className="later mt-8 scroll-mt-6">
       <h2 className="mb-3 flex items-center gap-2 px-1 font-semibold"><Icon name="folder-simple" className="size-5 text-blue" />{t.myData}</h2>
       <div className="tile divide-y divide-line overflow-hidden">
         <button type="button" onClick={save} className={row}><Icon name="download-simple" className="size-6 text-blue" /><span><b className="block font-semibold">{t.copyData}</b><span className="text-sm text-soft">{t.copyText}</span></span></button>

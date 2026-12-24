@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import type { Piece } from "@/lib/gloss";
 import type { Lang } from "@/lib/text";
@@ -10,6 +9,7 @@ import { Icon } from "./Icon";
 import { LangSwitch } from "./LangSwitch";
 import { hearing, Mic, trouble } from "./Mic";
 import { Speak } from "./Speak";
+import { WordLink } from "./WordLink";
 
 /** `voice` opens the page ready for speaking: a big microphone instead of an empty sheet. */
 export function Translator({ t, locale, max, clear, voice }: { t: Ui; locale: string; max: number; clear: string; voice: boolean }) {
@@ -44,7 +44,7 @@ export function Translator({ t, locale, max, clear, voice }: { t: Ui; locale: st
       <section aria-live="polite" className="tile rise flex min-h-72 flex-col p-5 sm:p-6" style={{ "--i": 2 } as React.CSSProperties}>
         <div className="mb-4 flex min-h-11 items-center justify-between gap-3"><h2 className="font-semibold text-soft">{t.wordByWord}</h2>{pieces && english && <Speak text={source} label={t.listen2} />}</div>
         {pieces ? <p key={source} className="text-lg leading-loose whitespace-pre-wrap">{pieces.map((p, i) => p.word ? (
-          <Link key={i} href={`/word/${encodeURIComponent(p.word)}`} className="rise my-1 inline-flex max-w-full flex-col rounded-xl px-1.5 align-baseline leading-snug transition-colors hover:bg-tint" style={{ "--i": Math.min(n++, 24) * 0.6 } as React.CSSProperties}><span className="font-semibold">{p.text}</span><span className="max-w-44 truncate text-sm text-blue">{under(p) || "·"}</span></Link>
+          <WordLink key={i} word={p.word} sub={under(p) || undefined} className="rise my-1 inline-flex max-w-full flex-col rounded-xl px-1.5 align-baseline leading-snug transition-colors hover:bg-tint" style={{ "--i": Math.min(n++, 24) * 0.6 } as React.CSSProperties}><span className="font-semibold">{p.text}</span><span className="max-w-44 truncate text-sm text-blue">{under(p) || "·"}</span></WordLink>
         ) : <span key={i}>{p.text}</span>)}</p> : <Art name="talk" className="float m-auto size-36 opacity-80" />}
       </section>
     </div>

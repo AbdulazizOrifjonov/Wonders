@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { deaf, listen, type Listening, type ListenTrouble } from "@/lib/listen";
 import { moodOf, type Mood } from "@/lib/mood";
 import { captions, chosen, cry, isBye, question, result, short, spoken, verdict, type Say } from "@/lib/speech";
-import type { Stage } from "@/lib/stage";
+import type { Stage } from "@/lib/useStage";
 import type { Lang } from "@/lib/text";
 import type { Answered } from "@/lib/turns";
 import type { Locale } from "@/lib/tutor";

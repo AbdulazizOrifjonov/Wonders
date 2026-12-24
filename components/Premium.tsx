@@ -50,8 +50,8 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
             </label>); })}</fieldset>
 
         <h2 className="mt-8 mb-3 px-1 text-sm font-semibold tracking-wide text-white/75 uppercase">{t.included}</h2>
-        <ul className="rounded-3xl border border-white/20 bg-[#0c379a]/90 px-5 sm:px-6">{gains.map(([art, text], i) => (
-          <li key={art} className="rise group flex min-h-18 items-center gap-4 border-white/15 text-lg not-last:border-b" style={{ "--i": i + 4 } as React.CSSProperties}><Art name={art} className="size-13 shrink-0" />{text}</li>))}</ul>
+        <ul className="later rounded-3xl border border-white/20 bg-[#0c379a]/90 px-5 sm:px-6">{gains.map(([art, text]) => (
+          <li key={art} className="group flex min-h-18 items-center gap-4 border-white/15 text-lg not-last:border-b"><Art name={art} className="size-13 shrink-0" late />{text}</li>))}</ul>
 
         <div className="sticky bottom-0 -mx-1 mt-2 bg-linear-to-t from-[#061a4d] from-72% to-transparent px-1 pt-10 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={() => { setDone(OPEN); setOpen(true); }} className="btn shine relative min-h-16 w-full overflow-hidden border-[#0b3a9c] bg-[#3f8bff] text-xl shadow-[0_18px_40px_-12px_#020b2bcc] hover:bg-[#5598ff]">{t.choose}</button>

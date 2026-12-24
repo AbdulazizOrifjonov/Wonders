@@ -40,7 +40,7 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
 
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block font-display text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="later mt-4 grid gap-4 md:grid-cols-2">
         <section className="tile rise p-5 sm:p-6" style={turn(6)}>
           <h2 className="font-semibold">{t.thisWeek}</h2>
           <div className="relative mt-8 h-40 border-b border-line">
@@ -61,15 +61,15 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
         </section>
       </div>
 
-      <section className="tile rise mt-4 p-5 sm:p-6" style={turn(8)}>
+      <section className="tile later mt-4 p-5 sm:p-6">
         <h2 className="flex items-baseline justify-between font-semibold">{t.awards}<span className="text-base font-medium text-soft">{awards.filter((a) => a.done).length}/{awards.length}</span></h2>
         <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4">{awards.map((a, i) => (
-          <li key={a.id} className="flex flex-col items-center text-center"><Art name={a.art} className={`size-20 ${a.done ? "pop" : "opacity-45 grayscale"}`} /><span className={`mt-2 text-sm leading-tight ${a.done ? "font-semibold" : "text-soft"}`}>{t[`badge_${a.id}`]}</span>
+          <li key={a.id} className="flex flex-col items-center text-center"><Art name={a.art} className={`size-20 ${a.done ? "pop" : "opacity-45 grayscale"}`} late /><span className={`mt-2 text-sm leading-tight ${a.done ? "font-semibold" : "text-soft"}`}>{t[`badge_${a.id}`]}</span>
             {a.done ? <span className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-good"><Icon name="check" className="size-4" />{t.done}</span> : <span className="mt-1.5 flex w-full max-w-28 items-center gap-2 text-xs text-soft"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-tint">{a.have > 0 && <span className="grow-x block h-full rounded-full bg-fill dark:bg-sky" style={{ width: `${(a.have / a.need) * 100}%`, "--i": i } as React.CSSProperties} />}</span>{a.have}/{a.need}</span>}</li>))}</ul>
       </section>
 
-      <Link href="/tutor" className="tile tap rise mt-4 flex items-center gap-4 overflow-hidden p-4 pr-5" style={turn(9)}><BotArt className="-my-2 size-20 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t.tutor}</b><span className="text-soft">{t.tutorAsk}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
-      <ul className="mt-3 space-y-3">{rows.map(([href, icon, name, value], i) => <li key={name} className="rise" style={turn(10 + i)}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}</ul>
+      <Link href="/tutor" className="tile tap mt-4 flex items-center gap-4 overflow-hidden p-4 pr-5"><BotArt className="-my-2 size-20 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t.tutor}</b><span className="text-soft">{t.tutorAsk}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
+      <ul className="later mt-3 space-y-3">{rows.map(([href, icon, name, value]) => <li key={name}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}</ul>
 
       <Sheet open={edit} onClose={() => setEdit(false)} title={t.editLook} close={t.close}>
         <form onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>

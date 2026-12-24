@@ -1,5 +1,6 @@
 // The live 3D scenes: the carousel of the home banner and the crown of the Premium page. Objects move on springs,
 // so they have weight: they gather speed, lean into the turn and settle. Nothing is drawn while it cannot be seen.
+// It runs in a worker (lib/stage.worker.ts) and knows nothing of the page: lib/useStage.ts tells it what it has to know.
 import * as THREE from "three";
 import { build, feels, lives, type ModelName } from "./models";
 import type { Mood } from "./mood";
@@ -10,13 +11,19 @@ const spring = (value: number, stiff: number, damp: number) => ({ value, speed: 
 
 /** `shade` is how dark the shadow on the floor is: strong on the navy banner, soft on a white card. `alone` shows one object at a
     time: the others are not even built until they are asked for, and then one twirls away while the next twirls in. */
-type Options = { fog?: string; spin?: number; size?: number; floor?: number; shade?: number; alone?: boolean };
-export function stage(canvas: HTMLCanvasElement, names: ModelName[], start: number, ready: () => void, { fog, spin = 0, size: big = 1.06, floor = -1.5, shade = 0.5, alone = false }: Options = {}) {
+export type Options = { fog?: string; spin?: number; size?: number; floor?: number; shade?: number; alone?: boolean };
+/** `weak`: a phone. It saves from the start, and draws no more than 60 pictures a second on a screen that could show 120. */
+export type Setup = { names: ModelName[]; start: number; options: Options; weak: boolean };
+/** The place on the page: its size, `exact` in the pixels of the screen where the browser knows it, and whether somebody sees it. */
+export type View = { width: number; height: number; exact?: [number, number]; ratio: number; seen: boolean };
+/** "tired": even the most thrifty drawing is too slow here, a still picture serves better. */
+export type Say = "ready" | "tired";
+export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, start, options: { fog, spin = 0, size: big = 1.06, floor = -1.5, shade = 0.5, alone = false }, weak }: Setup, view: View, say: (say: Say) => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   // The drawing always has at least the pixels of the screen, one to one, so the edges are sharp. A plain screen gets twice as many.
   // A weak graphics card saves elsewhere: first these extra pixels, then the shadows move every other frame, then the whole scene does.
-  let saving = 0, exact: [number, number] | undefined;
-  const share = () => { const d = devicePixelRatio; return saving ? (d > 2 ? 2 / d : 1) : d < 1.25 ? 2 : Math.min(1, 3 / d); };
+  let saving = 0;
+  const share = () => { const d = view.ratio; return weak ? Math.min(1, [2, 1.6, 1.25][Math.min(2, saving)] / d) : saving ? (d > 2 ? 2 / d : 1) : d < 1.25 ? 2 : Math.min(1, 3 / d); };
   renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40), rail = new THREE.Group();
   prepare(renderer, scene);
@@ -30,25 +37,28 @@ export function stage(canvas: HTMLCanvasElement, names: ModelName[], start: numb
   const items: (Item | undefined)[] = [];
   const make = (i: number) => { if (items[i]) return; const model = build(names[i]), holder = new THREE.Group().add(model); holder.visible = false; rail.add(holder); items[i] = { holder, moves: lives(model), feel: feels(model), born: -1 }; if (feeling) items[i].feel?.mood(feeling); };
   const place = spring(start, 62, 11.5), yaw = spring(0, 40, 8), pitch = spring(0, 40, 9);
-  let goal = start, dragged = 0, turnBy = 0, whirl = 0, seen = false, frame = 0, last = 0, slow = 0.016, calm = 0, count = 0, dead = false, clock = 0;
+  let goal = start, dragged = 0, turnBy = 0, whirl = 0, made = false, frame = 0, last = 0, slow = 0.016, calm = 0, count = 0, dead = false, clock = 0;
   const aim = { x: 0, y: 0 };
   make(start);
 
   const size = () => {
-    const { clientWidth: w, clientHeight: h } = canvas; if (!w || !h) return;
-    renderer.transmissionResolutionScale = saving ? 0.6 : 1; // what is seen through glass
-    const k = share(), [wide, high] = exact ?? [w * devicePixelRatio, h * devicePixelRatio];
+    const { width: w, height: h, ratio, exact } = view; if (!w || !h) return;
+    renderer.transmissionResolutionScale = weak || saving ? 0.6 : 1; // what is seen through glass
+    const k = share(), [wide, high] = exact ?? [w * ratio, h * ratio];
     renderer.setSize(Math.round(wide * k), Math.round(high * k), false); camera.aspect = w / h;
     const far = 7.6 * Math.max(1, 1.05 / camera.aspect); camera.position.set(0, far * 0.12, far); camera.lookAt(0, -0.06, 0); camera.updateProjectionMatrix();
   };
   const draw = (now: number) => {
-    frame = requestAnimationFrame(draw); count++;
+    frame = requestAnimationFrame(draw);
+    if (weak && now - last < 11) return;
+    count++;
     if (saving > 2 && count % 2) return;
     const gap = (now - last) / 1000, step = Math.min(0.05, gap); last = now; clock += step;
-    renderer.shadowMap.needsUpdate = saving !== 2 || count % 2 === 0;
+    renderer.shadowMap.needsUpdate = !(weak || saving === 2) || count % (saving > 2 ? 4 : 2) === 0;
     if (gap < 0.1) slow = slow * 0.98 + (saving > 2 ? gap / 2 : gap) * 0.02; // about the last second
     calm += step; // the first moments of a page are always busy: they say nothing about the graphics card
-    if (calm > 3 && slow > 0.0215 && saving < 3) { saving++; calm = 0; slow = 0.016; size(); }
+    if (calm > (weak ? 1.5 : 3) && slow > 0.0215 && saving < 3) { saving++; calm = 0; slow = 0.016; size(); }
+    else if (weak && calm > 2.5 && slow > 0.024 && saving === 3) return say("tired");
     for (let k = 0; k < 2; k++) { place.pull(goal + dragged, step / 2); yaw.pull(aim.x * 0.5, step / 2); pitch.pull(aim.y * 0.2, step / 2); }
     whirl *= Math.exp(-step * 1.6); turnBy += (spin + whirl) * step;
     items.forEach((item, i) => {
@@ -66,19 +76,18 @@ export function stage(canvas: HTMLCanvasElement, names: ModelName[], start: numb
     });
     renderer.render(scene, camera);
   };
-  const run = () => { cancelAnimationFrame(frame); if (seen && !document.hidden && !dead) { last = performance.now(); calm = Math.min(calm, 1.5); slow = 0.016; frame = requestAnimationFrame(draw); } };
-  const eye = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); });
-  const fit = new ResizeObserver(([e]) => { const box = e.devicePixelContentBoxSize?.[0]; exact = box && [box.inlineSize, box.blockSize]; size(); if (seen) renderer.render(scene, camera); }); // a new size empties the canvas
-  try { fit.observe(canvas, { box: "device-pixel-content-box" }); } catch { fit.observe(canvas); } // Safari does not know the first one
+  const run = () => { cancelAnimationFrame(frame); if (made && view.seen && !dead) { last = performance.now(); calm = Math.min(calm, 1); slow = 0.016; frame = requestAnimationFrame(draw); } };
   size();
-  document.addEventListener("visibilitychange", run);
 
   // The other models are built one by one while the browser has nothing better to do; the shaders are made ready ahead of time.
-  const later = (i: number) => { if (dead) return; if (i < n && !alone) { make((start + i) % n); setTimeout(later, 40, i + 1); return; } renderer.compileAsync(scene, camera).then(() => { if (dead) return; eye.observe(canvas); ready(); }); };
-  setTimeout(later, 40, 1);
+  const pause = typeof document === "undefined" ? 0 : 40;
+  const later = (i: number) => { if (dead) return; if (i < n && !alone) { make((start + i) % n); setTimeout(later, pause, i + 1); return; } renderer.compileAsync(scene, camera).then(() => { if (dead) return; made = true; run(); say("ready"); }); };
+  setTimeout(later, pause, 1);
 
   return {
-    go(i: number) { if (!items[i]) { make(i); if (seen) renderer.compile(scene, camera); } const turn = (((i - goal) % n) + n) % n; goal += turn > n / 2 ? turn - n : turn; dragged = 0; },
+    /** The place has another size now, or came into sight, or went out of it. */
+    view(next: View) { const old = view; view = next; if (old.width !== next.width || old.height !== next.height || old.ratio !== next.ratio || String(old.exact) !== String(next.exact)) { size(); if (made && next.seen) renderer.render(scene, camera); } if (old.seen !== next.seen) run(); }, // a new size empties the canvas
+    go(i: number) { if (!items[i]) { make(i); if (made) renderer.compile(scene, camera); } const turn = (((i - goal) % n) + n) % n; goal += turn > n / 2 ? turn - n : turn; dragged = 0; },
     look(x: number, y: number) { aim.x = x; aim.y = y; items.forEach((item) => item?.feel?.look(x, y)); },
     /** Only the robot has a face: what it feels, the shape of its mouth while it speaks, and a nod. */
     mood(name: Mood) { feeling = name; items.forEach((item) => item?.feel?.mood(name)); },
@@ -89,9 +98,9 @@ export function stage(canvas: HTMLCanvasElement, names: ModelName[], start: numb
     /** Sets the object spinning; it slows down by itself. */
     push(speed: number) { whirl = Math.max(-9, Math.min(9, whirl + speed)); },
     stop() {
-      dead = true; cancelAnimationFrame(frame); eye.disconnect(); fit.disconnect(); document.removeEventListener("visibilitychange", run);
-      scene.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); scene.environment?.dispose(); renderer.dispose();
+      dead = true; cancelAnimationFrame(frame);
+      scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose(); } }); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss(); // a phone has little memory for graphics
     },
   };
 }
-export type Stage = ReturnType<typeof stage>;
+export type Scene = ReturnType<typeof stage>;

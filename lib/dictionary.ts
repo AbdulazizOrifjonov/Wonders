@@ -8,6 +8,8 @@ import { norm, queryLangs, uzToLatin, type Lang } from "./text.ts";
 export type Hit = { id: number; word: string; head: Lang; pos: string; level: string | null; lang: Lang; matched: string; uz: string[]; ru: string[]; en: string[]; guess: number; /** the meaning in English, for results */ gloss?: string };
 export type Sense = { gloss?: string; example?: string; uz?: string; ru?: string };
 export type Entry = Omit<Hit, "lang" | "matched" | "gloss"> & { ipa: { uk?: string; us?: string; any?: string }; senses: Sense[]; synonyms: string[] };
+/** What the page of a word shows: its entries, and the words it is a form of ("left": "leave"). */
+export type WordPage = { found: Entry[]; from: string[] };
 type Row = { id: number; word: string; head: Lang; pos: string; level: string | null; guess: number; uz: string; ru: string; en: string; more: Uint8Array | null };
 
 let db: DatabaseSync | undefined, book: Uint8Array | undefined;
@@ -128,12 +130,30 @@ export function entries(word: string, of?: Lang): Entry[] {
   return [];
 }
 
+/** The page of a word. A mere form ("went") has none of its own and only says where to `go`. */
+export function pageOf(word: string, of?: Lang): WordPage | { go: string } | null {
+  const found = entries(word, of), from = of && of !== "en" ? [] : bases(word);
+  if ((!found.length || found[0].head !== "en") && !of && from.length) return { go: from[0] };
+  return found.length ? { found, from } : null;
+}
+
+/** The everyday words for lib/quick.ts, the most usual first: id, part of speech, level, unchecked languages, |word|, |Uzbek|, |Russian|, meaning. */
+export const everydayWords = (gloss: boolean): string => (open().prepare("SELECT *, lang AS head FROM entry WHERE lang = 'en' AND level IS NOT NULL ORDER BY rank, length(key), key, id").all() as Row[]).map((r) => {
+  const { uz, ru } = translations(r), all = (list: string[]) => (list.length ? `|${list.map((w) => w.replace(/[|\t\n]/g, " ")).join("|")}|` : "");
+  return [r.id, r.pos, r.level, r.guess, all([r.word]), all(uz), all(ru), gloss ? (unpack(r.more).senses?.find((s) => s.gloss)?.gloss ?? "").replace(/\s+/g, " ").slice(0, 80) : ""].join("\t");
+}).join("\n");
+
 /** The first translation in each language, for lists and cards. */
 export function brief(word: string): { word: string; uz: string; ru: string } {
   const all = entries(word, "en"), found = all.length ? all : bases(word).flatMap((b) => entries(b, "en"));
   return { word, uz: found.find((e) => e.uz.length)?.uz[0] ?? "", ru: found.find((e) => e.ru.length)?.ru[0] ?? "" };
 }
 
+/** The words of the coming days, today first, each with the number of its day: the page is made once a day, and the browser takes the word of its own day. */
+export function wordsOfTheDays(days: number, from = new Date()): { day: number; word: string; uz: string[]; ru: string[]; example: string }[] {
+  const first = Math.floor(from.getTime() / 86_400_000);
+  return Array.from({ length: days }, (_, i) => first + i).flatMap((day) => { const w = wordOfTheDay(new Date(day * 86_400_000)); return w ? [{ day, word: w.word, uz: w.uz.slice(0, 3), ru: w.ru.slice(0, 3), example: w.senses[0]?.example ?? "" }] : []; });
+}
 export function wordOfTheDay(date = new Date()): Entry | undefined {
   const words = open().prepare("SELECT DISTINCT key FROM entry WHERE curated = 1 ORDER BY key").all() as { key: string }[];
   return words.length ? entries(words[Math.floor(date.getTime() / 86_400_000) % words.length].key)[0] : undefined;

@@ -1,6 +1,7 @@
 export type Card = { id: string; box: number; due: number };
 export type Question = { prompt: string; options: string[]; correct: number };
 const DAY = 86_400_000;
+export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export const STEP = 20; // words in one step of the roadmap
 const WAIT = [0, 1, 3, 7, 16, 35]; // days until a word in each box comes back
 

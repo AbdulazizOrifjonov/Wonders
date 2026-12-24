@@ -116,16 +116,6 @@ const words = {
   incScan: ["Rasm va kameradan fleshkarta", "Карточки из фото и камеры", "Flashcards from pictures and the camera"], incVoice: ["Ovozli qidiruv va tarjima", "Голосовой поиск и перевод", "Voice search and translation"], incTutor: ["AI ustoz: tushuntirish, tekshirish, test", "AI-учитель: объяснения, проверка, тесты", "AI teacher: explanations, checking, tests"], incLook: ["3D qiyofa va yutuqlar", "3D-образ и награды", "3D figure and awards"],
 } as const;
 
-const POS: Record<string, readonly [string, string, string]> = {
-  noun: ["ot", "существительное", "noun"], verb: ["fe'l", "глагол", "verb"], adjective: ["sifat", "прилагательное", "adjective"], adverb: ["ravish", "наречие", "adverb"],
-  pronoun: ["olmosh", "местоимение", "pronoun"], preposition: ["predlog", "предлог", "preposition"], conjunction: ["bog'lovchi", "союз", "conjunction"],
-  determiner: ["aniqlovchi", "определитель", "determiner"], number: ["son", "числительное", "number"], interjection: ["undov", "междометие", "interjection"], phrase: ["ibora", "фраза", "phrase"], name: ["nom", "название", "name"], proverb: ["maqol", "пословица", "proverb"], numeral: ["son", "числительное", "number"], abbreviation: ["qisqartma", "сокращение", "abbreviation"],
-};
-export const posName = (pos: string, locale: "uz" | "ru" | "en") => POS[pos]?.[{ uz: 0, ru: 1, en: 2 }[locale]] ?? pos;
-
-/** The page of a word. English is the usual language; "don" is also an Uzbek word and then says so. */
-export const wordPage = (word: string, of: "uz" | "ru" | "en" = "en") => `/word/${encodeURIComponent(word)}${of === "en" ? "" : `?of=${of}`}`;
-
 export type Ui = Record<keyof typeof words, string>;
 export function ui(locale: "uz" | "ru" | "en"): Ui {
   const i = { uz: 0, ru: 1, en: 2 }[locale];

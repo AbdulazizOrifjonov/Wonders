@@ -22,8 +22,12 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 @utility round { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 99px; color: var(--blue); background: var(--tint); transition: transform .2s var(--ease-out), background-color .2s; &:hover { transform: scale(1.08); } &:active { transform: scale(.92); } }
 @utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 
+/* What lies below the screen is neither measured nor drawn until the reader comes near, so a long page opens as fast as a short one. */
+@utility later { content-visibility: auto; contain-intrinsic-size: auto 26rem; overflow-clip-margin: 1.25rem; }
+
 /* Entrances: one element after another, --i is its turn. */
-@keyframes rise { from { opacity: 0; transform: translateY(22px) scale(.98); } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes lift { from { transform: translateY(10px); } }
 @keyframes pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: none; } }
 @keyframes letter { from { opacity: 0; transform: translateY(.7em) rotate(9deg); } }
 @keyframes ghost { from { opacity: 0; transform: translateY(45%) scaleY(1.25); } }
@@ -41,8 +45,12 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
 @keyframes sway { from { transform: rotate(-3.5deg); } to { transform: translateY(-5px) rotate(3.5deg); } }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-.rise { animation: rise .55s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
-.pop { animation: pop .5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms); }
+/* Short, and only the first few come one after another: a page is there at once and never makes anybody wait for its entrance. */
+.rise { animation: rise .3s var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 6) * 22ms); }
+.pop { animation: pop .3s var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 6) * 22ms); }
+@media (pointer: coarse) { .rise { animation: lift .22s var(--ease-out) both; } .pop { animation-delay: 0s; } } /* on a phone the new page can be read from its first picture on */
+.still :is(.rise, .pop, .letter, .ghost, .grow-x, .grow-y, .draw) { animation: none; } /* the page under a word that is closed again */
+@media (pointer: coarse) { .twinkle:nth-of-type(n + 6) { display: none; } }
 .letter { display: inline-block; animation: letter .55s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
 .ghost { display: inline-block; animation: ghost .8s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
 .grow-x { transform-origin: left; animation: grow-x .9s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 150ms); }
@@ -91,23 +99,6 @@ details > summary { list-style: none; cursor: pointer; &::-webkit-details-marker
 .chevron { transition: transform .3s var(--ease-out); }
 details[open] > summary .chevron { transform: rotate(90deg); }
 
-/* From page to page: the menu stays, the page fades, a 3D object flies to its new place. */
-.pinned { view-transition-name: menu; }
-.snow { view-transition-name: snow; } /* it keeps falling while the page changes */
-::view-transition-group(snow) { animation: none; z-index: -1; }
-::view-transition-old(snow) { display: none; }
-::view-transition-new(snow) { animation: none; }
-::view-transition-group(menu) { animation: none; z-index: 10; }
-::view-transition-old(menu) { display: none; }
-::view-transition-new(menu) { animation: none; }
-::view-transition-old(root) { animation: .16s ease-out both page-out; }
-::view-transition-new(root) { animation: .28s ease-out .06s both page-in; }
-::view-transition-group(.morph) { animation-duration: .5s; animation-timing-function: var(--ease-out); z-index: 5; }
-::view-transition-image-pair(.morph) { isolation: auto; }
-@keyframes page-out { to { opacity: 0; } }
-@keyframes page-in { from { opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: .01ms !important; }
-  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }

@@ -15,7 +15,7 @@ export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; pr
   const bot = useBot(), slides = given.map((s) => (s.art === "robot" ? { ...s, art: bot } : s));
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(true);
-  const { canvas, show, live } = useStage(slides.map((s) => s.art), { fog: "#0b2f83" }), from = useRef<number | null>(null), hold = useRef(false);
+  const { box, show, live } = useStage(slides.map((s) => s.art), { fog: "#0b2f83" }), from = useRef<number | null>(null), hold = useRef(false);
 
   useEffect(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) setAuto(false); }, []);
   useEffect(() => { if (live) show.current?.go(at); }, [at, live, show]);
@@ -54,7 +54,7 @@ export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; pr
         </div>
         <div className="relative order-1 h-56 sm:h-72 md:order-2 md:h-auto" aria-hidden>
           {!live && <img key={s.art} {...sharp("3d", `${s.art}.webp`, "320px")} className="pop absolute inset-0 m-auto h-4/5 object-contain" />}
-          <canvas ref={canvas} className={`absolute inset-0 size-full mask-[linear-gradient(90deg,transparent,#000_16%,#000_92%,transparent)] transition-opacity duration-500 ${live ? "" : "opacity-0"}`} />
+          <div ref={box} className={`absolute inset-0 size-full mask-[linear-gradient(90deg,transparent,#000_16%,#000_92%,transparent)] transition-opacity duration-500 ${live ? "" : "opacity-0"}`} />
         </div>
       </div>
     </section>

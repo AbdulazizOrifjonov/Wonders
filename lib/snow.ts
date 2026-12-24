@@ -70,9 +70,9 @@ function clump(seed: number, radius: number, dark: boolean): Canvas {
   return c;
 }
 
-export function snowfall(canvas: Canvas, start: { width: number; height: number; ratio: number; dark: boolean }) {
+export function snowfall(canvas: Canvas, start: { width: number; height: number; ratio: number; dark: boolean; light?: boolean }) {
   const g = pen(canvas), frame = (globalThis.requestAnimationFrame ?? ((f: FrameRequestCallback) => setTimeout(() => f(performance.now()), 16))).bind(globalThis);
-  let { width, height, ratio, dark } = start, far: Picture[] = [], middle: Picture[] = [], near: Picture[] = [], flakes: Flake[] = [], room = 1, clock = between(0, 60), last = 0, slow = 0.016, on = true, dead = false;
+  let { width, height, ratio, dark } = start, far: Picture[] = [], middle: Picture[] = [], near: Picture[] = [], flakes: Flake[] = [], room = 1, clock = between(0, 60), last = 0, slow = start.light ? 0.033 : 0.016, on = true, dead = false;
   const hand = { x: -999, y: -999, vx: 0, vy: 0 };
 
   const draw = () => { // the pictures, at the size they are shown, so nothing is scaled while it falls
@@ -85,15 +85,16 @@ export function snowfall(canvas: Canvas, start: { width: number; height: number;
     const pick = random(), layer = pick < 0.5 ? far : pick < 0.9 ? middle : near, z = layer === far ? between(0.05, 0.3) : layer === middle ? between(0.32, 0.62) : between(0.75, 1), picture = layer[Math.floor(random() * layer.length)];
     return { picture, near: z, x: random() * width, y: y ?? random() * height, fall: (15 + 62 * z) * between(0.85, 1.2), sway: between(5, 12) + 20 * z, beat: between(0.45, 1.25), phase: random() * 6.3, turn: random() * 6.3, spin: between(-0.5, 0.5), tumble: between(0.35, 0.9), alpha: layer === near ? between(0.7, 0.95) : layer === far ? between(0.7, 1) : between(0.88, 1), pushX: 0, pushY: 0, flat: layer === far };
   };
-  const fill = () => { const goal = Math.round(max(34, min(190, (width * height) / 7600)) * room); while (flakes.length < goal) flakes.push(born()); flakes.length = goal; flakes.sort((a, b) => a.near - b.near); };
+  const fill = () => { const goal = Math.round(max(34, min(190, (width * height) / 7600)) * room * (start.light ? 0.7 : 1)); while (flakes.length < goal) flakes.push(born()); flakes.length = goal; flakes.sort((a, b) => a.near - b.near); };
   const size = () => { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); };
 
   const step = (now: number) => {
     if (dead || !on) return;
     frame(step);
+    if (start.light && now - last < 30) return; // a phone draws every other picture: its strength belongs to the page
     const gap = (now - last) / 1000, dt = min(0.05, gap); last = now; clock += dt;
     if (gap < 0.12) slow = slow * 0.97 + gap * 0.03;
-    if (slow > 0.023 && room > 0.4) { room *= 0.75; slow = 0.016; fill(); } // a slow computer gets fewer flakes, not a slower page
+    if (slow > (start.light ? 0.045 : 0.023) && room > 0.4) { room *= 0.75; slow = start.light ? 0.033 : 0.016; fill(); } // a slow computer gets fewer flakes, not a slower page
     const wind = 13 * sin(clock * 0.11) + 9 * sin(clock * 0.27 + 2) + 46 * max(0, sin(clock * 0.17 + 1)) ** 10; // a breeze, and now and then a gust
     hand.vx *= 0.9; hand.vy *= 0.9;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);
