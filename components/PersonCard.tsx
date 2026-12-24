@@ -13,7 +13,7 @@ export const seenText = (ago: number, t: Ui) => { const m = Math.max(2, Math.rou
 export const isHere = (ago: number) => ago < HERE;
 export const nameOf = (p: Person) => p.card.name || `@${p.user}`;
 /** Level and title in one pill. */
-export const Rank = ({ level, t, className = "" }: { level: number; t: Ui; className?: string }) => <span className={`inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-blue ${className}`}><Icon name="sparkle" className="size-4" />{t.levelN.replace("{n}", String(level))} · {t[`title_${titleOf(level)}` as "title_0"]}</span>;
+export const Rank = ({ level, t, className = "" }: { level: number; t: Ui; className?: string }) => <span className={`inline-flex items-center gap-1.5 rounded-2xl bg-tint px-3 py-1 text-sm leading-snug font-semibold text-blue max-sm:px-2.5 max-sm:text-[.8rem] ${className}`}><Icon name="sparkle" className="size-4" />{t.levelN.replace("{n}", String(level))} · {t[`title_${titleOf(level)}` as "title_0"]}</span>;
 
 /** The profile of a learner as others see it. */
 export function PersonCard({ person, ago, t, children }: { person: Person; ago: number; t: Ui; children?: React.ReactNode }) {
