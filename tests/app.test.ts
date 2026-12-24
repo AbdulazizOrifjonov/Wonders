@@ -8,7 +8,7 @@ test("a phone gets everything it needs to install the app, and the app takes the
   const m = manifest(); assert.ok(m.name && m.short_name && m.start_url === "/" && m.scope === "/");
   assert.deepEqual([m.display, m.display_override], ["fullscreen", ["fullscreen", "standalone"]]);
   for (const purpose of ["any", "maskable"]) for (const wide of ["192x192", "512x512"]) assert.ok(m.icons!.some((i) => i.purpose === purpose && i.sizes === wide), `${purpose} ${wide}`);
-  for (const i of m.icons!) assert.equal(size(`public${i.src}`), i.sizes);
+  for (const i of m.icons!) assert.equal(size(`public${i.src.split("?")[0]}`), i.sizes);
   for (const s of m.shortcuts!) assert.ok(existsSync(`app/[lang]${s.url}/page.tsx`), s.url);
   assert.equal(size("public/app/apple-180.png"), "180x180");
 });

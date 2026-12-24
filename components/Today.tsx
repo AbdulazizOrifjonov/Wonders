@@ -13,7 +13,7 @@ export function Today({ days, title, label, locale, turn }: { days: Day[]; title
   return (
     <section className="tile rise relative p-6 sm:p-8" style={{ "--i": turn } as React.CSSProperties}>
       <h2 className="flex items-center gap-2 text-soft"><Icon name="sparkle" className="size-5 text-blue" />{title}</h2>
-      <p className="mt-3 flex flex-wrap items-center gap-4"><WordLink word={w.word} sub={sub} className="font-display text-3xl font-bold break-all hover:text-blue sm:text-4xl">{w.word}</WordLink><Speak text={w.word} label={label} /></p>
+      <p className="mt-3 flex flex-wrap items-center gap-4"><WordLink word={w.word} sub={sub} className="text-3xl font-bold break-all hover:text-blue sm:text-4xl">{w.word}</WordLink><Speak text={w.word} label={label} /></p>
       <p className="mt-2 text-xl">{sub}</p>
       {w.example && <p className="mt-3 text-soft">{w.example}</p>}</section>
   );

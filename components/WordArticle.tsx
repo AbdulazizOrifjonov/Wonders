@@ -18,8 +18,8 @@ export function WordArticle({ word, of = "en", sub, page, t, locale, onBack }: {
     <article className="mx-auto max-w-3xl">
       {onBack ? <button type="button" onClick={onBack} aria-label={t.back} className="round mb-5 bg-card"><Icon name="arrow-left" /></button> : <Link href="/search" aria-label={t.back} className="round mb-5 bg-card"><Icon name="arrow-left" /></Link>}
       <header className="rise relative isolate overflow-hidden rounded-[2rem] bg-linear-to-br from-navy via-deep to-fill p-6 text-white sm:p-9">
-        <p aria-hidden className="absolute -right-4 -bottom-8 -z-10 font-display text-[11rem] leading-none font-black text-white/8 select-none">{[...name][0]}</p>
-        <h1 className="font-display text-3xl font-bold break-words sm:text-5xl">{name}</h1>
+        <p aria-hidden className="absolute -right-4 -bottom-8 -z-10 text-[11rem] leading-none font-black text-white/8 select-none">{[...name][0]}</p>
+        <h1 className="text-3xl font-bold break-words sm:text-5xl">{name}</h1>
         <p className="mt-2 text-lg text-white/85">{ipa.uk ?? ipa.any}{ipa.us && ipa.us !== ipa.uk && <> · US {ipa.us}</>}</p>
         {from.length > 0 && <p className="mt-2 text-white/85">{t.baseForm}: {from.map((b) => <WordLink key={b} word={b} className="mr-3 font-semibold text-white underline underline-offset-4">{b}</WordLink>)}</p>}
         <div className="mt-6 flex flex-wrap gap-2 text-ink [&_[aria-pressed=true]]:bg-tint [&_[aria-pressed=true]]:text-blue"><Speak wide text={name} lang={head} label={t.listen} /><Speak wide text={name} lang={head} label={t.slow} rate={0.6} icon="gauge" />{head === "en" && <><SaveWord wide word={saved} save={t.save} saved={t.saved} /><GroupWord word={saved} t={t} /></>}<Link href={`/tutor?ask=${encodeURIComponent(name)}`} className="chip"><Icon name="robot" className="size-5" />{t.askTutor}</Link></div>

@@ -24,6 +24,6 @@ export function WordHost({ children, t, locale }: { children: React.ReactNode; t
 
 function Opened({ word, t, locale }: { word: Shown; t: WordUi; locale: Lang }) {
   const { page, failed, again } = useWord(word);
-  if (page === null) return <div className="rise py-16 text-center"><Art name="ask" className="float mx-auto size-44" /><h1 className="mt-5 font-display text-2xl font-bold">{t.none}</h1><p className="mt-2 mb-6 text-soft">{t.noneHint}</p><button type="button" onClick={() => history.back()} className="btn">{t.back}</button></div>;
+  if (page === null) return <div className="rise py-16 text-center"><Art name="ask" className="float mx-auto size-44" /><h1 className="mt-5 text-2xl font-bold">{t.none}</h1><p className="mt-2 mb-6 text-soft">{t.noneHint}</p><button type="button" onClick={() => history.back()} className="btn">{t.back}</button></div>;
   return <><WordArticle word={word.word} of={word.of} sub={word.sub} page={page} t={t} locale={locale} onBack={() => history.back()} />{failed && <p role="alert" className="mx-auto mt-4 max-w-3xl text-center text-bad"><button type="button" onClick={again} className="chip">{t.failed}</button></p>}</>;
 }

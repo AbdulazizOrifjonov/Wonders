@@ -93,3 +93,12 @@ test("the web is asked only when the very word is missing", () => {
   const close = answer("maktabb"); assert.ok(close.far && close.near.includes("maktab"));
   assert.ok(answer("book", "ru").hits.length > 0, "nothing in the chosen language: all of them are looked in"); assert.ok(answer("my book").split);
 });
+test("two or three letters show everyday words first, not abbreviations and empty entries", () => {
+  for (const [q, first] of [["c", "city"], ["ch", "child"], ["sh", "she"], ["chi", "child"], ["s", "see"], ["Ch", "child"], ["CH", "child"]] as const) {
+    const hits = answer(q, undefined, "uz").hits; assert.equal(hits[0].word, first, `${q}: ${hits.slice(0, 5).map((h) => h.word)}`);
+    assert.ok(hits.slice(0, 8).every((h) => h.uz.length && h.word !== "cD" && !h.word.startsWith(".")), `${q}: ${hits.slice(0, 8).map((h) => h.word)}`);
+  }
+  for (const [q, word] of [["it", "dog"], ["ot", "horse"], ["uy", "house"], ["go", "go"], ["он", "he"], ["a", "a"], ["choy", "tea"]] as const) assert.ok(answer(q, undefined, "uz").hits.slice(0, 4).some((h) => h.word === word), `${q}: ${answer(q, undefined, "uz").hits.slice(0, 6).map((h) => h.word)}`);
+  assert.ok(answer("ch", undefined, "uz").hits.some((h) => h.word === "Wed"), "the abbreviation is still found, further down");
+  const same = answer("a", undefined, "uz").hits.filter((h) => h.word === "a" && !h.uz.length); assert.ok(same.length <= 1, "one row for the empty ones");
+});

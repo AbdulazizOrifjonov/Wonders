@@ -28,7 +28,7 @@ export function Install({ t, card = false }: { t: Ui; card?: boolean }) {
   const steps: [string, string][] = now === "apple" ? [["share", t.installApple1], ["plus", t.installApple2], ["check", t.installApple3]] : [["dots", t.installMenu1], ["download-simple", t.installMenu2], ["check", t.installMenu3]];
   return (
     <section className={`tile rise flex items-center ${card ? "mb-4 gap-3 p-2.5 sm:gap-4 sm:p-4" : "gap-4 p-4 sm:p-5"}`}>
-      <img src="/app/icon-192.png" alt="" width={56} height={56} className={`shrink-0 rounded-2xl ${card ? "size-12 sm:size-14" : "size-14"}`} />
+      <img src="/app/icon-192.png?v=2" alt="" width={56} height={56} className={`shrink-0 rounded-2xl ${card ? "size-12 sm:size-14" : "size-14"}`} />
       <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight font-semibold">{t.installApp}</h2><p className={`mt-0.5 text-sm text-soft ${card ? "hidden sm:block" : ""}`}>{t.installText}</p></div>
       <button type="button" onClick={press} className="btn px-4">{t.installGo}</button>
       {card && <button type="button" aria-label={t.close} onClick={() => { try { localStorage.setItem("install", "no"); } catch {} tell(); }} className="-ml-2 grid size-9 shrink-0 place-items-center text-soft"><Icon name="x" className="size-4" /></button>}

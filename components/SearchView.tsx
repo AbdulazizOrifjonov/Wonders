@@ -10,7 +10,6 @@ import type { Ui } from "@/lib/ui";
 import { useAsked } from "@/lib/useAsked";
 import { useListen } from "@/lib/useListen";
 import { update, useProgress } from "@/lib/useProgress";
-import { openWord } from "@/lib/wordView";
 import { Art } from "./Art";
 import { FarWords } from "./FarWords";
 import { Icon } from "./Icon";
@@ -38,14 +37,15 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
   const ear = useListen((text) => setQ(text));
   useEffect(() => { if (matchMedia("(pointer: fine)").matches) field.current?.focus(); }, []);
   useEffect(() => { void bring(locale).then(() => setReady(true)); }, [locale]);
-  const wrote = useRef(""), [came, setCame] = useState(asked);
-  if (came !== asked) { setCame(asked); if (asked !== wrote.current) setQ(asked); } // a link to another word, not the address that this page has written itself
+  // The page writes its own address, and on a slow phone it hears of that a few letters later: an address it wrote itself never changes the field. A link to another word does.
+  const wrote = useRef<string[]>([]), [came, setCame] = useState(asked);
+  if (came !== asked) { setCame(asked); const at = wrote.current.lastIndexOf(asked); if (at < 0) setQ(asked); else wrote.current.splice(0, at + 1); }
   const ask = q.trim(), mine = full.q === ask && full.lang === picked;
   // The whole dictionary is on the server. Until its answer is here, the everyday words inside the browser stand there at once.
   const fast = useMemo(() => (ready && ask ? quick(ask, picked) : []), [ready, ask, picked]), found: Found = mine ? full : !ask ? EMPTY : fast.length ? { ...EMPTY, q: ask, lang: picked, hits: fast } : full;
   useEffect(() => {
-    const there = () => { if (location.pathname !== "/search") return; wrote.current = ask; history.replaceState(null, "", ask ? `/search?q=${encodeURIComponent(ask)}` : "/search"); };
-    if (!ask) { if (wrote.current || asked) there(); return; }
+    const there = () => { if (location.pathname !== "/search") return; if (new URLSearchParams(location.search).get("q")?.trim() === ask) return; wrote.current.push(ask); history.replaceState(null, "", ask ? `/search?q=${encodeURIComponent(ask)}` : "/search"); };
+    if (!ask) { if (location.search) there(); return; }
     const key = `${picked ?? ""}:${ask}`, take = (answer: Answer) => { setFull({ q: ask, lang: picked, ...answer }); there(); }, old = kept.get(key); if (old) return take(old);
     const stop = new AbortController();
     const timer = setTimeout(async () => {
@@ -68,7 +68,7 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
           <ul className="grid grid-cols-3 gap-3 sm:gap-5">{cards.map(([href, art, title], i) => <li key={href} className="rise" style={{ "--i": i } as React.CSSProperties}><Link href={href} className="tile tap relative flex h-full flex-col items-center gap-2 overflow-hidden p-3 pt-5 text-center text-sm leading-tight font-semibold sm:flex-row sm:p-5 sm:text-left sm:text-lg"><span className="ribbon">{t.isNew}</span><Art name={art} className="size-16 sm:size-20" />{title}</Link></li>)}</ul>
           {recent.length > 0 && <section className="mt-7"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">{t.recent}</h2><button type="button" onClick={() => update((p) => ({ ...p, recent: [] }))} className="font-medium text-blue hover:underline">{t.clear}</button></div>
             <ul className="flex flex-wrap gap-2">{recent.map((r, i) => <li key={r} className="pop" style={{ "--i": i } as React.CSSProperties}><button type="button" onClick={() => setQ(r)} className="chip"><Icon name="magnifying-glass" className="size-4 text-soft" />{r}</button></li>)}</ul></section>}
-          <div className="py-8 text-center"><Art name="lens" className="float mx-auto size-48" /><h2 className="rise mt-3 font-display text-xl font-semibold sm:text-2xl" style={{ "--i": 3 } as React.CSSProperties}>{t.searchTitle}</h2><p className="rise mx-auto mt-2 max-w-md text-soft text-balance" style={{ "--i": 4 } as React.CSSProperties}>{t.searchHint}</p></div>
+          <div className="py-8 text-center"><Art name="lens" className="float mx-auto size-48" /><h2 className="rise mt-3 text-xl font-semibold sm:text-2xl" style={{ "--i": 3 } as React.CSSProperties}>{t.searchTitle}</h2><p className="rise mx-auto mt-2 max-w-md text-soft text-balance" style={{ "--i": 4 } as React.CSSProperties}>{t.searchHint}</p></div>
         </> : found.hits.length > 0 ? <>
           <p className="mb-3 text-soft" role="status">{found.split ? <>{t.piecesNote} <Link href="/translate" className="font-medium text-blue underline underline-offset-4">{t.sentenceCard}</Link></> : <>{found.hits.length} {t.results}</>}</p>
           <ul className="grid grid-cols-1 gap-3" onClickCapture={keep}>{found.hits.map((h) => (
@@ -76,10 +76,10 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
           {mine && found.far && <>{close}<FarWords q={found.q} t={t} locale={locale} /></>}
         </> : mine && <>
           {close}
-          <FarWords q={found.q} t={t} locale={locale} none={<div className="rise py-10 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 font-display text-xl font-semibold">{t.none}</p>{!found.near.length && <p className="mt-2 text-soft">{t.noneHint}</p>}</div>} />
+          <FarWords q={found.q} t={t} locale={locale} none={<div className="rise py-10 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 text-xl font-semibold">{t.none}</p>{!found.near.length && <p className="mt-2 text-soft">{t.noneHint}</p>}</div>} />
         </>}
       </div>
-      <form role="search" className={`sticky bottom-[calc(5.5rem+var(--down))] z-20 mt-6 lg:bottom-6 ${found.hits.length ? "shade" : ""}`} onSubmit={(e) => { e.preventDefault(); if (found.hits[0] && found.q === q.trim()) { keep(); const h = found.hits[0]; openWord({ word: h.word, of: h.head, sub: meaning(h, locale) }); } }}>
+      <form role="search" className={`sticky bottom-[calc(5.5rem+var(--down))] z-20 mt-6 lg:bottom-6 ${found.hits.length ? "shade" : ""}`} onSubmit={(e) => { e.preventDefault(); keep(); if (matchMedia("(pointer: coarse)").matches) field.current?.blur(); scrollTo({ top: 0 }); }}>
         {ear.trouble && <p role="alert" className="pop mb-2 flex items-start gap-2 rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-bad"><Icon name="warning-circle" className="mt-0.5 size-5" />{trouble(ear.trouble, t)}</p>}
         <div className="flex items-center gap-1.5 rounded-3xl border-2 border-line bg-card p-2 pl-4 shadow-[0_16px_40px_-14px_#0b3a9c80] transition-colors focus-within:border-fill sm:gap-2 sm:pl-5 dark:focus-within:border-sky">
           <Icon name="magnifying-glass" className="size-6 text-blue" />

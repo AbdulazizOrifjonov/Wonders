@@ -54,7 +54,7 @@ function Done({ right, total, t, again, leave }: { right: number; total: number 
   return (
     <div role="status" className="tile mx-auto max-w-xl p-8 text-center sm:p-10">
       <div className="relative mx-auto w-fit">{good && Array.from({ length: 12 }, (_, i) => <svg key={i} viewBox="0 0 20 20" aria-hidden className={`burst size-6 ${i % 2 ? "fill-sky" : "fill-fill"}`} style={{ "--a": `${i * 30}deg` } as React.CSSProperties}><path d="M10 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" /></svg>)}<Ring share={right / total} width={5} className="pop size-52"><Art name={good ? "trophy" : "star"} className="float size-32" /></Ring></div>
-      <h2 className="rise mt-5 font-display text-2xl font-bold" style={{ "--i": 4 } as React.CSSProperties}>{good ? t.bravo : t.goodStart}</h2>
+      <h2 className="rise mt-5 text-2xl font-bold" style={{ "--i": 4 } as React.CSSProperties}>{good ? t.bravo : t.goodStart}</h2>
       <p className="rise mt-2 text-lg text-soft" style={{ "--i": 6 } as React.CSSProperties}>{t.score}: <b className="font-semibold text-ink"><Count to={right} />/{total}</b></p>
       <div className="rise mt-6 flex flex-wrap justify-center gap-3" style={{ "--i": 8 } as React.CSSProperties}><button className="btn" onClick={again}>{t.again}</button><button className="btn btn-soft" onClick={leave}>{t.close}</button></div>
     </div>
@@ -73,7 +73,7 @@ function Cards({ words, ...rest }: Game) {
     <div className="mx-auto max-w-xl text-center">
       <Top share={at / words.length} count={`${at + 1}/${words.length}`} t={t} leave={leave} />
       <button key={at} aria-label={turned ? w.meaning : w.word} onClick={() => setTurned(!turned)} className="flip rise h-72 w-full sm:h-80" data-turned={turned}>
-        <span className="flip-in"><span className="flip-face tile font-display text-3xl font-bold break-words sm:text-4xl">{w.word}</span><span className="flip-face flip-back bg-linear-to-br from-navy to-fill text-3xl font-semibold text-white">{w.meaning}</span></span>
+        <span className="flip-in"><span className="flip-face tile text-3xl font-bold break-words sm:text-4xl">{w.word}</span><span className="flip-face flip-back bg-linear-to-br from-navy to-fill text-3xl font-semibold text-white">{w.meaning}</span></span>
       </button>
       <div className="mt-6 flex min-h-12 items-center justify-center gap-3">
         {turned ? <><button className="btn btn-soft pop" onClick={() => next(false)}><Icon name="x" className="size-5" />{t.notYet}</button><button className="btn pop" onClick={() => next(true)}><Icon name="check" className="size-5" />{t.knew}</button></> : <><Speak text={w.word} label={t.listen2} /><button className="btn" onClick={() => setTurned(true)}>{t.turn}</button></>}
@@ -95,7 +95,7 @@ function Quiz({ words, others, ...rest }: Game & { others: string[] }) {
     <div className="mx-auto max-w-xl">
       <Top share={(at + (shown ? 1 : 0)) / questions.length} count={`${at + 1}/${questions.length}`} t={t} leave={leave} />
       <div key={at}>
-        <p className="rise flex min-h-36 items-center justify-center gap-4 text-center font-display text-3xl font-bold break-words sm:text-4xl">{q.prompt}<Speak text={q.prompt} label={t.listen2} /></p>
+        <p className="rise flex min-h-36 items-center justify-center gap-4 text-center text-3xl font-bold break-words sm:text-4xl">{q.prompt}<Speak text={q.prompt} label={t.listen2} /></p>
         <div className="grid gap-3">{q.options.map((o, i) => <button key={o} disabled={shown} onClick={() => { const ok = i === q.correct; setMine(i); mark(q.prompt, ok); if (ok) setRight(right + 1); }} style={{ "--i": i + 1 } as React.CSSProperties}
           className={`rise flex min-h-15 items-center gap-3 rounded-2xl border-2 border-b-4 px-5 py-3 text-left text-lg font-medium transition-[border-color,transform] enabled:active:translate-y-0.5 ${picked(shown, i === q.correct, i === mine)}`}><span className="flex-1">{o}</span>{shown && (i === q.correct || i === mine) && <span className="pop"><Icon name={i === q.correct ? "check" : "x"} className="size-6" /></span>}</button>)}</div>
       </div>

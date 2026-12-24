@@ -3,7 +3,7 @@
 @theme inline {
   --color-paper: var(--paper); --color-card: var(--card); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
   --color-tint: var(--tint); --color-blue: var(--blue); --color-good: var(--good); --color-bad: var(--bad);
-  --font-sans: var(--font-onest); --font-display: var(--font-unbounded);
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; /* one family for the whole site; the rest only until it has come, or for signs it lacks: a phone without a named fallback takes a serif */
 }
 @theme { --color-fill: #1554d1; --color-deep: #0b3a9c; --color-navy: #081f55; --color-sky: #7fb0ff; --ease-out: cubic-bezier(.2, .9, .25, 1); }
 :root { --up: env(safe-area-inset-top, 0px); --down: env(safe-area-inset-bottom, 0px); --side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --top: #a4c3fb; --haze: #d3e3ff; --paper: #eef4ff; --card: #fff; --ink: #0a1b40; --soft: #4d5f88; --line: #c3d5f7; --tint: #dfeaff; --blue: #1554d1; --good: #0c7a4c; --bad: #c22b45; }
@@ -75,7 +75,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 :is(a, button):hover > .art { transform: translateY(-8px) rotate(-6deg) scale(1.08); }
 
 /* A page that takes the whole window, like Premium: the menu steps aside. */
-body:has(.cover) { background: radial-gradient(95% 82% at 50% -8%, #2f7bf5 0%, #1450c4 34%, #0a2f86 66%, #061a4d 100%) #061a4d fixed; .pinned { display: none; } .snow { opacity: .75; } }
+body:has(.cover) { background: radial-gradient(95% 82% at 50% -8%, #2f7bf5 0%, #1450c4 34%, #0a2f86 66%, #061a4d 100%) #061a4d fixed; .pinned { display: none; } .snow { opacity: .5; } }
 /* The live talk with the teacher: the same evening blue over the whole window. */
 html:has(.talk) { overflow: hidden; }
 .talk { background: radial-gradient(70% 48% at 50% 34%, #3a86f7 0%, #1a5bd6 42%, transparent 100%), linear-gradient(#0d3a9c, #0a2c80 45%, #061a4d) #061a4d; }
@@ -102,3 +102,7 @@ details[open] > summary .chevron { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* The time that is left for a word of a battle runs out. */
+@keyframes time-left { to { transform: scaleX(0); } }
+.time-left { transform-origin: left; animation: time-left linear both; }

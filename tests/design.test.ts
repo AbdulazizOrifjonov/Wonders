@@ -23,3 +23,15 @@ test("every icon that the pages name is in the icon sheet", () => {
 test("no emoji is drawn as text in the interface", () => {
   assert.deepEqual(code.filter(([, s]) => /\p{Emoji_Presentation}|[★☆✦❏✕●⚙]/u.test(s)).map(([f]) => f), []);
 });
+test("the whole site speaks with one family of letters, without serifs", () => {
+  const css = readFileSync("app/globals.css", "utf8"), layout = readFileSync("app/[lang]/layout.tsx", "utf8"), whole = [...code, ["css", css] as const, ["offline", readFileSync("public/app/offline.html", "utf8")] as const];
+  assert.deepEqual([...css.matchAll(/--font-[a-z]+/g)].map((m) => m[0]).filter((f) => f !== "--font-sans" && f !== "--font-onest"), []); assert.match(css, /--font-sans: var\(--font-onest\),[^;]*sans-serif;/, "a phone without the font still takes one without serifs");
+  assert.equal(layout.match(/from "next\/font/g)?.length, 1); assert.equal(layout.match(/import \{ \w+ \} from "next\/font\/google"/g)?.length, 1, "one font");
+  assert.deepEqual(whole.filter(([, s]) => /font-(?:serif|mono|display)\b|(?<!sans-)\bserif\b|Times|Georgia|Unbounded/.test(s.replace(/\/\*.*?\*\//gs, ""))).map(([f]) => f), []);
+});
+test("no drawing borrows its colours from another one, which may be hidden", () => {
+  assert.deepEqual(code.filter(([f, s]) => !f.includes("render") && /<(?:linear|radial)Gradient id="/.test(s)).map(([f]) => f), []);
+});
+test("Enter and the search key of a phone open no word", () => {
+  const view = readFileSync("components/SearchView.tsx", "utf8"); assert.doesNotMatch(view, /openWord|router\.push\([^)]*word/); assert.match(view, /onSubmit=/);
+});

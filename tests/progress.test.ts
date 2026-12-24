@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { levelWords } from "../lib/dictionary.ts";
-import { addGroup, answer, dayKey, dropGroup, empty, learned, parse, remember, sets, streak, toggleInGroup, toggleSaved, week, type Progress } from "../lib/progress.ts";
+import { addGroup, answer, dayKey, dropGroup, empty, learned, parse, remember, sets, streak, toggleInGroup, toggleSaved, week, type Progress, battled, cardOf, standing, titleOf } from "../lib/progress.ts";
 import { ui } from "../lib/ui.ts";
 
 test("damaged storage never breaks the page or loses good words", () => {
@@ -57,4 +57,12 @@ test("every interface word exists in three languages", () => {
 test("a damaged package is forgotten, a good one is kept", () => {
   assert.equal(parse('{"premium":{"plan":"gold","until":5}}').premium, null); assert.equal(parse('{"premium":{"plan":"year"}}').premium, null);
   assert.deepEqual(parse('{"premium":{"plan":"year","until":5,"x":1}}').premium, { plan: "year", until: 5 });
+});
+test("a battle counts once, its words are answers, and points become levels", () => {
+  const at = Date.UTC(2026, 11, 25, 9), fight = { id: "abcd2345", user: "aziza", name: "Aziza", look: "personGirl" as const, photo: 0, mine: 2, theirs: 1, won: true, at };
+  const p = battled(empty, fight, [{ word: "book", right: true }, { word: "rival", right: false }]); assert.deepEqual([p.games, p.won, p.missed, p.cards.length, p.days[dayKey(at)]], [1, 1, ["rival"], 2, 2]); assert.equal(battled(p, fight, []), p);
+  assert.deepEqual(parse(JSON.stringify(p)), p); assert.deepEqual(parse('{"fights":[{"id":5},null,{"id":"x","user":"y"}],"games":-3,"won":"a"}'), empty);
+  assert.deepEqual([standing(empty).level, standing(empty).from, standing(empty).to], [1, 0, 100]); const at_ = (n: number) => standing({ ...empty, days: { "2026-01-01": n / 2 } });
+  assert.deepEqual([at_(98).level, at_(100).level, at_(298).level, at_(300).level, at_(600).level], [1, 2, 2, 3, 4]); for (const n of [0, 100, 450, 9000]) { const s = at_(n); assert.ok(s.from <= s.xp && s.xp < s.to, JSON.stringify(s)); }
+  const c = cardOf(p, at); assert.deepEqual([c.answers, c.games, c.won, c.days, c.week[6], c.badges], [2, 1, 1, 1, 2, ["first"]]); assert.deepEqual([titleOf(1), titleOf(3), titleOf(99)], [0, 1, 5]);
 });

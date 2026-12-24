@@ -11,6 +11,7 @@ import { update, useProgress } from "@/lib/useProgress";
 import { useMore } from "@/lib/useMore";
 import { meaning, useWords } from "@/lib/useWords";
 import { Art } from "./Art";
+import { BattleTile } from "./BattleTile";
 import { Count } from "./Count";
 import { Icon } from "./Icon";
 import { PageHead } from "./PageHead";
@@ -37,11 +38,13 @@ export function Library({ t, locale }: { t: Ui; locale: string }) {
       <PageHead title={t.myWords} />
       <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{cards(t).map(([id, art, title], i) => { const last = id === "learned"; return (
         <li key={id} className="rise" style={turn(i)}><Link href={`/library?list=${id}`} className={`tile tap relative flex h-40 flex-col overflow-hidden p-4 sm:h-44 sm:p-5 ${last ? "border-deep bg-fill text-white" : ""}`}>
-          <span className={`leading-tight font-medium ${last ? "text-white" : "text-soft"}`}>{title}</span><Count to={count[id].length} className="mt-1 font-display text-4xl font-bold" /><Art name={art} className="absolute right-3 bottom-3 size-18 sm:size-20" /></Link></li>); })}</ul>
+          <span className={`leading-tight font-medium ${last ? "text-white" : "text-soft"}`}>{title}</span><Count to={count[id].length} className="mt-1 text-4xl font-bold" /><Art name={art} className="absolute right-3 bottom-3 size-18 sm:size-20" /></Link></li>); })}</ul>
+
+      <BattleTile t={t} className="mt-5" />
 
       <Link href={scan} className={`tile tap rise relative mt-5 flex items-center gap-4 overflow-hidden border-2 border-dashed p-4 transition-colors sm:gap-6 sm:p-5 ${over ? "border-fill bg-tint" : "border-sky"}`} style={turn(4)}>
         <span className="ribbon">{t.isNew}</span><Art name="camera" className={`size-24 transition-transform duration-300 sm:size-32 ${over ? "scale-110" : ""}`} />
-        <span className="min-w-0 flex-1 pr-6"><b className="block font-display text-lg font-semibold text-balance sm:text-xl">{over ? t.dropNow : t.scanTitle}</b><span className="mt-1 block text-soft">{t.scanTile}</span>
+        <span className="min-w-0 flex-1 pr-6"><b className="block text-lg font-semibold text-balance sm:text-xl">{over ? t.dropNow : t.scanTitle}</b><span className="mt-1 block text-soft">{t.scanTile}</span>
           <span className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-blue"><span className="flex items-center gap-1.5"><Icon name="camera" className="size-5" />{t.camOpen}</span><span className="flex items-center gap-1.5"><Icon name="upload-simple" className="size-5" />{t.camChoose}</span></span></span></Link>
 
       <h2 className="mt-9 mb-4 text-xl font-semibold">{t.groups}</h2>

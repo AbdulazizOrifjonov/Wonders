@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { active, has, OPEN } from "@/lib/plans";
-import { badges, GOALS, LOOKS, MAX_NAME, streak, week } from "@/lib/progress";
+import { badges, GOALS, LOOKS, MAX_NAME, standing, streak, week } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
+import { useMe } from "@/lib/useMe";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
 import { Art } from "./Art";
@@ -12,16 +13,19 @@ import { Count } from "./Count";
 import { Icon } from "./Icon";
 import type { Stop } from "./JourneyMap";
 import { Live } from "./Live";
+import { Rank } from "./PersonCard";
+import { PhotoPick } from "./PhotoPick";
 import { day } from "./Premium";
 import { Ring } from "./Ring";
 import { Sheet } from "./Sheet";
+import { UserName } from "./UserName";
 
 const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 
 export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "uz" | "ru" | "en" }) {
   const p = useProgress(), now = useNow(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
   const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
-  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim();
+  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), rank = standing(p);
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
   const rows: [string, string, string, string?][] = [["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
@@ -29,17 +33,19 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
     <div className="mx-auto max-w-3xl">
       <header className="text-center">
         <div className="relative mx-auto w-fit">
-          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]"><Live key={p.look} name={p.look} className="size-full" size={1.12} /></span></Ring>
+          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]">{me.photo ? <img src={me.photo} alt="" className="pop size-full object-cover" /> : <Live key={p.look} name={p.look} className="size-full" size={1.12} />}</span></Ring>
           {has(p.premium, now) && <Art name="crown" className="pop absolute -top-10 left-1/2 size-20 -translate-x-1/2 rotate-6" />}
           <button type="button" onClick={() => setEdit(true)} aria-label={t.editLook} title={t.editLook} className="round absolute right-1 bottom-3 bg-fill text-white shadow-[0_10px_20px_-8px_#0b2f83cc]"><Icon name="pencil-simple" className="size-5" /></button>
         </div>
-        <h1 className="rise mt-4 font-display text-2xl font-bold break-words sm:text-3xl">{name ? t.hello.replace("{n}", name) : t.yourProfile}</h1>
+        <h1 className="rise mt-4 text-2xl font-bold break-words sm:text-3xl">{name ? t.hello.replace("{n}", name) : t.yourProfile}</h1>
+        <button type="button" onClick={() => setEdit(true)} className="mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-lg text-blue">{me.user ? `@${me.user}` : <><Icon name="plus" className="size-5" />{t.userPick}</>}</button>
+        <div className="mx-auto mt-2 max-w-64"><Rank level={rank.level} t={t} /><span className="mt-2.5 block h-2 overflow-hidden rounded-full bg-tint"><span className="grow-x block h-full rounded-full bg-fill dark:bg-sky" style={{ width: `${Math.max(3, ((rank.xp - rank.from) / (rank.to - rank.from)) * 100)}%` }} /></span><span className="mt-1.5 block text-sm text-soft">{t.toNext.replace("{n}", String(rank.to - rank.xp))}</span></div>
         <dl className="mt-5 grid grid-cols-3 divide-x divide-line">{([[t.streakName, streak(p, now), "flame"], [t.goal, null, "target"], [t.learnedWords, known.size, "trophy"]] as const).map(([name, value, art], i) => (
-          <div key={name} className="rise flex flex-col-reverse items-center px-1" style={turn(i + 1)}><dt className="text-sm text-soft sm:text-base">{name}</dt><dd className="flex items-center gap-2 font-display text-2xl font-bold sm:text-3xl"><Art name={art} className="hidden size-12 sm:block" />{value === null ? <span><Count to={today} /><span className="text-base font-medium text-soft">/{p.goal}</span></span> : <Count to={value} />}</dd></div>))}</dl>
+          <div key={name} className="rise flex flex-col-reverse items-center px-1" style={turn(i + 1)}><dt className="text-sm text-soft sm:text-base">{name}</dt><dd className="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><Art name={art} className="hidden size-12 sm:block" />{value === null ? <span><Count to={today} /><span className="text-base font-medium text-soft">/{p.goal}</span></span> : <Count to={value} />}</dd></div>))}</dl>
         <Link href="/practice" className="btn rise mt-6 w-full max-w-md text-lg" style={turn(4)}>{today ? t.goOn : t.go}<Icon name="arrow-right" className="size-5" /></Link>
       </header>
 
-      <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block font-display text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
+      <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 
       <div className="later mt-4 grid gap-4 md:grid-cols-2">
         <section className="tile rise p-5 sm:p-6" style={turn(6)}>
@@ -73,11 +79,13 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
       <ul className="later mt-3 space-y-3">{rows.map(([href, icon, name, value]) => <li key={name}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}</ul>
 
       <Sheet open={edit} onClose={() => setEdit(false)} title={t.editLook} close={t.close}>
-        <form onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
+        <PhotoPick t={t} />
+        <section className="mt-6"><h3 className="mb-2 font-medium">{me.user ? "Username" : t.userPick}</h3><UserName t={t} /></section>
+        <form className="mt-6" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
           <label className="block"><span className="mb-2 block font-medium">{t.yourName}</span><input value={p.name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => update((x) => ({ ...x, name: e.target.value }))} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /></label>
-          <p className="mt-2 text-sm text-soft">{t.nameNote}</p>
-          <fieldset className="mt-5 grid grid-cols-3 gap-3"><legend className="sr-only">{t.editLook}</legend>{LOOKS.map((l) => (
-            <label key={l} className={`flex cursor-pointer flex-col items-center gap-1 rounded-3xl border-2 p-2 text-center transition-colors has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill bg-tint dark:border-sky" : "border-line hover:border-sky"}`}><input type="radio" name="look" checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><Art name={l} className="size-22 sm:size-28" /><span className="text-sm leading-tight">{t[`look_${l}`]}</span></label>))}</fieldset>
+          {!me.user && <p className="mt-2 text-sm text-soft">{t.nameNote}</p>}
+          <fieldset className="mt-5"><legend className="mb-3 font-medium">{t.orLook}</legend><div className="grid grid-cols-3 gap-3">{LOOKS.map((l) => (
+            <label key={l} className={`flex cursor-pointer flex-col items-center gap-1 rounded-3xl border-2 p-2 text-center transition-colors has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill bg-tint dark:border-sky" : "border-line hover:border-sky"}`}><input type="radio" name="look" checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><Art name={l} className="size-22 sm:size-28" /><span className="text-sm leading-tight">{t[`look_${l}`]}</span></label>))}</div></fieldset>
           <button className="btn mt-6 w-full">{t.done}</button>
         </form>
       </Sheet>

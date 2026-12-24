@@ -31,7 +31,7 @@ export function JourneyMap({ stops, t }: { stops: Stop[]; t: Ui }) {
         return (
           <section key={l.level} className={`mx-auto max-w-2xl ${at ? "later" : ""}`} style={{ containIntrinsicSize: `auto ${l.steps.length * ROW + 12}rem` }}>
             <header className="rise relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-5 text-white sm:px-8" style={{ "--i": at * 2 } as React.CSSProperties}>
-              <span className="min-w-0 flex-1"><b className="block font-display text-2xl font-bold sm:text-3xl">{l.level}</b><span className="text-lg">{l.place}</span>
+              <span className="min-w-0 flex-1"><b className="block text-2xl font-bold sm:text-3xl">{l.level}</b><span className="text-lg">{l.place}</span>
                 <span className="mt-3 flex items-center gap-3 text-sm"><span className="h-2 max-w-52 flex-1 overflow-hidden rounded-full bg-white/20"><span className="grow-x block h-full rounded-full bg-white" style={{ width: `${(done / l.words.length) * 100}%` }} /></span><span><Count to={done} />/{l.words.length}</span></span></span>
               <Art name={l.level as ModelName} className="float -my-3 size-32 sm:size-40" /></header>
             <ol className="relative mx-auto my-5 w-80" style={{ height: `${l.steps.length * ROW}rem` }}>

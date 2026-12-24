@@ -35,7 +35,7 @@ export const keep = (q: Question, ok: boolean) => { if (/^[\w' -]+$/.test(q.ask)
 export const optionLook = (q: Question, i: number, mine: number | null) => (mine === null ? "border-line bg-card enabled:hover:border-sky" : i === q.right ? "border-good bg-good/12" : i === mine ? "border-bad bg-bad/10 shake" : "border-line opacity-55");
 export function Quiz({ items, t, onAnswer }: { items: Question[]; t: Ui; onAnswer?: (ok: boolean) => void }) {
   const [at, setAt] = useState(0), [mine, setMine] = useState<number | null>(null), [good, setGood] = useState(0), q = items[at], shown = mine !== null;
-  if (!q) return <p className="pop flex items-center gap-3 rounded-2xl bg-tint p-4 font-display text-lg font-semibold"><Art name={good === items.length ? "trophy" : "target"} className="size-14" />{t.quizScore.replace("{n}", String(good)).replace("{m}", String(items.length))}</p>;
+  if (!q) return <p className="pop flex items-center gap-3 rounded-2xl bg-tint p-4 text-lg font-semibold"><Art name={good === items.length ? "trophy" : "target"} className="size-14" />{t.quizScore.replace("{n}", String(good)).replace("{m}", String(items.length))}</p>;
   return (
     <div>
       <p className="mb-3 flex items-baseline justify-between gap-3"><b key={at} className="rise text-lg font-semibold">{q.ask}</b><span className="shrink-0 text-sm text-soft">{at + 1}/{items.length}</span></p>

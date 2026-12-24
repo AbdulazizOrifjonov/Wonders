@@ -41,9 +41,10 @@ const ask = (sql: string) => { let s = ready.get(sql); if (!s) ready.set(sql, s 
 
 const spelled = (query: string, lang: Lang) => norm(lang === "uz" ? uzToLatin(query) : query);
 type Raw = Row & { at: string; found: Lang; place: number; n: number };
+const spelt = (word: string) => (word === "cD" ? "CD" : word); // came so from its source
 const hit = (r: Raw): Hit => {
   const matched = r.head === r.found ? r.word : r[r.found].split("\n").find((w) => norm(w) === r.at) ?? r.at;
-  return { id: r.id, word: r.word, head: r.head, pos: r.pos, level: r.level, lang: r.found, matched, guess: r.guess, ...translations(r, r.head === r.found ? undefined : r.found, matched) };
+  return { id: r.id, word: spelt(r.word), head: r.head, pos: r.pos, level: r.level, lang: r.found, matched, guess: r.guess, ...translations(r, r.head === r.found ? undefined : r.found, matched) };
 };
 const collect = (into: Map<number, Raw>, rows: unknown[]) => { for (const row of rows as Raw[]) if (!into.has(row.id)) into.set(row.id, row); };
 
@@ -68,6 +69,12 @@ export const exact = (query: string, limit = 8, every = false): Hit[] => sameWor
 const gloss = (r: Raw) => { const s = unpack(r.more).senses?.find((x) => x.gloss)?.gloss ?? ""; return s.length > 110 ? `${s.slice(0, 109).replace(/\s+\S*$/, "")}…` : s; };
 const shown = (r: Raw): Hit => ({ ...hit(r), gloss: gloss(r) });
 
+/** Of two or three letters hardly any is the word itself: "ch" is an abbreviation of Wednesday in Uzbek and the ending of Swiss addresses. Such an
+    entry, or one without a translation, says little to somebody who is still typing "child". */
+const SHORT = 3, AHEAD = 10;
+const says = (h: Hit, own?: Lang) => (["en", "uz", "ru"] as const).some((l) => l !== h.head && (h.head === own || own === "en" || !own || l === own) && h[l].some((w) => norm(w) !== norm(h.word)));
+const slight = (h: Hit, own?: Lang) => h.word.startsWith(".") || (h.head !== h.lang && h.matched.length <= 2 && h.matched[0] !== h.matched[0].toLowerCase()) || (h.head !== "en" && !h.en.length) || (!h.level && !says(h, own));
+
 /** Searches every language the query can be in, or only the one that was asked for. Of the words that only begin like the
     query, those translated into the reader's language (`own`) come first. */
 export function search(query: string, limit = 30, only?: Lang, own?: Lang): Hit[] {
@@ -76,9 +83,12 @@ export function search(query: string, limit = 30, only?: Lang, own?: Lang): Hit[
   const found = new Map<number, Raw>();
   collect(found, sameWord(query, limit, langs)); const same = found.size;
   if (same < limit) for (const lang of langs) { const q = spelled(query, lang); collect(found, ask(FIND(lang, "key > ? AND key < ?")).all(lang, q, q + "\u{10ffff}", limit)); }
-  const hits = [...found.values()].slice(0, limit).map(shown);
-  if (own !== "uz" && own !== "ru") return hits;
-  const rest = hits.slice(same); return [...hits.slice(0, same), ...rest.filter((h) => h.head === own || h[own].length), ...rest.filter((h) => h.head !== own && !h[own].length)];
+  const hits = [...found.values()].slice(0, limit).map(shown), all = hits.slice(same);
+  const rest = own !== "uz" && own !== "ru" ? all : [...all.filter((h) => h.head === own || h[own].length), ...all.filter((h) => h.head !== own && !h[own].length)];
+  if (norm(query).length > SHORT) return [...hits.slice(0, same), ...rest];
+  const solid = hits.slice(0, same).filter((h) => !slight(h, own)), seen = new Set(solid.map((h) => `${h.head}:${h.word}`)); // an empty entry of a word that stands there already adds nothing
+  const poor = hits.slice(0, same).filter((h) => { const key = `${h.head}:${h.word}`; return slight(h, own) && !seen.has(key) && !!seen.add(key); });
+  const first = rest.filter((h) => says(h, own)).slice(0, AHEAD); return [...solid, ...first, ...poor, ...rest.filter((h) => !first.includes(h))];
 }
 
 /** Base words of an English form: "went" gives "go", the British "recognised" gives "recognize". */
@@ -125,7 +135,7 @@ export function entries(word: string, of?: Lang): Entry[] {
   const rows = ask("SELECT *, lang AS head FROM entry WHERE lang = ? AND key = ? ORDER BY level IS NULL, level, curated DESC, id"), key = norm(word);
   for (const lang of of ? [of] : (["en", "ru", "uz"] as const)) {
     const found = rows.all(lang, key) as Row[];
-    if (found.length) return found.map((r) => { const more = unpack(r.more); return { id: r.id, word: r.word, head: r.head, pos: r.pos, level: r.level, guess: r.guess, ipa: more.ipa ?? {}, senses: more.senses ?? [], synonyms: more.synonyms ?? [], ...translations(r) }; });
+    if (found.length) return found.map((r) => { const more = unpack(r.more); return { id: r.id, word: spelt(r.word), head: r.head, pos: r.pos, level: r.level, guess: r.guess, ipa: more.ipa ?? {}, senses: more.senses ?? [], synonyms: more.synonyms ?? [], ...translations(r) }; });
   }
   return [];
 }
@@ -140,7 +150,7 @@ export function pageOf(word: string, of?: Lang): WordPage | { go: string } | nul
 /** The everyday words for lib/quick.ts, the most usual first: id, part of speech, level, unchecked languages, |word|, |Uzbek|, |Russian|, meaning. */
 export const everydayWords = (gloss: boolean): string => (open().prepare("SELECT *, lang AS head FROM entry WHERE lang = 'en' AND level IS NOT NULL ORDER BY rank, length(key), key, id").all() as Row[]).map((r) => {
   const { uz, ru } = translations(r), all = (list: string[]) => (list.length ? `|${list.map((w) => w.replace(/[|\t\n]/g, " ")).join("|")}|` : "");
-  return [r.id, r.pos, r.level, r.guess, all([r.word]), all(uz), all(ru), gloss ? (unpack(r.more).senses?.find((s) => s.gloss)?.gloss ?? "").replace(/\s+/g, " ").slice(0, 80) : ""].join("\t");
+  return [r.id, r.pos, r.level, r.guess, all([spelt(r.word)]), all(uz), all(ru), gloss ? (unpack(r.more).senses?.find((s) => s.gloss)?.gloss ?? "").replace(/\s+/g, " ").slice(0, 80) : ""].join("\t");
 }).join("\n");
 
 /** The first translation in each language, for lists and cards. */
@@ -154,8 +164,10 @@ export function wordsOfTheDays(days: number, from = new Date()): { day: number; 
   const first = Math.floor(from.getTime() / 86_400_000);
   return Array.from({ length: days }, (_, i) => first + i).flatMap((day) => { const w = wordOfTheDay(new Date(day * 86_400_000)); return w ? [{ day, word: w.word, uz: w.uz.slice(0, 3), ru: w.ru.slice(0, 3), example: w.senses[0]?.example ?? "" }] : []; });
 }
+/** Finding these words reads the whole dictionary, so it is done once, not once for every day and language. */
+let daily: { key: string }[] | undefined;
 export function wordOfTheDay(date = new Date()): Entry | undefined {
-  const words = open().prepare("SELECT DISTINCT key FROM entry WHERE curated = 1 ORDER BY key").all() as { key: string }[];
+  const words = (daily ??= open().prepare("SELECT DISTINCT key FROM entry WHERE curated = 1 ORDER BY key").all() as { key: string }[]);
   return words.length ? entries(words[Math.floor(date.getTime() / 86_400_000) % words.length].key)[0] : undefined;
 }
 

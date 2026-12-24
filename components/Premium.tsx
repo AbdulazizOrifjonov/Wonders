@@ -36,7 +36,7 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
 
       <div className="relative mx-auto w-full max-w-2xl px-4 pt-[calc(.5rem+var(--up))] sm:px-6">
         <Crown label={t.spinIt} className="mx-auto block h-52 w-72 sm:h-64 sm:w-88" />
-        <h1 className="rise text-center font-display text-2xl font-bold sm:text-4xl">{t.premiumTitle}</h1>
+        <h1 className="rise text-center text-2xl font-bold sm:text-4xl">{t.premiumTitle}</h1>
         <p className="rise mt-2 text-center text-white/80" style={{ "--i": 1 } as React.CSSProperties}>{OPEN || on ? <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 font-semibold text-white"><Icon name="check" className="size-4" />{OPEN || !on ? t.premiumAlready : `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}`}</span> : t.premiumLead}</p>
         {OPEN && <p className="rise mt-3 text-center text-balance text-white/80" style={{ "--i": 1 } as React.CSSProperties}>{t.premiumAll}</p>}
 
@@ -63,11 +63,11 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
       <Sheet open={open} onClose={() => setOpen(false)} title={done ? t.premiumTitle : t.checkout} close={close}>
         {done ? <div className="relative overflow-hidden pb-2 text-center" role="status">
           <span className="relative mx-auto block size-52">{Array.from({ length: 14 }, (_, i) => <svg key={i} viewBox="0 0 20 20" aria-hidden className="burst size-6 fill-fill dark:fill-sky" style={{ "--a": `${(i * 360) / 14}deg` } as React.CSSProperties}><path d="M10 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" /></svg>)}<Art name="crown" className="pop relative size-52" /></span>
-          <p className="font-display text-2xl font-bold">{OPEN ? t.premiumAlready : t.premiumOn}</p><p className="mt-2 text-balance text-soft">{OPEN ? t.premiumAll : `${names[plan]}, ${on ? t.until.replace("{date}", day(on.until)) : ""}`}</p>
+          <p className="text-2xl font-bold">{OPEN ? t.premiumAlready : t.premiumOn}</p><p className="mt-2 text-balance text-soft">{OPEN ? t.premiumAll : `${names[plan]}, ${on ? t.until.replace("{date}", day(on.until)) : ""}`}</p>
           <Link href="/practice" className="btn mt-6 w-full">{t.startLearning}<Icon name="arrow-right" className="size-5" /></Link>
         </div> : <>
           <dl className="divide-y divide-line rounded-2xl border border-line px-5"><div className={row}><dt className="text-soft">{t.premiumTitle}</dt><dd className="font-semibold">{names[plan]}</dd></div><div className={row}><dt className="text-soft">{t.period}</dt><dd className="font-semibold">{chosen.months} {t.months}</dd></div><div className={row}><dt className="text-soft">{t.validUntil}</dt><dd className="font-semibold">{day(until)}</dd></div>
-            <div className={row}><dt className="text-soft">{t.total}</dt><dd className="font-semibold">{money(cost(plan).total)} {t.sum}</dd></div><div className={row}><dt className="font-semibold">{t.payNow}</dt><dd className="font-display text-xl font-bold text-blue">0 {t.sum}</dd></div></dl>
+            <div className={row}><dt className="text-soft">{t.total}</dt><dd className="font-semibold">{money(cost(plan).total)} {t.sum}</dd></div><div className={row}><dt className="font-semibold">{t.payNow}</dt><dd className="text-xl font-bold text-blue">0 {t.sum}</dd></div></dl>
           <p className="mt-4 flex gap-3 rounded-2xl bg-tint p-4"><Icon name="info" className="mt-0.5 size-5 shrink-0 text-blue" />{t.noPay}</p>
           <button type="button" onClick={() => { update((p) => ({ ...p, premium: { plan, until } })); setDone(true); }} className="btn mt-5 min-h-14 w-full text-lg">{t.turnOn}</button>
         </>}

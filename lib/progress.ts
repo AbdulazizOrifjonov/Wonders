@@ -6,11 +6,13 @@ export type Group = { name: string; words: Saved[] };
 /** The 3D figures a learner can choose from; the names are models in lib/models.ts. */
 export const LOOKS = ["person", "personDoppi", "personGlasses", "personGirl", "personBun", "personScarf"] as const;
 export type Look = (typeof LOOKS)[number];
+/** One battle that is over: with whom, and how many words each of the two took. */
+export type Fight = { id: string; user: string; name: string; look: Look; photo: number; mine: number; theirs: number; won: boolean; at: number };
 /** `days` counts the answers given on each day, `recent` keeps the last searches, `goal` is answers a day. */
-export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look };
+export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look; /** the last battles, and how many there were */ fights: Fight[]; games: number; won: number };
 export const MAX_NAME = 24;
 export const GOALS = [10, 20, 30, 50];
-export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person" };
+export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person", fights: [], games: 0, won: 0 };
 const DAY = 86_400_000;
 
 /** Reads what the browser kept. Anything damaged is dropped, never the whole list. */
@@ -31,6 +33,8 @@ export function parse(raw: string | null): Progress {
     premium: PLANS.some((x) => x.id === data?.premium?.plan) && Number.isFinite(data.premium.until) ? { plan: data.premium.plan, until: data.premium.until } : null,
     name: typeof data?.name === "string" ? data.name.slice(0, MAX_NAME) : "",
     look: LOOKS.includes(data?.look) ? data.look : empty.look,
+    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: LOOKS.includes(f.look) ? f.look : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at })),
+    games: Math.max(0, Number(data?.games) || 0), won: Math.max(0, Number(data?.won) || 0),
   };
 }
 
@@ -102,3 +106,22 @@ export function longest(p: Progress, now: number): number {
   for (const day of Object.keys(p.days).filter((d) => p.days[d] > 0).sort()) { const at = Date.parse(`${day}T12:00:00Z`); run = at - before === DAY ? run + 1 : 1; before = at; best = Math.max(best, run); }
   return best;
 }
+
+/** A battle that is over counts once, however often its page is opened; its words count as answers. */
+export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean }[]): Progress {
+  if (p.fights.some((f) => f.id === fight.id)) return p;
+  const next = words.reduce((q, w) => answer(q, w.word, w.right, fight.at), p);
+  return { ...next, fights: [fight, ...p.fights].slice(0, 20), games: p.games + 1, won: p.won + Number(fight.won) };
+}
+
+/** The level of a learner: answers, learned words and won battles bring points, and every level needs a hundred more than the one before. */
+export const TITLES = 6;
+export function standing(p: Progress): { level: number; xp: number; from: number; to: number; title: number } {
+  const known = p.cards.filter((c) => c.box > 0).length, xp = Object.values(p.days).reduce((a, b) => a + b, 0) * 2 + known * 8 + p.games * 5 + p.won * 25;
+  const level = Math.floor((1 + Math.sqrt(1 + (8 * xp) / 100)) / 2), at = (n: number) => 50 * n * (n - 1);
+  return { level, xp, from: at(level), to: at(level + 1), title: titleOf(level) };
+}
+/** 0 to 5: a beginner, ..., a legend. */
+export const titleOf = (level: number) => [3, 6, 10, 15, 22].filter((n) => level >= n).length;
+/** What others see (lib/players.ts), worked out on the learner's own phone. */
+export const cardOf = (p: Progress, now: number) => { const s = standing(p); return { name: p.name.trim(), look: p.look, level: s.level, xp: s.xp, streak: streak(p, now), learned: p.cards.filter((c) => c.box > 0).length, answers: Object.values(p.days).reduce((a, b) => a + b, 0), days: Object.values(p.days).filter((n) => n > 0).length, games: p.games, won: p.won, week: week(p, now).map((d) => d.count), badges: badges(p, now).filter((b) => b.done).map((b) => b.id as string) }; };

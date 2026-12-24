@@ -62,12 +62,12 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
 
       {shots.length > 0 && <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">{shots.map((s) => (
         <li key={s.id} className="tile pop relative aspect-[4/3] overflow-hidden"><img src={s.url} alt={s.file.name} className="size-full object-cover" />
-          {(s.state === "busy" || s.state === "wait") && <span className="absolute inset-0 grid place-items-center bg-navy/45 font-display text-2xl font-bold text-white"><span aria-hidden className="scan-line absolute inset-x-0 top-0 h-full" /><span role="status">{Math.round(s.share * 100)}%</span></span>}
+          {(s.state === "busy" || s.state === "wait") && <span className="absolute inset-0 grid place-items-center bg-navy/45 text-2xl font-bold text-white"><span aria-hidden className="scan-line absolute inset-x-0 top-0 h-full" /><span role="status">{Math.round(s.share * 100)}%</span></span>}
           {s.state === "bad" && <span role="alert" className="absolute inset-0 grid place-items-center bg-navy/75 p-3 text-center text-sm text-white">{t.scanBad}</span>}
           {s.state === "done" && <span className="absolute bottom-2 left-2 rounded-full bg-card px-2.5 py-1 text-sm font-semibold">{s.words.length} {t.wordsCount}</span>}
           <button type="button" aria-label={`${t.remove}: ${s.file.name}`} onClick={() => { URL.revokeObjectURL(s.url); setShots((all) => all.filter((x) => x.id !== s.id)); }} className="round absolute top-2 right-2 size-9 bg-card/90"><Icon name="x" className="size-4" /></button></li>))}</ul>}
 
-      {shots.length > 0 && !busy && list.length === 0 && <div role="status" className="rise mt-8 text-center"><h2 className="font-display text-xl font-semibold">{t.scanEmpty}</h2><p className="mx-auto mt-2 max-w-md text-soft">{t.scanTips}</p></div>}
+      {shots.length > 0 && !busy && list.length === 0 && <div role="status" className="rise mt-8 text-center"><h2 className="text-xl font-semibold">{t.scanEmpty}</h2><p className="mx-auto mt-2 max-w-md text-soft">{t.scanTips}</p></div>}
 
       {list.length > 0 && <section className="mt-8">
         <div className="mb-4 flex flex-wrap items-center gap-2"><h2 className="flex-1 text-xl font-semibold">{t.scanFound.replace("{n}", String(list.length))}</h2>

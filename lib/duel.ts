@@ -1,0 +1,81 @@
+import { randomInt } from "node:crypto";
+import { cleanCount, cleanLevel, LEVELS, press, state, type Ask, type Side, type State, type Who } from "./arena.ts";
+import { players, type Person } from "./players.ts";
+import { shuffle } from "./practice.ts";
+import { store, type Store } from "./store.ts";
+import { norm } from "./text.ts";
+
+type Word = { word: string; uz: string[]; ru: string[] };
+/** What never changes once a battle is made. */
+type Match = { id: string; host: Person; /** nobody yet: whoever opens the link */ guest: Person | null; count: number; level: string; asks: Ask[]; right: number[]; made: number };
+type Seat = Side & { person?: Person };
+export type View = { id: string; now: number; me: Who | null; count: number; level: string; people: [Person, Person | null]; sides: [Side, Side | null]; /** the right answer of every word that is over, -1 for the others */ right: number[]; asks?: Ask[] };
+
+const HOUR = 3600, KEEP = 2 * HOUR;
+const kind = (w: Word) => (/moq$/.test(w.uz[0]) ? "verb" : /(ый|ий|ой)$/.test(w.ru[0]) ? "adjective" : "noun");
+/** A fair word: its answer does not give itself away, and fits on a button. */
+const fair = (w: Word) => w.uz[0] && w.ru[0] && [w.uz[0], w.ru[0]].every((x) => x.length <= 28 && !/^[-.]|[()]/.test(x) && norm(x) !== norm(w.word)) && !/[A-Z]{2}/.test(w.word);
+
+/** Words of a level (or of all of them) with three wrong answers each: of the same kind, and never another translation of the word. */
+export function draw(of: (level: string) => Word[], level: string, count: number, random: () => number = () => randomInt(2 ** 32) / 2 ** 32): { asks: Ask[]; right: number[] } {
+  const once = new Set<string>(), pool = (level === "mix" ? LEVELS.slice(0, 4) : [level]).flatMap(of).filter((w) => fair(w) && !once.has(w.word) && !!once.add(w.word)), kinds = Map.groupBy(pool, kind), asks: Ask[] = [], right: number[] = [];
+  for (const w of shuffle(pool, random)) {
+    if (asks.length === count) break;
+    const others: Word[] = [], clash = (a: Word, b: Word) => a.word === b.word || (["uz", "ru"] as const).some((l) => a[l].some((x) => b[l].some((y) => norm(x) === norm(y))));
+    for (const o of shuffle(kinds.get(kind(w))!, random)) { if (others.length === 3) break; if (![w, ...others].some((x) => clash(x, o))) others.push(o); }
+    if (others.length < 3) continue;
+    const options = shuffle([w, ...others], random); asks.push({ word: w.word, options: options.map((o) => ({ uz: o.uz[0], ru: o.ru[0] })) }); right.push(options.indexOf(w));
+  }
+  return { asks, right };
+}
+
+/** Matches never change, so one that was read is kept: every phone asks for its battle once a second. */
+const seen = new Map<string, Match>();
+export function duels(words: (level: string) => Word[], box: Store = store(), clock: () => number = Date.now) {
+  const people = players(box, clock), seat = (id: string, who: Who) => `seat:${id}:${who}`;
+  const match = async (id: unknown): Promise<Match | null> => { if (typeof id !== "string" || !/^[a-z0-9]{8}$/.test(id)) return null; const m = seen.get(id) ?? (await box.get<Match>(`match:${id}`)); if (m) { if (seen.size > 60) seen.clear(); seen.set(id, m); } return m; };
+  const save = (id: string, who: Who, s: Seat) => box.set(seat(id, who), s, KEEP);
+  const whole = async (id: unknown) => { const m = await match(id); if (!m) return null; const [host, guest] = await Promise.all([box.get<Seat>(seat(m.id, 0)), box.get<Seat>(seat(m.id, 1))]); return host ? { m, host, guest } : null; };
+  const role = (m: Match, guest: Seat | null, user?: string): Who | null => (!user ? null : m.host.user === user ? 0 : (m.guest ?? guest?.person)?.user === user ? 1 : null);
+  const view = (m: Match, host: Seat, guest: Seat | null, me: Who | null, full: boolean): View => {
+    const now = clock(), s: State = state(m.count, host, guest, now), over = s.phase === "over", mine = me === null ? undefined : [host, guest][me]?.picks;
+    const known = (i: number) => over || i < s.i || (i === s.i && (s.phase === "shown" || !!mine?.some((p) => p[0] === i)));
+    const side = (x: Seat | null, who: Who): Side | null => x && { joined: x.joined, start: x.start, left: x.left, no: x.no, picks: x.picks.map((p) => (who === me || known(p[0]) ? p : [p[0], -1, p[2], p[3], p[4]])) };
+    return { id: m.id, now, me, count: m.count, level: m.level, people: [m.host, guest?.person ?? m.guest], sides: [side(host, 0)!, side(guest, 1)], right: m.right.map((r, i) => (known(i) ? r : -1)), ...(full && { asks: m.asks }) };
+  };
+  return {
+    /** Calls somebody by username, or makes a battle for whoever opens its link. */
+    async make(me: Person, to: unknown, count: unknown, level: unknown): Promise<View | "nobody" | "self" | "words"> {
+      const guest = to ? await people.find(to) : null; if (to && !guest) return "nobody"; if (guest?.user === me.user) return "self";
+      const n = cleanCount(count), l = cleanLevel(level), { asks, right } = draw(words, l, n), now = clock(); if (asks.length < n) return "words";
+      const id = Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[randomInt(31)]).join(""), m: Match = { id, host: me, guest, count: n, level: l, asks, right, made: now }, host: Seat = { joined: now, picks: [] };
+      await Promise.all([box.set(`match:${id}`, m, KEEP), save(id, 0, host)]); seen.set(id, m);
+      if (guest) await people.call(guest.user, { id, from: me, count: n, level: l, at: now });
+      return view(m, host, null, 0, true);
+    },
+    async look(id: unknown, user: string | undefined, full: boolean): Promise<View | null> { const w = await whole(id); return w && view(w.m, w.host, w.guest, role(w.m, w.guest, user), full); },
+    /** The friend says yes or no. An open battle takes the first who comes. */
+    async reply(id: unknown, me: Person, yes: boolean): Promise<View | null | "full"> {
+      const w = await whole(id); if (!w) return null;
+      if (w.m.host.user === me.user) return view(w.m, w.host, w.guest, 0, true);
+      if (w.m.guest ? w.m.guest.user !== me.user : w.guest && w.guest.person?.user !== me.user) return "full";
+      if (w.m.guest) await people.quiet(me.user, w.m.id);
+      if (w.guest) return view(w.m, w.host, w.guest, 1, true);
+      const now = clock(), guest: Seat = { joined: now, picks: [], person: me, ...(!yes && { no: now }) }; if (yes || w.m.guest) await save(w.m.id, 1, guest);
+      return view(w.m, w.host, guest, 1, true);
+    },
+    async start(id: unknown, user: string): Promise<View | null> { const w = await whole(id); if (!w || w.m.host.user !== user) return null; if (w.guest && !w.host.start) await save(w.m.id, 0, (w.host = { ...w.host, start: clock() })); return view(w.m, w.host, w.guest, 0, false); },
+    async pick(id: unknown, user: string, word: unknown, option: unknown, took: unknown): Promise<View | null> {
+      const w = await whole(id), me = w && role(w.m, w.guest, user); if (!w || !w.guest || me === null) return null;
+      const sides: [Seat, Seat] = [w.host, w.guest], p = press(w.m.count, sides, me, Number(word), Number(option), w.m.right[Number(word)] === Number(option), Number(took), clock());
+      if (p) { sides[me] = { ...sides[me], picks: [...sides[me].picks, p] }; await save(w.m.id, me, sides[me]); }
+      return view(w.m, sides[0], sides[1], me, false);
+    },
+    async leave(id: unknown, user: string): Promise<View | null> {
+      const w = await whole(id), me = w && role(w.m, w.guest, user); if (!w || me === null) return null;
+      const sides: [Seat, Seat | null] = [w.host, w.guest], mine = sides[me]; if (mine && !mine.left && state(w.m.count, w.host, w.guest, clock()).phase !== "over") { sides[me] = { ...mine, left: clock() }; await save(w.m.id, me, sides[me]!); }
+      if (me === 0 && !w.guest && w.m.guest) await people.quiet(w.m.guest.user, w.m.id);
+      return view(w.m, sides[0], sides[1], me, false);
+    },
+  };
+}

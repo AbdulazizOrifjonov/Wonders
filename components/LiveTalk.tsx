@@ -89,7 +89,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
   return (
     <dialog ref={box} aria-label={t.live} onClose={(e) => { if (e.target === e.currentTarget) onClose(); }} className="talk m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden p-0 text-white">
       <div className="mx-auto flex h-full max-w-3xl flex-col px-4 pt-[max(.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <header className="flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{t.live}</h2>
+        <header className="flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{t.live}</h2>
           <LangSwitch value={lang} onPick={(l) => { setLang(l); speech.current = l; if (phase === "listen" && !play) hear(halt()); }} label={t.voiceLang} className="bg-white/15! [&_button[aria-pressed=false]]:text-white/75" />
           <button type="button" aria-label={t.voiceAi} title={t.voiceAi} onClick={() => { halt(); rest(); setVoices(true); }} className="round bg-white/15 text-white"><Icon name="user-sound" className="size-5" /></button></header>
 

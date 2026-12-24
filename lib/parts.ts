@@ -41,6 +41,19 @@ export const poly = (points: [number, number][]) => new THREE.Shape(points.map((
 export const all = (...parts: THREE.Object3D[]) => new THREE.Group().add(...parts);
 export const many = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
 export const spike = (tips: number, outer: number, inner: number) => poly(many(tips * 2, (i) => { const r = i % 2 ? inner : outer, a = (i * PI) / tips; return [Math.sin(a) * r, Math.cos(a) * r]; }));
+/** A star cut like a gem: a ridge runs to every tip, and the two sides of a ridge take turns, so they can have two colours. */
+export function facets(tips: number, outer: number, inner: number, high: number, z = 0): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const sides: [number[], number[]] = [[], []], spot = (a: number, r: number, h: number, s: number): V => [Math.sin(a) * r, Math.cos(a) * r, s * h];
+  for (const s of [1, -1]) for (let i = 0; i < tips; i++) {
+    const a = (i * PI * 2) / tips, half = PI / tips, top: V = [0, 0, s * (z + high)], tip = spot(a, outer, z, s), before = spot(a - half, inner, z, s), after = spot(a + half, inner, z, s);
+    sides[0].push(...top, ...(s > 0 ? [...tip, ...before] : [...before, ...tip])); sides[1].push(...top, ...(s > 0 ? [...after, ...tip] : [...tip, ...after]));
+  }
+  return sides.map((spots) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3)); g.computeVertexNormals(); return g; }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+}
+/** The letter of Wonders; it reads the same from behind. */
+export const letterW = (s = 1) => poly(([[-0.5, 0.3], [-0.31, 0.3], [-0.215, -0.045], [-0.085, 0.25], [0.085, 0.25], [0.215, -0.045], [0.31, 0.3], [0.5, 0.3], [0.31, -0.32], [0.145, -0.32], [0, 0.005], [-0.145, -0.32], [-0.31, -0.32]] as [number, number][]).map(([x, y]) => [x * s, y * s]));
+/** The mark of Wonders on other objects: the same star, small. */
+export const badge = (r: number, p: V, turn: V = [0, 0, 0], light: THREE.Material = M.sky, dark: THREE.Material = M.blue) => { const [a, b] = facets(8, r, r * 0.76, r * 0.3, r * 0.12); return at(all(cut(spike(8, r * 1.04, r * 0.8), r * 0.12, M.metal, undefined, undefined, r * 0.05), mesh(a, light), mesh(b, dark)), p, turn); };
 export const arch = (w: number, h: number) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(-w / 2, h - w * 0.6); s.quadraticCurveTo(-w / 2, h - w * 0.15, 0, h); s.quadraticCurveTo(w / 2, h - w * 0.15, w / 2, h - w * 0.6); s.lineTo(w / 2, 0); s.closePath(); return s; };
 /** A surface from two directions, each 0 to 1. `closed` joins the first direction into a ring. */
 export function skin(across: number, down: number, spot: (u: number, v: number) => V, closed = true): THREE.BufferGeometry {
