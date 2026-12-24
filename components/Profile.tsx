@@ -4,6 +4,7 @@ import { useState } from "react";
 import { active, has, OPEN } from "@/lib/plans";
 import { badges, GOALS, LOOKS, MAX_NAME, streak, week } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
+import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
 import { Art } from "./Art";
 import { BotArt } from "./BotArt";
@@ -18,7 +19,7 @@ import { Sheet } from "./Sheet";
 const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 
 export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "uz" | "ru" | "en" }) {
-  const p = useProgress(), now = Date.now(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
+  const p = useProgress(), now = useNow(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
   const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
   const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim();
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));

@@ -6,6 +6,7 @@ import type { ModelName } from "@/lib/models";
 import { active, cost, ends, money, OPEN, PLANS, type PlanId } from "@/lib/plans";
 import type { Ui } from "@/lib/ui";
 import { useBot } from "@/lib/useBot";
+import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
 import { Art } from "./Art";
 import { Crown } from "./Crown";
@@ -17,7 +18,7 @@ const SKY = [[5, 47, 40, 1], [13, 21, 46, 1], [25, 17, 16, 0], [13, 43, 15, 0], 
 export const day = (at: number) => { const d = new Date(at), two = (n: number) => String(n).padStart(2, "0"); return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`; };
 
 export function Premium({ t, back, close }: { t: Ui; back: string; close: string }) {
-  const { premium } = useProgress(), router = useRouter(), now = Date.now(), on = active(premium, now) ? premium : null;
+  const { premium } = useProgress(), router = useRouter(), now = useNow(), on = active(premium, now) ? premium : null;
   const [picked, setPicked] = useState<PlanId | null>(null), [open, setOpen] = useState(false), [done, setDone] = useState(false);
   const layers = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const names = { month: t.planMonth, half: t.planHalf, year: t.planYear }, plan = picked ?? on?.plan ?? "year", at = PLANS.findIndex((p) => p.id === plan), chosen = PLANS[at], until = ends(now, chosen.months);
