@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Onest, Unbounded } from "next/font/google";
 import Link from "next/link";
+import { Fresh } from "@/components/Fresh";
 import { Nav } from "@/components/Nav";
 import { Snow } from "@/components/Snow";
 import { Star } from "@/components/Star";
@@ -23,7 +24,7 @@ export const generateStaticParams = () => LANGS.map((lang) => ({ lang }));
 /** Reads the cookies of lib/look.ts and dresses the page. */
 const LOOK = `(w=>{const c=n=>(document.cookie.match("(?:^|; )"+n+"=([^;]*)")||[])[1],d=document.documentElement;w.look=()=>{const k=c("theme")==="dark",s=Math.min(130,Math.max(90,+c("size")||100));d.dataset.theme=k?"dark":"light";d.style.fontSize=s+"%";let m=document.querySelector("meta[name=theme-color]");if(!m){m=document.createElement("meta");m.name="theme-color";document.head.append(m)}m.content=k?"#14306f":"#a4c3fb";return{dark:k,size:s,snow:c("snow")!=="off"}};w.look()})(window);`;
 /** Runs before the page wakes up: the look of the page, then the offer to install, which may come earlier than the page is ready (components/Install.tsx). */
-const APP = `${LOOK}addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.installAsk=e;dispatchEvent(new Event("installask"))});addEventListener("appinstalled",()=>{window.installAsk=null;try{localStorage.setItem("install","done")}catch{}dispatchEvent(new Event("installask"))});${process.env.NODE_ENV === "production" ? `if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))` : ""}`;
+const APP = `${LOOK}addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.installAsk=e;dispatchEvent(new Event("installask"))});addEventListener("appinstalled",()=>{window.installAsk=null;try{localStorage.setItem("install","done")}catch{}dispatchEvent(new Event("installask"))});${process.env.NODE_ENV === "production" ? `if("serviceWorker"in navigator)addEventListener("load",()=>{const s=navigator.serviceWorker,ask=()=>s.ready.then(r=>r.active&&r.active.postMessage("fresh"));s.register("/sw.js").then(ask,()=>{});document.addEventListener("visibilitychange",()=>{document.hidden||ask()})})` : ""}`;
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const { locale, t } = await getText();
@@ -38,6 +39,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <TutorLink title={t.tutor} text={t.tutorAsk} />
         </aside>
         <main className="pt-[var(--up)] pb-[calc(6rem+var(--down))] lg:pb-10 lg:pl-68"><div className="mx-auto w-full max-w-[70rem] px-[max(1rem,var(--side))] pt-5 sm:px-[max(2rem,var(--side))] sm:pt-8"><WordHost t={wordTexts(t)} locale={locale}>{children}</WordHost></div></main>
+        <Fresh text={t.freshReady} go={t.freshGo} />
       </body>
     </html>
   );

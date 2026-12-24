@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { keep, saveLook, useLook } from "@/lib/look";
+import { saveLook, speakIn, useLook } from "@/lib/look";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { saveVoiceRate, voiceRate } from "@/lib/voice";
@@ -19,7 +19,7 @@ export function SettingsForm({ t, locale }: { t: Ui; locale: string }) {
   return (
     <div className="mx-auto max-w-2xl space-y-3">
       <Install t={t} />
-      {row("globe-hemisphere-west", t.language, 0, <div className="mt-4 grid grid-cols-3 gap-2">{[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([value, label]) => <button key={value} type="button" aria-pressed={locale === value} onClick={() => { keep("lang", value); location.reload(); }} className="chip justify-center px-1">{label}</button>)}</div>)}
+      {row("globe-hemisphere-west", t.language, 0, <div className="mt-4 grid grid-cols-3 gap-2">{[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([value, label]) => <button key={value} type="button" aria-pressed={locale === value} onClick={() => speakIn(value)} className="chip justify-center px-1">{label}</button>)}</div>)}
       {row("sun", `${t.theme}: ${dark ? t.dark : t.light}`, 1, null, toggle(dark, t.dark, () => saveLook("theme", dark ? "light" : "dark")))}
       {row("snowflake", t.snow, 2, null, toggle(snow, t.snow, () => saveLook("snow", snow ? "off" : "on")))}
       {row("text-aa", `${t.size}: ${big}%`, 3, <input type="range" aria-label={t.size} min={90} max={130} step={10} value={big} onChange={(e) => setBig(Number(e.target.value))} onPointerUp={() => saveLook("size", big)} onKeyUp={() => saveLook("size", big)} className="mt-5 block w-full accent-fill" />)}

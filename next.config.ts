@@ -16,8 +16,10 @@ const config: NextConfig = {
   redirects: async () => [{ source: "/word/:slug", has: [{ type: "query", key: "of", value: "(?<of>uz|ru)" }], destination: "/word/:slug/:of", permanent: true }],
   headers: async () => ["/3d/:path*", "/emoji/:path*", "/app/:path*.png", "/icons.svg"].map((source) => ({ source, ...PICTURES })),
   // Two helpers instead of one per processor core: a computer with 8 GB of memory builds faster that way.
+  // Without this the server of this computer lets the browser show an old copy first, in the old language too. Vercel has its own rule.
+  ...(process.env.VERCEL ? {} : { expireTime: 86400 }),
   staticPageGenerationTimeout: 300, // the word lists read the whole dictionary, which takes a while from a slow disk
-  experimental: { cpus: 2 }, distDir, agentRules: false, poweredByHeader: false, pageExtensions: [...dev, "tsx", "ts"],
+  experimental: { cpus: 2, staleTimes: { static: 86400 } /* a section loaded ahead stays ready for a day, not for five minutes */ }, distDir, agentRules: false, poweredByHeader: false, pageExtensions: [...dev, "tsx", "ts"],
   // What only this computer needs stays out of the packages of Vercel, which may weigh 250 MB: the dictionary alone is 209.
   outputFileTracingExcludes: { "*": ["node_modules/sharp/**", "node_modules/@img/**"] /* resizes pictures on request, which this site never does */, "/**": ["data-raw/**", "data/db/**", "data/ear/**", "data/voice/**", "data/phone/**", "data/uz/**", "data/fix/**", "data/*.json", "public/**", "docs/**", "tests/**", "scripts/**", ".next/shots/**", ".next/look/**", "node_modules/onnxruntime-node/**", "node_modules/typescript/**", "node_modules/@typescript/**"] },
 };

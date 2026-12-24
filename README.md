@@ -112,6 +112,7 @@ Bosilgan bo'lim darrov ochilishi uchun (`tests/quick.test.ts` tekshiradi):
 - `app/[lang]/` dagi sahifalar oldindan tayyorlanadi. Ularda cookie, sarlavha yoki `searchParams` o'qilmaydi: ko'rinishni `lib/look.ts`, manzildagi savolni `lib/useAsked.ts` brauzerning o'zida oladi.
 - 3D faqat `lib/useStage.ts` orqali, alohida oqimda (`lib/stage.worker.ts`) chiziladi va sahifa chizilgandan keyin boshlanadi (`lib/calm.ts`).
 - So'z sahifasi ro'yxat ustida ochiladi (`components/WordLink.tsx`), eng kerakli so'zlar brauzerning o'zida qidiriladi (`lib/quick.ts`).
+- Asosiy sahifalar va ko'rilgan bo'limlar telefonning o'zida turadi (`public/sw.js`, `tests/sw.test.ts`), shuning uchun ilova tarmoqni kutmay ochiladi. Yangi versiya orqa fonda to'liq yuklanadi. U keyingi ochilishda yoki «Yangilash» tugmasi bosilganda ko'rinadi.
 - Uzun ro'yxatlar bo'lib-bo'lib keladi (`lib/useMore.ts`), ekrandan pastdagi qismlarga `later` klassi qo'yiladi.
 
 Lug'at manbalari va litsenziyalari saytning "Manbalar" sahifasida. Lug'at bazasi (`data/`) CC BY-SA 4.0 litsenziyasi bilan tarqatiladi.

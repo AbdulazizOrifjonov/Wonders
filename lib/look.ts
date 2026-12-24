@@ -11,5 +11,7 @@ let now: Look | undefined;
 declare global { interface Window { look?: () => Look } }
 
 export const keep = (name: string, value: string | number) => { document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`; };
+/** Another language: the pages kept on the phone (public/sw.js) are in the old one, so they go first. */
+export async function speakIn(lang: string) { keep("lang", lang); try { for (const box of await caches.keys()) if (box.startsWith("wonders")) await caches.delete(box); } catch { /* nothing is kept without https */ } location.reload(); }
 export function saveLook(name: "theme" | "size" | "snow", value: string | number) { keep(name, value); now = window.look?.() ?? PLAIN; for (const tell of all) tell(); }
 export const useLook = (): Look => useSyncExternalStore((tell) => { all.add(tell); return () => { all.delete(tell); }; }, () => (now ??= window.look?.() ?? PLAIN), () => PLAIN);
