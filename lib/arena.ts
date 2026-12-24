@@ -53,6 +53,14 @@ export function press(count: number, sides: [Side, Side], who: Who, word: number
   return [word, option, right ? 1 : 0, Math.round(Math.min(since, Math.max(since - 1_500, 150, Number(took) || since))), now];
 }
 
+/** Two pictures of one player, of which either may be out of date (see lib/duel.ts): together they hold everything that has happened. An answer
+    that a phone may not see yet has -1 in place of the option; a known one is better. */
+export function both<T extends Side>(a: T | null | undefined, b: T | null | undefined): T | null {
+  if (!a || !b) return a ?? b ?? null;
+  const picks = new Map(b.picks.map((p) => [p[0], p])); for (const p of a.picks) if (p[1] >= 0 || !picks.has(p[0])) picks.set(p[0], p);
+  return { ...b, ...a, start: a.start ?? b.start, left: a.left ?? b.left, no: a.no ?? b.no, picks: [...picks.values()].sort((x, y) => x[0] - y[0]) };
+}
+
 /** A username, as in Instagram or Telegram: small Latin letters, digits, "_" and "."; null when it cannot be one. */
 export const MIN_NAME = 4, MAX_USER = 20;
 const TAKEN = /^(wonders|admin|administrator|support|yordam|help|official|moderator|root|system|null|undefined)$/;

@@ -5,8 +5,9 @@ import test from "node:test";
 import { LIMIT, READY, SHOWN, state } from "../lib/arena.ts";
 import { levelWords } from "../lib/dictionary.ts";
 import { draw, duels, type View } from "../lib/duel.ts";
+import { newer } from "../lib/newer.ts";
 import { cleanCard, cleanPhoto, HERE, players } from "../lib/players.ts";
-import { memory, redis } from "../lib/store.ts";
+import { memory, redis, type Store } from "../lib/store.ts";
 import { norm } from "../lib/text.ts";
 
 const K = (c: string) => c.repeat(32), words = (l: string) => levelWords(l, 300), JPEG = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]).toString("base64")}`;
@@ -64,4 +65,20 @@ test("with a database connected the same words go to Redis", async () => {
   const all = new Map<string, string>(), asked: string[] = [], server = createServer((q, r) => { let body = ""; q.on("data", (d) => (body += d)).on("end", () => { const [c, k, v, ex, s] = JSON.parse(body); asked.push(`${c} ${k} ${ex ?? ""} ${s ?? ""} ${q.headers.authorization}`); if (k === "broken") r.statusCode = 500; if (c === "SET") all.set(k, v); if (c === "DEL") all.delete(k); r.end(JSON.stringify({ result: c === "GET" ? (all.get(k) ?? null) : "OK" })); }); });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done)); const box = redis(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, "tok");
   try { assert.equal(await box.get("a"), null); await box.set("a", { n: [1, "o'"] }, 60); assert.deepEqual(await box.get("a"), { n: [1, "o'"] }); await box.drop("a"); assert.equal(await box.get("a"), null); assert.equal(asked[1], "SET a EX 60 Bearer tok"); await assert.rejects(box.get("broken")); } finally { server.close(); }
+});
+test("a store that shows old things for a while loses no answer and turns no phone back", async () => {
+  const time = { now: 5_000_000 }, clock = () => time.now, plain = memory(clock), former = new Map<string, { value: unknown; until: number }>(); let old = 0, luck = 7; const chance = () => (luck = (luck * 48271) % 2147483647) / 2147483647;
+  const box: Store = { ...plain, // what Vercel's cache was seen to do: up to two seconds after writing, some readers still get the former value
+    get: async <T>(k: string) => { const f = former.get(k); if (k.startsWith("seat:") && f && f.until > time.now && chance() < 0.3) { old++; return structuredClone(f.value) as T | null; } return plain.get<T>(k); },
+    set: async (k, v, s) => { former.set(k, { value: await plain.get(k), until: time.now + 2_500 }); await plain.set(k, v, s); } };
+  const people = players(box, clock), game = duels(words, box, clock), N = 30, names = ["ali_01", "aziza"] as const, [ali, aziza] = [await people.claim({ user: names[0], key: K("a"), card: { name: "Ali" } }), await people.claim({ user: names[1], key: K("b"), card: { name: "Aziza" } })]; assert.ok(typeof ali === "object" && typeof aziza === "object");
+  const made = await game.make(ali, "aziza", N, "A2") as View, id = made.id, seen: [View, View] = [made, await game.reply(id, aziza, true) as View], take = (k: 0 | 1, v: View | null) => { assert.ok(v, "the battle is there"); const now = newer(seen[k], v); for (const w of [0, 1] as const) assert.ok((now.sides[w]?.picks.length ?? 0) >= (seen[k].sides[w]?.picks.length ?? 0)); seen[k] = now; };
+  while (!seen[0].sides[1]) { time.now += 300; take(0, await game.look(id, names[0], false, seen[0].memo)); } take(0, await game.start(id, names[0], seen[0].memo)); time.now += READY; const right = (await plain.get<{ right: number[] }>(`match:${id}`))!.right;
+  for (let i = 0; i < N; i++) {
+    time.now += 500; take(0, await game.pick(id, names[0], i, right[i], 500, seen[0].memo)); time.now += 300; for (const k of [0, 1] as const) take(k, await game.look(id, names[k], false, seen[k].memo));
+    take(1, await game.pick(id, names[1], i, right[i], 800, seen[1].memo)); for (let n = 0; n < 12; n++) { time.now += SHOWN / 12; for (const k of [0, 1] as const) take(k, await game.look(id, names[k], false, seen[k].memo)); }
+    for (const k of [0, 1] as const) assert.deepEqual(seen[k].sides.map((s) => s!.picks.length), [i + 1, i + 1], `word ${i + 1} on phone ${k}`);
+  }
+  assert.ok(old > 200, `old answers were met: ${old}`); for (const v of seen) assert.deepEqual(state(N, v.sides[0], v.sides[1], time.now).score, [N, 0]);
+  assert.ok(!Buffer.from(made.memo, "base64url").toString("latin1").includes("picks"), "nobody can read the note, so it tells no right answer"); time.now += 10_000; assert.ok(await game.look(id, names[0], true, made.memo.slice(0, -2) + "xx"), "a forged note is passed over");
 });

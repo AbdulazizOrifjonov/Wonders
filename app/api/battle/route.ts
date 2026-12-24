@@ -12,15 +12,15 @@ export async function POST(request: Request) {
   try {
     if (a.do === "here") { const all = await players().here(a.user, a.key); return all ? Response.json({ calls: all }, LIVE) : no("who", 401); }
     const game = duels(words), small = ["look", "start", "pick", "leave"].includes(a.do), user = small ? await players().who(a.user, a.key) : null; // a link may be opened before one has a name
-    if (a.do === "look") { const v = await game.look(a.id, user ?? undefined, !!a.full); return v ? Response.json(v, LIVE) : no("gone", 404); }
+    if (a.do === "look") { const v = await game.look(a.id, user ?? undefined, !!a.full, a.memo); return v ? Response.json(v, LIVE) : no("gone", 404); }
     if (small) {
       if (!user) return no("who", 401);
-      const v = a.do === "start" ? await game.start(a.id, user) : a.do === "pick" ? await game.pick(a.id, user, a.word, a.option, a.took) : await game.leave(a.id, user);
+      const v = a.do === "start" ? await game.start(a.id, user, a.memo) : a.do === "pick" ? await game.pick(a.id, user, a.word, a.option, a.took, a.memo) : await game.leave(a.id, user, a.memo);
       return v ? Response.json(v, LIVE) : no("gone", 404);
     }
     const me = await players().own(a.user, a.key); if (!me) return no("who", 401);
     if (a.do === "make" && !calls(visitor(request))) return no("many", 429);
-    const v = a.do === "make" ? await game.make(open(me), a.to, a.count, a.level) : a.do === "yes" || a.do === "no" ? await game.reply(a.id, open(me), a.do === "yes") : "ask";
+    const v = a.do === "make" ? await game.make(open(me), a.to, a.count, a.level) : a.do === "yes" || a.do === "no" ? await game.reply(a.id, open(me), a.do === "yes", a.memo) : "ask";
     return !v ? no("gone", 404) : typeof v === "string" ? no(v, v === "nobody" ? 404 : 409) : Response.json(v, LIVE);
   } catch (e) { console.error(e); return no("store", 503); }
 }
