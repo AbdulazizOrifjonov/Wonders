@@ -18,6 +18,6 @@ for level in sys.argv[1:]:
             have[norm(word), pos] = uz
     known = set(db.execute("SELECT key, pos FROM entry WHERE level=?", (level,)))
     curated = {tuple(l.split("\t")[:2]) for l in (ROOT / "data/curated.tsv").read_text(encoding="utf-8").splitlines()}
-    need = set(db.execute("SELECT key, pos FROM entry e WHERE level=? AND NOT EXISTS (SELECT 1 FROM term t WHERE t.entry_id=e.id AND t.lang='uz')", (level,))) - curated
+    need = set(db.execute("SELECT key, pos FROM entry WHERE level=? AND (uz = '' OR guess & 1)", (level,))) - curated
     print(level, "written", len(have), "| missing", sorted(need - set(have)), "| unknown", sorted(set(have) - known)); bad += len(set(have) - known)
 sys.exit(bool(bad))

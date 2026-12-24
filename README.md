@@ -92,7 +92,10 @@ Suhbatni Anthropic serverlari yuritadi (Managed Agents, beta): token puliga sess
 - `lib/plans.ts`: Premium paketlarning narxi va muddati. `OPEN = true` turganda Premium hammada ochiq.
 - `lib/models.ts`: saytning 3D buyumlari. O'zgartirgandan keyin `npm run dev` ni ishga tushirib, `/render` sahifasini oching: u buyumlarni katta qilib suratga oladi. Keyin `python scripts/pictures.py 3d .next/shots` hamma o'lchamlarni `public/3d` ga yozadi (Pillow va NumPy kerak).
 - `public/emoji/`: so'z rasmlari, asli Microsoft Fluent Emoji (MIT). Kattalashtirilgan va konturi qayta chizilgan.
-- `scripts/`: bazani qayta yig'ish. Saytni to'xtating va `python scripts/build_dictionary.py data-raw data/wonders.db` ni ishga tushiring (1-3 daqiqa), keyin `npm run sounds` (ovoz bilan yozish uchun so'zlar talaffuzi) va `npm run pack` (GitHub uchun bo'laklar).
+- `scripts/`: bazani qayta yig'ish. Saytni to'xtating va `python scripts/build_dictionary.py data-raw data/wonders.db` ni ishga tushiring (5-10 daqiqa; oxiriga son yozilsa, nomlar soni shuncha bo'ladi), keyin `npm run sounds` (ovoz bilan yozish uchun so'zlar talaffuzi) va `npm run pack` (GitHub uchun bo'laklar).
 - `data-raw/`: ochiq manbalarning tayyorlangan nusxasi. `slim.py` va `forms.py` faqat kaikki.org dan yangi Wiktionary faylini olganda kerak.
 
-Lug'at manbalari va litsenziyalari saytning "Manbalar" sahifasida.
+- `scripts/more.py`: qo'shimcha manbalar (UzWordNet, PanLex, o'zbek va rus Vikilug'ati, Vikipediya nomlari). Tekshirilgan tarjima doim birinchi turadi; faqat shu manbalardan olingan tarjima sahifada «avtomatik topilgan» deb belgilanadi. `uzwik.py`, `ruwik.py`, `titles.py`, `panlex.py` yuklab olingan fayllarni o'qiydi.
+- `lib/web.ts`: bazada yo'q so'zni Vikidata va Vikilug'atdan qidiradi. Faqat so'zning o'zi yuboriladi, kalit kerak emas.
+
+Lug'at manbalari va litsenziyalari saytning "Manbalar" sahifasida. Lug'at bazasi (`data/`) CC BY-SA 4.0 litsenziyasi bilan tarqatiladi.

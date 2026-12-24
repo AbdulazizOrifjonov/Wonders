@@ -36,7 +36,8 @@ const whole = (word: string) => word.replace(/^can't$/, "can").replace(/^won't$/
 export function gloss(input: string): Piece[] {
   const parts = input.slice(0, MAX_TEXT).split(/([\p{L}\p{M}]+(?:['’‘ʻʼ-][\p{L}\p{M}]*)*)/u); // words are at the odd places
   const seen = new Map<string, Hit | undefined>();
-  const find = (text: string) => { const key = norm(text); if (!seen.has(key)) seen.set(key, exact(text, 8).find((h) => h.uz.length + h.ru.length > 0)); return seen.get(key); };
+  const find = (text: string) => { const key = norm(text); if (!seen.has(key)) seen.set(key, [false, true].map((every) => exact(text, 8, every).find((h) => h.uz.length + h.ru.length > 0)).find(Boolean)); return seen.get(key); }; // an Uzbek or a Russian word without an English one still has its own article
+  const card = (text: string, h: Hit): Piece => ({ text, word: h.head === "en" ? h.word : h.en[0] ?? h.word, uz: h.head === "uz" ? h.word : h.uz[0], ru: h.head === "ru" ? h.word : h.ru[0] });
   const out: Piece[] = [];
   for (let i = 0; i < parts.length; i++) {
     if (i % 2 === 0) { if (parts[i]) out.push({ text: parts[i] }); continue; }
@@ -44,14 +45,14 @@ export function gloss(input: string): Piece[] {
       const fixed = [4, 2].map((more) => parts.slice(i, i + more + 1).join("")).find((x) => PHRASES[norm(x)]);
       if (fixed) { const [uz, ru] = PHRASES[norm(fixed)]; out.push({ text: fixed, word: norm(fixed), uz, ru }); i += (fixed.split(/ +/).length - 1) * 2; continue; }
       const phrase = [4, 2].map((more) => parts.slice(i, i + more + 1)).find((p, n) => p.length === [5, 3][n] && p.every((x, k) => k % 2 === 0 || /^ +$/.test(x)) && isPhrase(p.join("")) && find(p.join("")));
-      if (phrase) { const text = phrase.join(""), hit = find(text)!; out.push({ text, word: hit.word, uz: hit.uz[0], ru: hit.ru[0] }); i += phrase.length - 1; continue; }
+      if (phrase) { const text = phrase.join(""), hit = find(text)!; out.push(card(text, hit)); i += phrase.length - 1; continue; }
       const little = LITTLE[norm(parts[i])];
       if (little) { out.push({ text: parts[i], word: whole(norm(parts[i])), uz: little[0], ru: little[1] }); continue; }
     }
     if (WAS.has(norm(parts[i]))) { out.push({ text: parts[i], word: "be", uz: "bo'lmoq (edi)", ru: "быть" }); continue; }
     const past = PAST[norm(parts[i])], noun = /(^|\s)(a|an|the|my|his|her|your|our|their|red|of|on|to|turn)\s*$/i.test(`${parts[i - 2] ?? ""} `.trimStart()), verb = past && !noun ? exact(past).find((h) => h.word === past && h.pos.startsWith("v") && h.uz.length + h.ru.length > 0) : undefined;
     const hit = verb ?? find(parts[i]);
-    out.push(hit ? { text: parts[i], word: hit.word, uz: hit.uz[0], ru: hit.ru[0] } : { text: parts[i] });
+    out.push(hit ? card(parts[i], hit) : { text: parts[i] });
   }
   return out;
 }

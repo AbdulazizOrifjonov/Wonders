@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bases, entries, exact, pieces, search, suggest } from "../lib/dictionary.ts";
+import { answer, bases, brief, entries, exact, knows, pieces, search, suggest } from "../lib/dictionary.ts";
 import { norm, queryLangs, uzToLatin } from "../lib/text.ts";
 import { distance, stems } from "../lib/stems.ts";
 
@@ -63,4 +63,33 @@ test("a phrase that is not in the dictionary is answered with its own pieces", (
   assert.ok(words("my book").includes("my") && words("my book").includes("book")); assert.ok(words("a lot of people")[0] === "a lot of" && words("a lot of people").some((w) => w === "people" || w === "person"));
   assert.ok(words("\u0445\u043e\u0440\u043e\u0448\u0430\u044f \u043a\u043d\u0438\u0433\u0430").includes("book")); assert.ok(words("maktabga yozmoq").includes("school"));
   for (const q of ["", "book", "zzqq xxqq", "% %"]) assert.deepEqual(pieces(q), [], q);
+});
+test("a word that English lacks has a page of its own, and Uzbek and Russian lead to each other", () => {
+  const [hit] = search("mardumxo'rlik"); assert.deepEqual([hit.head, hit.lang, hit.ru.length > 0], ["uz", "uz", true]);
+  const dog = entries("собака", "ru"); assert.ok(dog[0].uz.includes("it") && dog[0].en.includes("dog"));
+  assert.equal(entries("don")[0].head, "en"); assert.ok(entries("don", "uz")[0].ru.includes("зерно")); // one spelling, two languages
+  assert.deepEqual(entries("собака", "en"), []); assert.equal(brief("собака").uz, "");
+  assert.ok(exact("собака", 8).every((h) => h.head === "en") && exact("собака", 30, true).some((h) => h.head === "ru"));
+});
+test("a translation that nobody checked says so, and one that was checked stays alone", () => {
+  const quasar = entries("quasar")[0]; assert.ok(quasar.uz.includes("kvazar") && quasar.guess & 1);
+  const book = entries("book")[0]; assert.deepEqual([book.uz[0], book.guess], ["kitob", 0]); assert.ok(book.ipa.uk && book.senses.length && book.synonyms);
+});
+test("an unchecked translation does not stand beside a checked one", () => {
+  const words = exact("kitob", 30).map((h) => h.word); assert.ok(words.includes("book") && !words.includes("giving") && !words.includes("illustrator"), words.join());
+  assert.ok(exact("kvazar").some((h) => h.word === "quasar"), "a word with nothing better is still found");
+});
+test("names are found, but stand behind the words", () => {
+  assert.ok(search("Криштиану Роналду")[0].word === "Cristiano Ronaldo" && search("Cristiano Ronaldo")[0].ru.length);
+  const hits = search("frie", 30); assert.ok(hits.length === 30 && !hits.slice(0, 5).some((h) => h.pos === "name"));
+});
+test("dictation trusts only checked spellings", () => {
+  for (const [w, l] of [["kitob", "uz"], ["собака", "ru"], ["quasar", "en"]] as const) assert.ok(knows(w, l), w);
+  for (const [w, l] of [["hov", "uz"], ["рахмат", "ru"], ["cristiano ronaldo", "uz"], ["cristiano ronaldo", "en"]] as const) assert.ok(!knows(w, l), w);
+});
+test("the web is asked only when the very word is missing", () => {
+  assert.deepEqual([answer("book").far, answer("kitoblarim").far, answer("went").far, answer("").far, answer("zq").far], [false, false, false, false, false]);
+  const none = answer("zzzzqqqq"); assert.deepEqual([none.hits.length, none.far, none.split], [0, true, false]);
+  const close = answer("maktabb"); assert.ok(close.far && close.near.includes("maktab"));
+  assert.ok(answer("book", "ru").hits.length > 0, "nothing in the chosen language: all of them are looked in"); assert.ok(answer("my book").split);
 });

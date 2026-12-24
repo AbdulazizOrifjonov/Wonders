@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Hit } from "@/lib/dictionary";
+import type { Answer, Hit } from "@/lib/dictionary";
 import { remember } from "@/lib/progress";
 import { queryLangs, type Lang } from "@/lib/text";
-import { posName, type Ui } from "@/lib/ui";
+import { posName, wordPage, type Ui } from "@/lib/ui";
 import { useListen } from "@/lib/useListen";
 import { update, useProgress } from "@/lib/useProgress";
 import { Art } from "./Art";
+import { FarWords } from "./FarWords";
 import { Icon } from "./Icon";
 import { LangSwitch } from "./LangSwitch";
 import { hearing, Mic, trouble } from "./Mic";
@@ -16,8 +17,13 @@ import { SaveWord } from "./SaveWord";
 import { Speak } from "./Speak";
 import { WordRow } from "./WordRow";
 
-export type Found = { q: string; hits: Hit[]; near: string[]; split?: boolean };
+export type Found = { q: string } & Answer;
 type Words = Ui & Record<"placeholder" | "none" | "piecesNote" | "sentenceCard" | "noneHint" | "noTranslation" | "results" | "search", string>;
+
+/** Translations into the language chosen in the settings; without one, the English meaning. An Uzbek or a Russian headword needs no translation
+    into itself: the other languages stand there. */
+const meaning = (h: Hit, locale: Lang) => h.head === "en" ? (locale === "en" ? h.gloss : h[locale].join(", ") || h.gloss)
+  : (h.head !== locale && h[locale].join(", ")) || (["en", "ru", "uz"] as const).filter((l) => l !== h.head).map((l) => h[l].slice(0, 3).join(", ")).filter(Boolean).join(" · ");
 
 export function SearchView({ first, t, locale }: { first: Found; t: Words; locale: "uz" | "ru" | "en" }) {
   const { recent } = useProgress(), router = useRouter(), field = useRef<HTMLInputElement>(null);
@@ -29,7 +35,7 @@ export function SearchView({ first, t, locale }: { first: Found; t: Words; local
   useEffect(() => {
     const ask = q.trim();
     if (ask === found.q && picked === answered) return;
-    if (!ask) { history.replaceState(null, "", "/search"); setAnswered(picked); return setFound({ q: "", hits: [], near: [] }); }
+    if (!ask) { history.replaceState(null, "", "/search"); setAnswered(picked); return setFound({ q: "", hits: [], near: [], split: false, far: false }); }
     const stop = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -42,6 +48,7 @@ export function SearchView({ first, t, locale }: { first: Found; t: Words; local
   const lang = picked ?? (q.trim() ? (found.q === q.trim() && found.hits[0]?.lang) || queryLangs(q)[0] : "en");
   const keep = () => { if (found.q) update((p) => remember(p, found.q)); };
   const cards = [["/library/scan", "camera", t.scanCard], ["/translate?voice=1", "voice", t.voiceCard], ["/translate", "talk", t.sentenceCard]] as const;
+  const close = found.near.length > 0 && <div className="rise pt-4 text-center"><p className="text-soft">{t.didYouMean}</p><p className="mt-3 flex flex-wrap justify-center gap-2">{found.near.map((w) => <button key={w} type="button" onClick={() => setQ(w)} className="chip text-lg">{w}</button>)}</p></div>;
   return (
     <div className="flex min-h-[calc(100dvh-8rem)] flex-col lg:min-h-[calc(100dvh-5rem)]">
       <h1 className="sr-only">{t.search}</h1>
@@ -53,11 +60,15 @@ export function SearchView({ first, t, locale }: { first: Found; t: Words; local
           <div className="py-8 text-center"><Art name="lens" className="float mx-auto size-48" /><h2 className="rise mt-3 font-display text-xl font-semibold sm:text-2xl" style={{ "--i": 3 } as React.CSSProperties}>{t.searchTitle}</h2><p className="rise mx-auto mt-2 max-w-md text-soft text-balance" style={{ "--i": 4 } as React.CSSProperties}>{t.searchHint}</p></div>
         </> : found.hits.length > 0 ? <>
           <p className="mb-3 text-soft" role="status">{found.split ? <>{t.piecesNote} <Link href="/translate" className="font-medium text-blue underline underline-offset-4">{t.sentenceCard}</Link></> : <>{found.hits.length} {t.results}</>}</p>
-          <ul className="grid grid-cols-1 gap-3" onClickCapture={keep}>{found.hits.map((h, i) => { const words = locale === "en" ? h.gloss : h[locale].join(", ") || h.gloss; return ( // only the language chosen in the settings; without a translation, the English meaning
-            <WordRow key={h.id} word={h.word} note={posName(h.pos, locale)} badge={h.level ?? "–"} sub={words || t.noTranslation} turn={i}><Speak text={h.word} label={t.listen2} /><span className="hidden sm:block"><SaveWord word={{ word: h.word, uz: h.uz[0] ?? "", ru: h.ru[0] ?? "" }} save={t.save} saved={t.saved} /></span></WordRow>); })}</ul>
-        </> : found.q === q.trim() && <div className="rise py-12 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 font-display text-xl font-semibold">{t.none}</p><p className="mt-2 text-soft">{found.near.length ? t.didYouMean : t.noneHint}</p><p className="mt-4 flex flex-wrap justify-center gap-2">{found.near.map((w) => <button key={w} type="button" onClick={() => setQ(w)} className="chip text-lg">{w}</button>)}</p></div>}
+          <ul className="grid grid-cols-1 gap-3" onClickCapture={keep}>{found.hits.map((h, i) => (
+            <WordRow key={h.id} word={h.word} of={h.head} note={posName(h.pos, locale)} badge={h.level ?? "–"} sub={meaning(h, locale) || t.noTranslation} turn={i}><Speak text={h.word} lang={h.head} label={t.listen2} />{h.head === "en" && <span className="hidden sm:block"><SaveWord word={{ word: h.word, uz: h.uz[0] ?? "", ru: h.ru[0] ?? "" }} save={t.save} saved={t.saved} /></span>}</WordRow>))}</ul>
+          {found.far && found.q === q.trim() && <>{close}<FarWords q={found.q} t={t} locale={locale} /></>}
+        </> : found.q === q.trim() && <>
+          {close}
+          <FarWords q={found.q} t={t} locale={locale} none={<div className="rise py-10 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 font-display text-xl font-semibold">{t.none}</p>{!found.near.length && <p className="mt-2 text-soft">{t.noneHint}</p>}</div>} />
+        </>}
       </div>
-      <form role="search" className={`sticky bottom-22 z-20 mt-6 lg:bottom-6 ${found.hits.length ? "shade" : ""}`} onSubmit={(e) => { e.preventDefault(); if (found.hits[0] && found.q === q.trim()) { keep(); router.push(`/word/${encodeURIComponent(found.hits[0].word)}`); } }}>
+      <form role="search" className={`sticky bottom-22 z-20 mt-6 lg:bottom-6 ${found.hits.length ? "shade" : ""}`} onSubmit={(e) => { e.preventDefault(); if (found.hits[0] && found.q === q.trim()) { keep(); router.push(wordPage(found.hits[0].word, found.hits[0].head)); } }}>
         {ear.trouble && <p role="alert" className="pop mb-2 flex items-start gap-2 rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-bad"><Icon name="warning-circle" className="mt-0.5 size-5" />{trouble(ear.trouble, t)}</p>}
         <div className="flex items-center gap-1.5 rounded-3xl border-2 border-line bg-card p-2 pl-4 shadow-[0_16px_40px_-14px_#0b3a9c80] transition-colors focus-within:border-fill sm:gap-2 sm:pl-5 dark:focus-within:border-sky">
           <Icon name="magnifying-glass" className="size-6 text-blue" />

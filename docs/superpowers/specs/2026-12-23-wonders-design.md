@@ -101,6 +101,13 @@ va sal to'qroq, animatsiya juda silliq, emoji o'rniga rasm, ikonka va 3D buyumla
 | Wiktionary EN (kaikki.org) | izoh, IPA, misol, RU va UZ tarjimalar | CC BY-SA |
 | Wiktionary UZ (kaikki.org) | UZ-EN | CC BY-SA |
 | WordNet 3.0 | sinonimlar, izohlar | WordNet License |
+| Vikilug'at UZ (dump) | rus-o'zbek va o'zbek-rus maqolalari | CC BY-SA 4.0 |
+| Vikilug'at RU (kaikki.org) | inglizcha so'zlarning ruscha ma'nosi, ruscha so'zlarning tarjimasi | CC BY-SA 4.0 |
+| UzWordNet | WordNet so'zlarining o'zbekchasi | CC BY-SA 4.0 |
+| PanLex | qo'shimcha tarjimalar | CC0 |
+| Vikipediya UZ va RU | joy, odam, asar nomlari | CC BY-SA 4.0 |
+| FrequencyWords | so'zning ko'p ishlatilishi | CC BY-SA 4.0 |
+| Vikidata | bazada yo'q so'zlar (onlayn) | CC0 |
 | CEFR-J 1.5 | A1-B2 darajalar | manba ko'rsatilsa bepul |
 | Octanove C1/C2 | C1-C2 darajalar | CC BY-SA 4.0 |
 | Tesseract.js, til fayllari | rasmdagi yozuvni o'qish | Apache 2.0, MIT |
@@ -171,3 +178,20 @@ Manbalar va litsenziyalar saytdagi "Manbalar" sahifasida ko'rsatiladi.
 - **Yozish.** Vercel'da faqat `/tmp` ga yozsa bo'ladi: aytilgan gaplar shu yerda saqlanadi va server nusxasi bilan birga yo'qoladi.
 
 Qidiruv to'ldirildi (2026-12-24): `data/names.txt` oylar, davlatlar, shaharlar va kundalik birikmalarni beradi; `data/uz/phrases.txt` 303 iboraning o'zbekchasini. Lug'atda yo'q ibora yozilsa, `pieces()` uning so'zlarini ko'rsatadi («my book»: my, book). Britaniya imlosi (`recognised`) `bases()` ichida amerikacha shakliga ulanadi.
+
+## Katta baza (2026-12-24)
+
+Foydalanuvchi bazani iloji boricha kattalashtirishni va qidirilgan so'z bo'sh chiqmasligini so'radi.
+
+- **Tartib.** Tekshirilgan tarjima (qo'lda yozilgan, Wiktionary) doim birinchi turadi. U bo'lsa, boshqa manbalar sahifada
+  ko'rinmaydi, faqat so'zni topishga yordam beradi. U bo'lmasa, manbalar ball to'playdi (`scripts/more.py`, `Evidence`):
+  ruscha orqali o'tish, UzWordNet, PanLex, Vikipediya nomi. Eng yuqori balli so'zlar «avtomatik topilgan, xato bo'lishi
+  mumkin» degan izoh bilan chiqadi (`entry.guess`).
+- **Uch tilda bosh so'z.** `entry.lang`: inglizcha so'zi yo'q ruscha va o'zbekcha so'zlar ham o'z sahifasiga ega (`/word/...?of=ru`).
+- **Hajm.** Vercel funksiyasi 250 MB dan oshmaydi. Izoh, talaffuz va sinonimlar har bir yozuvda siqilgan (`entry.more`, raw
+  deflate, umumiy namuna `book` jadvalida), tarjimalar takrorlanmaydi. Joy qolgani nomlarga berilgan
+  (eng mashhurlari oldin). Baza hozir 209 MB, `data/db` dagi bo'laklari 83 MB.
+- **Diktofon.** Tekshirilmagan yozilishlar `term.n >= 100` bo'ladi va nomlar `rank = 30`: `knows()` ularga ishonmaydi, aks
+  holda ovozdan yozilgan gapga begona so'z kirib qoladi.
+- **Bazada yo'q so'z.** Brauzer Vikidata va Vikilug'atdan so'raydi (`lib/web.ts`): ular bitta manzildan keladigan so'rovni
+  cheklaydi, serverda esa hamma foydalanuvchining manzili bitta bo'lardi. Faqat so'zning o'zi yuboriladi.

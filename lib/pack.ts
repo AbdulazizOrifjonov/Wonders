@@ -1,4 +1,4 @@
-// The dictionary in small pieces: GitHub takes no file above 100 MB, and the finished database weighs 207. `npm run pack` makes the pieces
+// The dictionary in small pieces: GitHub takes no file above 100 MB, and the finished database weighs 209. `npm run pack` makes the pieces
 // from data/wonders.db, and `npm run unpack` (before every build) puts the database together where it is missing.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
