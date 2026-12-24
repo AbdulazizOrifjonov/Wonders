@@ -5,6 +5,7 @@ import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { saveVoiceRate, voiceRate } from "@/lib/voice";
 import { Icon } from "./Icon";
+import { Install } from "./Install";
 import { Speak } from "./Speak";
 import { Voices } from "./Voices";
 
@@ -19,6 +20,7 @@ export function SettingsForm({ t, locale, theme, size, snow }: { t: Ui; locale: 
   const toggle = (on: boolean, label: string, press: () => void) => <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={press} className={`h-9 w-16 rounded-full p-1 transition-colors duration-300 ${on ? "bg-fill" : "bg-line"}`}><span className={`block size-7 rounded-full bg-white shadow transition-transform duration-300 ease-out ${on ? "translate-x-7" : ""}`} /></button>;
   return (
     <div className="mx-auto max-w-2xl space-y-3">
+      <Install t={t} />
       {row("globe-hemisphere-west", t.language, 0, <div className="mt-4 grid grid-cols-3 gap-2">{[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([value, label]) => <button key={value} type="button" aria-pressed={locale === value} onClick={() => save("lang", value)} className="chip justify-center px-1">{label}</button>)}</div>)}
       {row("sun", `${t.theme}: ${dark ? t.dark : t.light}`, 1, null, toggle(dark, t.dark, () => save("theme", dark ? "light" : "dark")))}
       {row("snowflake", t.snow, 2, null, toggle(snow, t.snow, () => save("snow", snow ? "off" : "on")))}

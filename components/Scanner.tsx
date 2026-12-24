@@ -78,7 +78,7 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
               <span className="min-w-0"><b className="text-lg font-semibold break-words">{w.word}</b>{w.seen.toLowerCase() !== w.word.toLowerCase() && <i className="ml-2 text-sm text-soft">{w.seen}</i>}<span className="line-clamp-2 text-soft">{meaning(w, locale)}</span></span></label>
             {w.level && <span className="grid h-8 min-w-8 place-items-center rounded-lg bg-tint px-1.5 text-sm font-semibold text-blue">{w.level}</span>}<Speak text={w.word} label={t.listen2} /></li>))}</ul>
         {unknown.length > 0 && <p className="mt-4 text-sm break-words text-soft">{t.scanUnknown} {unknown.slice(0, 30).join(", ")}</p>}
-        <div className="sticky bottom-22 z-20 mt-6 lg:bottom-6"><button type="button" onClick={make} hidden={!chosen.length || busy} className="btn pop w-full py-4 text-lg shadow-[0_16px_40px_-14px_#0b3a9c80]"><Icon name="cards-three" />{t.makeCards.replace("{n}", String(chosen.length))}</button></div>
+        <div className="sticky bottom-[calc(5.5rem+var(--down))] z-20 mt-6 lg:bottom-6"><button type="button" onClick={make} hidden={!chosen.length || busy} className="btn pop w-full py-4 text-lg shadow-[0_16px_40px_-14px_#0b3a9c80]"><Icon name="cards-three" />{t.makeCards.replace("{n}", String(chosen.length))}</button></div>
       </section>}
 
       {whole && !busy && <details className="tile mt-6 p-5"><summary className="cursor-pointer font-semibold">{t.scanText}</summary><p className="mt-2 text-sm text-soft">{t.scanTextHint}</p>

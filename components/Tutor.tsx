@@ -82,8 +82,8 @@ export function Tutor({ t, locale, starters, first }: { t: Ui; locale: Locale; s
   const face = (className: string) => (live ? <div className={className} /> : <Live name={bot} mood={mood} hold={robot} className={className} size={1.05} />); // one 3D scene at a time: the live talk has its own
   const status = busy ? `${t.thinking}...` : hearing(ear, t) ? hearing(ear, t) : reading >= 0 ? t.liveSpeak : t.tutorAsk;
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-8.5rem)] max-w-3xl flex-col lg:min-h-[calc(100dvh-4.5rem)]">
-      {chat ? <header ref={head} className="tile sticky top-2 z-20 mb-4 flex items-center gap-2 py-1.5 pr-3 pl-1 sm:gap-3 sm:pr-4">{face("size-24 shrink-0 sm:size-28")}
+    <div className="mx-auto flex min-h-[calc(100dvh-8.5rem-var(--up)-var(--down))] max-w-3xl flex-col lg:min-h-[calc(100dvh-4.5rem)]">
+      {chat ? <header ref={head} className="tile sticky top-[calc(.5rem+var(--up))] z-20 mb-4 flex items-center gap-2 py-1.5 pr-3 pl-1 sm:gap-3 sm:pr-4">{face("size-24 shrink-0 sm:size-28")}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5"><div className="min-w-32 flex-1"><h1 className="font-display text-lg leading-tight font-bold sm:text-2xl">{t.tutor}</h1><p role="status" className="text-sm text-soft sm:text-base">{status}</p></div>
             <div className="flex gap-1.5 sm:gap-2"><button type="button" onClick={open} aria-label={t.live} title={t.live} className="round bg-fill text-white"><Icon name="waveform" className="size-5" /></button><button type="button" onClick={speakOut} aria-pressed={aloud} aria-label={t.aloud} title={t.aloud} className={`round ${aloud ? "bg-fill text-white" : ""}`}><Icon name={aloud ? "speaker-high" : "speaker-slash"} className="size-5" /></button><button type="button" onClick={() => { hush(); setVoices(true); }} aria-label={t.voiceAi} title={t.voiceAi} className="round"><Icon name="user-sound" className="size-5" /></button><button type="button" onClick={fresh} aria-label={t.newTalk} title={t.newTalk} className="round"><Icon name="arrows-clockwise" className="size-5" /></button></div></div></header>
         : <header className="my-auto pt-2 pb-6 text-center">{face("mx-auto size-60 sm:size-72")}<h1 className="rise mt-1 font-display text-3xl font-bold sm:text-4xl">{t.tutor}</h1><p className="rise mx-auto mt-3 max-w-lg text-soft text-balance" style={{ "--i": 1 } as React.CSSProperties}>{t.tutorLead}</p>
@@ -99,7 +99,7 @@ export function Tutor({ t, locale, starters, first }: { t: Ui; locale: Locale; s
           {(turn.bad || turn.why) && <p className={`flex items-start gap-2 text-sm text-soft ${turn.parts.length ? "mt-4" : ""}`}><Icon name="info" className="mt-0.5 size-4 shrink-0" />{turn.bad ? (turn.bad === "busy" ? t.tutorBusy : t.tutorError) : turn.engine === "claude" ? t.whyCut : turn.why === "day" || turn.why === "limit" ? t.whyDay : t.whyFailed}</p>}
         </li>)}</ol>}
 
-      <div className={`sticky bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-20 mt-4 pt-2 pb-2 lg:bottom-0 lg:pb-4 ${chat ? "shade" : ""}`}>
+      <div className={`sticky bottom-[calc(4.1rem+var(--down))] z-20 mt-4 pt-2 pb-2 lg:bottom-0 lg:pb-4 ${chat ? "shade" : ""}`}>
         {chips.length > 0 && <ul className="no-bar mb-3 flex gap-2 overflow-x-auto">{chips.map((s, i) => <li key={s} className="rise shrink-0" style={{ "--i": i } as React.CSSProperties}><button type="button" onClick={() => void send(s)} className="chip bg-card">{s}</button></li>)}</ul>}
         {ear.trouble && <p role="alert" className="mb-2 rounded-2xl bg-card px-4 py-2 text-sm text-bad">{trouble(ear.trouble, t)}</p>}
         <form onSubmit={(e) => { e.preventDefault(); void send(text); }} className="rounded-[1.75rem] border-[1.5px] border-line bg-card p-2 shadow-[0_18px_40px_-20px_#0b2f8380] focus-within:border-sky"><div className="flex items-end gap-2">

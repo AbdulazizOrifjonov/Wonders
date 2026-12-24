@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Wonders</title>
+<style>body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:1rem;padding:1.5rem;box-sizing:border-box;text-align:center;font:1.1rem/1.5 system-ui,sans-serif;color:#0a1b40;background:linear-gradient(#a4c3fb,#eef4ff 70%)}img{width:8rem}h1{margin:0;font-size:1.5rem}p{margin:0;max-width:22rem;color:#4d5f88}button{margin-top:.5rem;border:0;border-bottom:4px solid #0b3a9c;border-radius:1rem;padding:.9rem 1.8rem;font:600 1.05rem system-ui,sans-serif;color:#fff;background:#1554d1}
+@media(prefers-color-scheme:dark){body{color:#ecf2ff;background:linear-gradient(#14306f,#071127 70%)}p{color:#a3b5dc}}</style></head>
+<body><img src="/app/icon-192.png" alt=""><h1></h1><p></p><button type="button" onclick="location.reload()"></button>
+<script>
+const all = { uz: ["Internet yo'q", "Ulanish tiklanganda sahifa o'zi ochiladi.", "Qayta urinish"], ru: ["Нет интернета", "Страница откроется сама, когда связь вернётся.", "Повторить"], en: ["No internet", "The page will open by itself when the connection is back.", "Try again"] };
+const lang = (document.cookie.match(/(?:^|; )lang=(uz|ru|en)/) || [])[1] || "uz"; document.documentElement.lang = lang;
+["h1", "p", "button"].forEach((tag, i) => { document.querySelector(tag).textContent = all[lang][i]; });
+addEventListener("online", () => location.reload());
+</script></body></html>

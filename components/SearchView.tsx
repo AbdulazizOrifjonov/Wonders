@@ -50,7 +50,7 @@ export function SearchView({ first, t, locale }: { first: Found; t: Words; local
   const cards = [["/library/scan", "camera", t.scanCard], ["/translate?voice=1", "voice", t.voiceCard], ["/translate", "talk", t.sentenceCard]] as const;
   const close = found.near.length > 0 && <div className="rise pt-4 text-center"><p className="text-soft">{t.didYouMean}</p><p className="mt-3 flex flex-wrap justify-center gap-2">{found.near.map((w) => <button key={w} type="button" onClick={() => setQ(w)} className="chip text-lg">{w}</button>)}</p></div>;
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] flex-col lg:min-h-[calc(100dvh-5rem)]">
+    <div className="flex min-h-[calc(100dvh-8rem-var(--up)-var(--down))] flex-col lg:min-h-[calc(100dvh-5rem)]">
       <h1 className="sr-only">{t.search}</h1>
       <div className="flex-1">
         {!q.trim() ? <>
@@ -68,7 +68,7 @@ export function SearchView({ first, t, locale }: { first: Found; t: Words; local
           <FarWords q={found.q} t={t} locale={locale} none={<div className="rise py-10 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 font-display text-xl font-semibold">{t.none}</p>{!found.near.length && <p className="mt-2 text-soft">{t.noneHint}</p>}</div>} />
         </>}
       </div>
-      <form role="search" className={`sticky bottom-22 z-20 mt-6 lg:bottom-6 ${found.hits.length ? "shade" : ""}`} onSubmit={(e) => { e.preventDefault(); if (found.hits[0] && found.q === q.trim()) { keep(); router.push(wordPage(found.hits[0].word, found.hits[0].head)); } }}>
+      <form role="search" className={`sticky bottom-[calc(5.5rem+var(--down))] z-20 mt-6 lg:bottom-6 ${found.hits.length ? "shade" : ""}`} onSubmit={(e) => { e.preventDefault(); if (found.hits[0] && found.q === q.trim()) { keep(); router.push(wordPage(found.hits[0].word, found.hits[0].head)); } }}>
         {ear.trouble && <p role="alert" className="pop mb-2 flex items-start gap-2 rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-bad"><Icon name="warning-circle" className="mt-0.5 size-5" />{trouble(ear.trouble, t)}</p>}
         <div className="flex items-center gap-1.5 rounded-3xl border-2 border-line bg-card p-2 pl-4 shadow-[0_16px_40px_-14px_#0b3a9c80] transition-colors focus-within:border-fill sm:gap-2 sm:pl-5 dark:focus-within:border-sky">
           <Icon name="magnifying-glass" className="size-6 text-blue" />

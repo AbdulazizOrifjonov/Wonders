@@ -47,6 +47,13 @@ Avval `Wonders.cmd`, keyin `Telefon.cmd` ni oching. Oynada ikkita havola chiqadi
 
 Sertifikat va kalit `data/phone/` da turadi, uni hech kimga bermang.
 
+## Telefonga ilova qilib o'rnatish
+
+Internetdagi saytni (https, masalan Vercel manzili) telefonda oching, bosh sahifadagi **O'rnatish** tugmasini bosing. Android'da Chrome
+o'zi o'rnatadi va ilova to'liq ekranda ochiladi. iPhone'da Safari o'rnatish tugmasiga ruxsat bermaydi: tugma kerakli qadamlarni ko'rsatadi,
+tepadagi soat va batareya qatori esa ko'rinib turadi. `Telefon.cmd` bergan mahalliy havoladan ilova o'rnatilmaydi, brauzer uning
+sertifikatiga ishonmaydi. Kod: `app/manifest.ts`, `public/sw.js`, `components/Install.tsx`.
+
 ## Jonli suhbat va ustoz ovozi
 
 `/tutor` sahifasida «Jonli suhbat»: ustoz tinglaydi, ovoz bilan javob beradi, his-tuyg'usini ko'rsatadi va yana tinglaydi. Ovoz «Ustoz ovozi» tugmasidan yoki sozlamalardan tanlanadi.

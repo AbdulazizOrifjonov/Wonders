@@ -31,9 +31,9 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
         <div key={layer} ref={ref} className="absolute inset-0 transition-transform duration-700 ease-out">{SKY.map(([x, y, size, l], i) => l === layer && (
           <span key={i} className="drift absolute" style={{ left: `${x}%`, top: `${y}%`, "--i": i } as React.CSSProperties}><svg viewBox="0 0 20 20" className={`twinkle ${layer ? "fill-[#a9ccff]/75" : "fill-[#a9ccff]/45"}`} style={{ width: size, "--i": i } as React.CSSProperties}><path d="M10 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" /></svg></span>))}</div>))}</div>
 
-      <button type="button" aria-label={back} onClick={() => (history.length > 1 ? router.back() : router.push("/profile"))} className="round fixed top-4 right-5 z-10 bg-[#2560cf] text-white shadow-[0_6px_18px_-6px_#020b2b99] hover:bg-[#3f7ae8]"><Icon name="x" className="size-5" /></button>
+      <button type="button" aria-label={back} onClick={() => (history.length > 1 ? router.back() : router.push("/profile"))} className="round fixed top-[calc(1rem+var(--up))] right-5 z-10 bg-[#2560cf] text-white shadow-[0_6px_18px_-6px_#020b2b99] hover:bg-[#3f7ae8]"><Icon name="x" className="size-5" /></button>
 
-      <div className="relative mx-auto w-full max-w-2xl px-4 pt-2 sm:px-6">
+      <div className="relative mx-auto w-full max-w-2xl px-4 pt-[calc(.5rem+var(--up))] sm:px-6">
         <Crown label={t.spinIt} className="mx-auto block h-52 w-72 sm:h-64 sm:w-88" />
         <h1 className="rise text-center font-display text-2xl font-bold sm:text-4xl">{t.premiumTitle}</h1>
         <p className="rise mt-2 text-center text-white/80" style={{ "--i": 1 } as React.CSSProperties}>{OPEN || on ? <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 font-semibold text-white"><Icon name="check" className="size-4" />{OPEN || !on ? t.premiumAlready : `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}`}</span> : t.premiumLead}</p>

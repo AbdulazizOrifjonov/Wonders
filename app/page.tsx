@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Art } from "@/components/Art";
 import { Hero } from "@/components/Hero";
 import { Icon } from "@/components/Icon";
+import { Install } from "@/components/Install";
 import { Speak } from "@/components/Speak";
 import { Streak } from "@/components/Streak";
 import { rules } from "@/content/grammar";
@@ -25,6 +26,7 @@ export default async function Home() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-2"><h1 className="font-display text-lg font-bold lg:sr-only">Wonders</h1><div className="ml-auto flex items-center gap-2 sm:gap-3"><Link href="/premium" className="tile tap flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2 font-semibold sm:pr-5"><Art name="crown" className="size-8" />{t.premium}</Link><Streak label={t.streakDays} /></div></div>
+      <Install t={t} card />
       <Hero label={t.slides} prev={t.prev} next={t.next} slides={[
         { art: "star", ghost: "WORD", title: t.heroWord, text: t.heroWordText, button: t.heroWordGo, href: "/search" }, { art: "robot", ghost: "TUTOR", title: t.heroTutor, text: t.heroTutorText, button: t.askTutor, href: "/tutor" },
         { art: "calendar", ghost: "TENSE", title: t.heroGrammar, text: t.heroGrammarText, button: t.heroGrammarGo, href: "/grammar" },
