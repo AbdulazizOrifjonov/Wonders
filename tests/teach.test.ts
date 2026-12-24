@@ -46,4 +46,5 @@ test("talk about learning, and small talk", () => {
 test("what belongs to others is left to them", () => {
   for (const q of ["Present Perfect nima?", "sport haqida so'zlar", "apple nima degani?", "O'zbekiston poytaxti qaysi shahar?", "Meni sinab ko'r", "Past Simple qachon ishlatiladi?", "say va tell farqi", "What does although mean?", "Кто написал Гамлета?", "hayvonlar haqida 8 ta so'z", "Ko'plik qoidasi"]) for (const l of LANGS) assert.equal(teach(q, l, steady), null, q);
 });
+test("the articles are found by their names", () => { for (const [q, l] of [["a va the farqi", "uz"], ["разница a и the", "ru"], ["when do I use a or the", "en"]] as const) assert.match(JSON.stringify(reply(q, l, steady).blocks), /a, an, the/, q); });
 test("a request for a translation is not looked up in Wikipedia", () => { assert.ok(!reply("Men bugun maktabga bordim gapini inglizchaga tarjima qil", "uz", steady).lost); });

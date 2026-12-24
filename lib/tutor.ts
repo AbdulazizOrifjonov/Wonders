@@ -147,7 +147,8 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
       return { blocks: [text(say(S.quiz, l)), q ?? ruleQuiz(shuffle(rules, random).slice(0, 4), l, random)], next: next(ask.quiz, ask.animals, ask.topics), sure: true };
     }
     if (/^(grammat|граммат|grammar)|grammat\S* (mavzu|qoida)|темы грамматики|grammar (topics|rules)/.test(m) && !rule) return { blocks: [text(say(S.gram, l))], next: rules.map((r) => say(r.title, l)), sure: true };
-    if (rule && !english) return { blocks: explain(rule, l), next: after(rule) };
+    // A question about English in English is not a sentence to be corrected.
+    if (rule && (!english || /^(when|how|why|what|which|explain)\b.*\b(use|used|rule|difference|between|form)\b|^(the )?difference between/.test(m))) return { blocks: explain(rule, l), next: after(rule) };
     if (left && left !== raw && left.split(" ").length <= 3) { const found = about(left, l); if (found) return { blocks: [...inLanguage(left, m, l), ...found], next: next(ask.quiz, ask.animals, ask.perfect) }; } // "what does improve mean" is a question, not a sentence to correct
 
     if (COUNT.test(m) || /haqida|про |about/.test(m)) {
