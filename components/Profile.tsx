@@ -28,7 +28,7 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
   const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), rank = standing(p);
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
-  const rows: [string, string, string, string?][] = [["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  const rows: [string, string, string, string?][] = [["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
   return (
     <div className="mx-auto max-w-3xl">
       <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>

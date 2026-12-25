@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="name" translatable="false">Wonders</string>
+  <string name="offline">Internet yo\'q</string>
+  <string name="offline_more">Ulanishni tekshirib, qayta urinib ko\'ring.</string>
+  <string name="again">Qayta urinish</string>
+  <string name="old">Telefondagi «Android System WebView» eskirgan, shuning uchun ilova noto\'g\'ri ko\'rinishi mumkin. Uni Play Market\'da yangilang.</string>
+  <string name="update">Yangilash</string>
+  <string name="later">Keyinroq</string>
+  <string name="denied">Ruxsat berilmagan. Telefon sozlamalarida Wonders uchun mikrofon yoki kamerani yoqing.</string>
+</resources>

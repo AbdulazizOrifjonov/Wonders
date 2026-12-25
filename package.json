@@ -15,7 +15,9 @@
     "pack": "node scripts/pack.ts",
     "unpack": "node scripts/pack.ts un",
     "key": "node scripts/key.ts",
-    "ear": "node scripts/getear.ts"
+    "ear": "node scripts/getear.ts",
+    "apk": "node apps/android/build.mjs",
+    "exe": "node apps/windows/build.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

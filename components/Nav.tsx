@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 
 export type NavLink = { href: string; label: string; icon: string };
 /** Pages that belong to a section but live at another address. */
-const INSIDE: [prefix: string, section: string][] = [["/library", "/library"], ["/practice", "/library"], ["/battle", "/library"], ["/search", "/search"], ["/word", "/search"], ["/journey", "/journey"], ["/profile", "/profile"], ["/settings", "/profile"], ["/sources", "/profile"], ["/support", "/profile"], ["/tutor", "/tutor"]];
+const INSIDE: [prefix: string, section: string][] = [["/library", "/library"], ["/practice", "/library"], ["/battle", "/library"], ["/search", "/search"], ["/word", "/search"], ["/journey", "/journey"], ["/profile", "/profile"], ["/settings", "/profile"], ["/sources", "/profile"], ["/support", "/profile"], ["/install", "/profile"], ["/tutor", "/tutor"]];
 
 export function Nav({ links }: { links: NavLink[] }) {
   const path = usePlace(), { photo } = useMe(), [pressed, press] = useState({ from: "", to: "" }); // the pill answers the finger, the page follows

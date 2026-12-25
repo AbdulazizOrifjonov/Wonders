@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="offline">No internet</string>
+  <string name="offline_more">Check the connection and try again.</string>
+  <string name="again">Try again</string>
+  <string name="old">“Android System WebView” on this phone is out of date, so the app may look wrong. Update it in the Play Store.</string>
+  <string name="update">Update</string>
+  <string name="later">Later</string>
+  <string name="denied">Not allowed. Turn on the microphone or camera for Wonders in the phone\'s settings.</string>
+</resources>

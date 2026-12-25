@@ -53,7 +53,7 @@ self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((all) =>
 self.addEventListener("message", (e) => { if (e.data === "fresh") e.waitUntil(fresh()); });
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== "GET" || u.origin !== self.location.origin) return;
-  if (r.mode === "navigate") e.respondWith(open(e, u.pathname).catch(() => fetch(r)));
+  if (r.mode === "navigate" && !u.pathname.startsWith("/app/")) e.respondWith(open(e, u.pathname).catch(() => fetch(r)));
   else if (u.searchParams.has("_rsc") && r.headers.has("next-router-prefetch")) e.respondWith(part(e));
   else if (FILES.includes(u.pathname)) e.respondWith(fetch(r).catch(async () => (await caches.match(u.pathname)) ?? Response.error()));
 });

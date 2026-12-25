@@ -1,0 +1,187 @@
+package uz.wonders.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup.LayoutParams;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The site in a window of its own: the whole screen, the microphone, the camera, files, sharing, the "back" key and a friendly page without internet.
+    What is new on the site is new here at once; the app itself changes only when something in this file does. */
+public final class MainActivity extends Activity {
+  private static final String HOST = "wonders-sigma.vercel.app", HOME = "https://" + HOST + "/";
+  private static final int FILES = 1, ALLOW = 2, PHOTO = 3, SAVE = 4, OLDEST = 111; // the site's styles need Chromium 111
+  private final Handler later = new Handler(Looper.getMainLooper());
+  private FrameLayout root; private WebView web; private LinearLayout cover; private ProgressBar busy; private TextView title, more; private Button again;
+  private ValueCallback<Uri[]> files; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed;
+
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    root = new FrameLayout(this); setContentView(root); root.setBackgroundColor(Color.TRANSPARENT);
+    Photo.clear(this); wide(); cover(); page(); tooOld();
+    if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+    web.loadUrl(wanted(getIntent()));
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (i.getData() != null) web.loadUrl(wanted(i)); }
+  /** The address a link brought, but only one of this site. */
+  private static String wanted(Intent i) { Uri u = i == null ? null : i.getData(); return ours(u) ? u.toString() : HOME; }
+  private static boolean ours(Uri u) { return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()); }
+
+  /** The whole screen. Bars called in with a swipe go away again by themselves, and the "back" gesture works while they are hidden. */
+  private void wide() {
+    if (Build.VERSION.SDK_INT < 30) return; // older phones keep their status bar, otherwise the keyboard would cover the text field
+    WindowManager.LayoutParams look = getWindow().getAttributes(); look.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; getWindow().setAttributes(look);
+    getWindow().setDecorFitsSystemWindows(false); hideBars();
+    root.setOnApplyWindowInsetsListener((v, in) -> {
+      v.setPadding(0, 0, 0, in.getInsets(WindowInsets.Type.ime()).bottom); // the page gives way to the keyboard
+      if (in.isVisible(WindowInsets.Type.systemBars()) && !in.isVisible(WindowInsets.Type.ime())) { later.removeCallbacks(this::hideBars); later.postDelayed(this::hideBars, 2500); }
+      return in;
+    });
+  }
+  private void hideBars() {
+    if (Build.VERSION.SDK_INT < 30) return; WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return;
+    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT); c.hide(WindowInsets.Type.systemBars());
+  }
+  @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) hideBars(); }
+
+  private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+  /** What is seen until the page has been drawn, and when it cannot come. */
+  private void cover() {
+    cover = new LinearLayout(this); cover.setOrientation(LinearLayout.VERTICAL); cover.setGravity(Gravity.CENTER); cover.setBackgroundResource(R.drawable.sky); cover.setPadding(dp(28), dp(28), dp(28), dp(28)); cover.setClickable(true);
+    ImageView sign = new ImageView(this); sign.setImageResource(R.drawable.front); cover.addView(sign, new LinearLayout.LayoutParams(dp(200), dp(200)));
+    busy = new ProgressBar(this); cover.addView(busy, new LinearLayout.LayoutParams(dp(36), dp(36)));
+    title = text(22, 0xff0a1b40); more = text(16, 0xff4d5f88);
+    again = new Button(this); again.setText(R.string.again); again.setTextColor(Color.WHITE); again.setTextSize(17); again.setAllCaps(false); again.setBackgroundResource(R.drawable.button); again.setPadding(dp(28), 0, dp(28), 0); again.setOnClickListener(v -> retry());
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(54)); p.topMargin = dp(22); cover.addView(again, p);
+    title.setText(R.string.offline); more.setText(R.string.offline_more); trouble(false); root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+  }
+  private TextView text(int size, int colour) { TextView t = new TextView(this); t.setTextSize(size); t.setTextColor(colour); t.setGravity(Gravity.CENTER); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(8); cover.addView(t, p); return t; }
+  private void trouble(boolean on) { failed = on; int show = on ? View.VISIBLE : View.GONE; title.setVisibility(show); more.setVisibility(show); again.setVisibility(show); busy.setVisibility(on ? View.GONE : View.VISIBLE); if (on) { cover.animate().cancel(); cover.setAlpha(1); cover.setVisibility(View.VISIBLE); } }
+  private void retry() { trouble(false); String at = web.getUrl(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); }
+
+  private void page() {
+    web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT); web.setOverScrollMode(View.OVER_SCROLL_NEVER); root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
+    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setSupportZoom(false);
+    s.setUserAgentString(s.getUserAgentString() + " WondersApp/" + version());
+    web.addJavascriptInterface(new Phone(), "WondersPhone");
+    web.setWebViewClient(new WebViewClient() {
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (ours(r.getUrl())) return false; if (r.isForMainFrame()) outside(r.getUrl()); return r.isForMainFrame(); }
+      @Override public void onPageCommitVisible(WebView v, String url) { if (!failed) cover.animate().alpha(0).setDuration(260).withEndAction(() -> cover.setVisibility(View.GONE)); }
+      @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) trouble(true); }
+      /** The phone ran out of memory and closed the page: it is opened again instead of the whole app falling. */
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { String at = v.getUrl(); root.removeView(v); v.destroy(); trouble(false); cover.setAlpha(1); cover.setVisibility(View.VISIBLE); page(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); return true; }
+    });
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public void onPermissionRequest(PermissionRequest r) { runOnUiThread(() -> allow(r)); }
+      @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (r == asked) asked = null; }
+      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams how) {
+        if (files != null) files.onReceiveValue(null); files = done;
+        if (how.isCaptureEnabled()) { if (may(Manifest.permission.CAMERA)) camera(); else requestPermissions(new String[] { Manifest.permission.CAMERA }, PHOTO); return true; }
+        Intent i = how.createIntent(); if (i.getType() == null || !i.getType().startsWith("image/")) i.setType("*/*"); // phones do not agree on what a .json file is
+        return open(i, FILES);
+      }
+    });
+  }
+  private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "1"; } }
+  /** Another site, a letter or Telegram opens in its own app. */
+  private void outside(Uri u) {
+    String s = u.getScheme() == null ? "" : u.getScheme(); if (!s.matches("https?|mailto|tel|tg|geo")) return;
+    try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (ActivityNotFoundException e) { /* nothing on this phone can open it */ }
+  }
+
+  private boolean may(String permission) { return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED; }
+  /** Another app does a part of the work: false when this phone has none for it. */
+  private boolean open(Intent i, int code) { try { startActivityForResult(i, code); return true; } catch (ActivityNotFoundException e) { give(null); return false; } }
+  private void give(Uri[] got) { if (files != null) files.onReceiveValue(got); files = null; }
+  /** "Take a picture" opens the phone's own camera, and its picture goes to the page. */
+  private void camera() {
+    photo = Photo.fresh(this); Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    i.setClipData(ClipData.newRawUri("", photo)); open(i, PHOTO);
+  }
+
+  /** The page asks for the microphone or the camera: the phone's own question comes first. */
+  private void allow(PermissionRequest r) {
+    if (!ours(r.getOrigin())) { r.deny(); return; }
+    List<String> need = new ArrayList<>(); for (String x : r.getResources()) { String p = permission(x); if (p == null) { r.deny(); return; } if (!may(p)) need.add(p); }
+    if (need.isEmpty()) { r.grant(r.getResources()); return; }
+    if (asked != null) asked.deny(); asked = r; requestPermissions(need.toArray(new String[0]), ALLOW);
+  }
+  private static String permission(String x) { return PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x) ? Manifest.permission.RECORD_AUDIO : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x) ? Manifest.permission.CAMERA : null; }
+  @Override public void onRequestPermissionsResult(int code, String[] names, int[] got) {
+    boolean all = got.length > 0; for (int g : got) all &= g == PackageManager.PERMISSION_GRANTED;
+    if (!all && names.length > 0 && !shouldShowRequestPermissionRationale(names[0])) Toast.makeText(this, R.string.denied, Toast.LENGTH_LONG).show();
+    if (code == PHOTO) { if (all) camera(); else give(null); return; }
+    PermissionRequest r = asked; asked = null; if (r == null) return; if (all) r.grant(r.getResources()); else r.deny();
+  }
+  @Override protected void onActivityResult(int code, int result, Intent data) {
+    boolean ok = result == RESULT_OK;
+    if (code == FILES) give(ok ? chosen(data) : null); else if (code == PHOTO) give(ok && photo != null ? new Uri[] { photo } : null);
+    else if (code == SAVE) { String text = saving; saving = null; if (ok && text != null && data != null && data.getData() != null) write(data.getData(), text); }
+  }
+  private void write(Uri to, String text) { try (OutputStream o = getContentResolver().openOutputStream(to, "wt")) { if (o != null) o.write(text.getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show(); } }
+  private static Uri[] chosen(Intent d) {
+    if (d == null) return null; if (d.getClipData() == null) return d.getData() == null ? null : new Uri[] { d.getData() };
+    Uri[] all = new Uri[d.getClipData().getItemCount()]; for (int i = 0; i < all.length; i++) all[i] = d.getClipData().getItemAt(i).getUri(); return all;
+  }
+
+  /** What the page may ask of the phone: only these three things (lib/phone.ts). */
+  private final class Phone {
+    @JavascriptInterface public void share(String text, String url) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, (text + " " + url).trim()), null))); }
+    /** A copy of the visitor's words and results, put where they choose. */
+    @JavascriptInterface public void save(String name, String text) { runOnUiThread(() -> { saving = text; open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE); }); }
+    /** The screen does not go dark in the middle of a talk. */
+    @JavascriptInterface public void awake(boolean on) { runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
+  }
+
+  /** Android takes the version of the page's engine from a separate app, which some phones never update. */
+  private void tooOld() {
+    PackageInfo p = WebView.getCurrentWebViewPackage(); if (p == null || p.versionName == null) return;
+    try { if (Integer.parseInt(p.versionName.split("\\.")[0]) >= OLDEST) return; } catch (NumberFormatException e) { return; }
+    new AlertDialog.Builder(this).setMessage(R.string.old).setPositiveButton(R.string.update, (d, w) -> outside(Uri.parse("https://play.google.com/store/apps/details?id=" + p.packageName))).setNegativeButton(R.string.later, null).show();
+  }
+
+  private void back() { if (web.canGoBack() && !failed) web.goBack(); else moveTaskToBack(true); }
+  @Override public void onBackPressed() { back(); }
+  @Override protected void onPause() { web.onPause(); super.onPause(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onDestroy() { later.removeCallbacksAndMessages(null); root.removeView(web); web.destroy(); super.onDestroy(); }
+}

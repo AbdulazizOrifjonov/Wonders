@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="offline">Нет интернета</string>
+  <string name="offline_more">Проверьте соединение и попробуйте ещё раз.</string>
+  <string name="again">Повторить</string>
+  <string name="old">«Android System WebView» на этом телефоне устарел, поэтому приложение может выглядеть неправильно. Обновите его в Play Маркете.</string>
+  <string name="update">Обновить</string>
+  <string name="later">Позже</string>
+  <string name="denied">Нет разрешения. Включите микрофон или камеру для Wonders в настройках телефона.</string>
+</resources>

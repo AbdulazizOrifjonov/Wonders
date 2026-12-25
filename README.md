@@ -49,12 +49,23 @@ Avval `Wonders.cmd`, keyin `Telefon.cmd` ni oching. Oynada ikkita havola chiqadi
 
 Sertifikat va kalit `data/phone/` da turadi, uni hech kimga bermang.
 
-## Telefonga ilova qilib o'rnatish
+## Ilovalar: Android, iPhone, kompyuter
 
-Internetdagi saytni (https, masalan Vercel manzili) telefonda oching, bosh sahifadagi **O'rnatish** tugmasini bosing. Android'da Chrome
-o'zi o'rnatadi va ilova to'liq ekranda ochiladi. iPhone'da Safari o'rnatish tugmasiga ruxsat bermaydi: tugma kerakli qadamlarni ko'rsatadi,
-tepadagi soat va batareya qatori esa ko'rinib turadi. `Telefon.cmd` bergan mahalliy havoladan ilova o'rnatilmaydi, brauzer uning
-sertifikatiga ishonmaydi. Kod: `app/manifest.ts`, `public/sw.js`, `components/Install.tsx`.
+Hammasi saytdagi **/install** sahifasida, uning havolasini Telegram orqali yuborsa bo'ladi. Ilovalar saytni o'z oynasida ochadi, shuning uchun
+saytdagi yangilik ularda ham darrov ko'rinadi, faylni qayta o'rnatish shart emas.
+
+| Qurilma | Qanday o'rnatiladi | Kod |
+| --- | --- | --- |
+| Android 8+ | `public/app/Wonders.apk` | `apps/android/`, yig'ish: `npm run apk` (Android SDK va JDK 17 kerak, Gradle kerak emas) |
+| Windows 10, 11 | `public/app/Wonders-Setup.exe` | `apps/windows/`, yig'ish: `npm run exe` (Windows'ning o'z C# yig'uvchisi bilan) |
+| iPhone, iPad | Safari, «Ulashish», «Add to Home Screen» | `app/manifest.ts`, `public/sw.js` |
+| Mac, Linux | Safari «Add to Dock» yoki Chrome'dagi o'rnatish belgisi | shu |
+
+- **Imzo kaliti `data/android/` da turadi va GitHub'ga chiqmaydi. Papkadan nusxa olib qo'ying:** u yo'qolsa, yangi APK eskisining ustiga o'rnatilmaydi.
+- Yangi APK chiqarishda `apps/android/build.mjs` dagi `CODE` ni bittaga oshiring.
+- Apple faylni to'g'ridan-to'g'ri o'rnatishga yo'l qo'ymaydi. App Store yoki TestFlight uchun pullik Apple Developer hisobi va Mac kerak.
+- Ilova va brauzer so'zlarni alohida saqlaydi. Ko'chirish uchun: Yordam sahifasi, «Nusxa olish», keyin ilovada shu faylni tiklash.
+- `Telefon.cmd` bergan mahalliy havoladan ilova o'rnatilmaydi, brauzer uning sertifikatiga ishonmaydi.
 
 ## Jonli suhbat va ustoz ovozi
 

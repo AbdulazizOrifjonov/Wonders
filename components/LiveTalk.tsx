@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { deaf, listen, type Listening, type ListenTrouble } from "@/lib/listen";
 import { moodOf, type Mood } from "@/lib/mood";
+import { phone } from "@/lib/phone";
 import { captions, chosen, cry, isBye, question, result, short, spoken, verdict, type Say } from "@/lib/speech";
 import type { Stage } from "@/lib/useStage";
 import type { Lang } from "@/lib/text";
@@ -80,9 +81,9 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
   useEffect(() => {
     const d = box.current!; if (!d.open) d.showModal();
     const id = ++run.current; void say(cry("hello", locale), id).then((on) => { if (on) hear(id); });
-    let awake: { release(): Promise<void> } | undefined; navigator.wakeLock?.request("screen").then((w) => { awake = w; }, () => {}); // a phone must not fall asleep in the middle of a talk
+    let awake: { release(): Promise<void> } | undefined; phone()?.awake(true); navigator.wakeLock?.request("screen").then((w) => { awake = w; }, () => {}); // a phone must not fall asleep in the middle of a talk
     const away = () => { if (document.hidden) { halt(); rest(); } }; document.addEventListener("visibilitychange", away);
-    return () => { document.removeEventListener("visibilitychange", away); void awake?.release().catch(() => {}); halt(); };
+    return () => { document.removeEventListener("visibilitychange", away); void awake?.release().catch(() => {}); phone()?.awake(false); halt(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const q = play?.items[play.at], cards = turn?.parts.flatMap((p) => (p.kind === "cards" ? p.words : [])).slice(0, 10) ?? [], fixed = turn?.parts.find((p) => p.kind === "fix"), status = { listen: t.liveListen, think: `${t.thinking}...`, speak: t.liveSpeak, rest: t.liveRest }[phase];

@@ -74,9 +74,10 @@ test("odd messages are survived and lists keep to their size", () => {
 });
 test("a question about the world is left to Gemini, a task the site does best is not", () => {
   const sure = (q: string, l: Locale = "uz", before: string[] = []) => !!reply(q, l, () => 0.3, [], before).sure, first = (q: string, l: Locale = "uz") => { const b = reply(q, l, () => 0.3).blocks[0]; return b.kind === "text" ? b.text : b.kind; };
-  for (const q of ["Nega fasllar almashadi?", "3 ta olma 12000 so'm bo'lsa 7 tasi qancha?", "Men dasturchi bo'lmoqchiman, nimadan boshlay?", "Mikrofonni kim ixtiro qilgan?", "Ranglar qanday hosil bo'ladi?", "Raqamlar qachon paydo bo'lgan?", "Ob-havo qanday paydo bo'ladi?", "Zerikarli darsni qanday qiziqarli qilsa bo'ladi?", "Til o'rganish uchun qaysi kitob yaxshi?"]) assert.ok(!sure(q), q);
-  for (const q of ["Почему меняются времена года?", "Хочу стать программистом, с чего начать?", "Как появились цифры?"]) assert.ok(!sure(q, "ru"), q);
+  for (const q of ["Nega fasllar almashadi?", "3 ta olma 12000 so'm bo'lsa 7 tasi qancha?", "Men dasturchi bo'lmoqchiman, nimadan boshlay?", "Mikrofonni kim ixtiro qilgan?", "Ranglar qanday hosil bo'ladi?", "Raqamlar qachon paydo bo'lgan?", "Ob-havo qanday paydo bo'ladi?", "Zerikarli darsni qanday qiziqarli qilsa bo'ladi?", "Til o'rganish uchun qaysi kitob yaxshi?", "Telegram ilovasini qanday o'rnataman?", "Dasturlash tillarini qanday o'rganaman?"]) assert.ok(!sure(q), q);
+  for (const q of ["Почему меняются времена года?", "Хочу стать программистом, с чего начать?", "Как появились цифры?", "Как установить приложение Telegram?"]) assert.ok(!sure(q, "ru"), q);
   for (const q of ["Nimadan boshlayman?", "Taomlar haqida 10 ta so'z", "Meni sinab ko'r", "book so'zining sinonimi", "Dollar kursi qancha?", "1 dollar necha so'm?", "Ranglar inglizcha qanday aytiladi?", "Zerikdim"]) assert.ok(sure(q), q);
+  for (const q of ["Wonders'ni iPhone'ga qanday o'rnataman?", "Ilovani qayerdan yuklab olaman?"]) assert.match(first(q), /Android va Windows uchun fayl bor/, q);
   assert.doesNotMatch(first("3 ta olma 12000 so'm bo'lsa 7 tasi qancha?"), /Valyuta/); assert.doesNotMatch(first("Men dasturchi bo'lmoqchiman, nimadan boshlay?"), /Yo'l xaritasi/); assert.match(first("Ingliz tilini nimadan boshlay?"), /Yo'l xaritasi/);
   assert.ok(!sure("nega?", "uz", ["Bobur kim edi?"])); assert.ok(sure("nega?", "uz", ["Present Simple nima?"]));
 });

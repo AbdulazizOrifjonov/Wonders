@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uz.wonders.app",
+      "sha256_cert_fingerprints": [
+        "23:1B:68:D8:AA:31:89:25:9D:07:EB:89:06:52:D4:6B:B4:01:43:9B:36:D0:8E:38:BD:17:4A:0E:8E:77:2C:29"
+      ]
+    }
+  }
+]

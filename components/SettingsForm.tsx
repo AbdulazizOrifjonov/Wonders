@@ -1,11 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { saveLook, speakIn, useLook } from "@/lib/look";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { saveVoiceRate, voiceRate } from "@/lib/voice";
 import { Icon } from "./Icon";
-import { Install } from "./Install";
 import { Speak } from "./Speak";
 import { Voices } from "./Voices";
 
@@ -18,7 +18,7 @@ export function SettingsForm({ t, locale }: { t: Ui; locale: string }) {
   const toggle = (on: boolean, label: string, press: () => void) => <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={press} className={`h-9 w-16 rounded-full p-1 transition-colors duration-300 ${on ? "bg-fill" : "bg-line"}`}><span className={`block size-7 rounded-full bg-white shadow transition-transform duration-300 ease-out ${on ? "translate-x-7" : ""}`} /></button>;
   return (
     <div className="mx-auto max-w-2xl space-y-3">
-      <Install t={t} />
+      <Link href="/install" className="tile rise flex items-center gap-4 p-4 sm:p-5"><img src="/app/icon-192.png?v=2" alt="" width={56} height={56} className="size-14 shrink-0 rounded-2xl" /><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{t.installApp}</b><span className="mt-0.5 block text-sm text-soft">Android, iPhone, Windows, Mac</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
       {row("globe-hemisphere-west", t.language, 0, <div className="mt-4 grid grid-cols-3 gap-2">{[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([value, label]) => <button key={value} type="button" aria-pressed={locale === value} onClick={() => speakIn(value)} className="chip justify-center px-1">{label}</button>)}</div>)}
       {row("sun", `${t.theme}: ${dark ? t.dark : t.light}`, 1, null, toggle(dark, t.dark, () => saveLook("theme", dark ? "light" : "dark")))}
       {row("snowflake", t.snow, 2, null, toggle(snow, t.snow, () => saveLook("snow", snow ? "off" : "on")))}

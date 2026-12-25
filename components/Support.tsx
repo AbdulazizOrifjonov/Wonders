@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { phone } from "@/lib/phone";
 import { empty, parse, type Progress } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
 import { update, useProgress } from "@/lib/useProgress";
@@ -34,7 +35,7 @@ export function Support({ parts, t }: { parts: Part[]; t: Ui }) {
 function MyData({ t }: { t: Ui }) {
   const progress = useProgress(), file = useRef<HTMLInputElement>(null);
   const [sure, setSure] = useState<"drop" | Progress | null>(null), [said, setSaid] = useState("");
-  const save = () => { const a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ wonders: 1, ...progress }, null, 1)], { type: "application/json" })); a.href = url; a.download = `wonders-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  const save = () => { const name = `wonders-${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify({ wonders: 1, ...progress }, null, 1); if (phone()) return phone()!.save(name, text); const a = document.createElement("a"), url = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
   const load = async (f?: File) => { if (!f) return; const raw = f.size < 20_000_000 ? await f.text() : ""; let ours = false; try { ours = JSON.parse(raw)?.wonders === 1; } catch { /* not JSON */ } if (ours) setSure(parse(raw)); else setSaid(t.badFile); };
   const go = () => {
     if (sure === "drop") { update(() => empty); try { ["wonders.progress", "wonders.rate"].forEach((k) => localStorage.removeItem(k)); sessionStorage.removeItem("wonders.tutor"); } catch { /* nothing kept */ } void fetch("/api/tutor", { method: "DELETE" }).catch(() => {}); setSaid(t.dropped); }

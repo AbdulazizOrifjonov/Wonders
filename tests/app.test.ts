@@ -18,5 +18,5 @@ test("what the offline page needs is really there", () => {
   const page = readFileSync("public/app/offline.html", "utf8"); for (const [, src] of page.matchAll(/src="([^"]+)"/g)) assert.ok(files.includes(src), src);
 });
 test("every icon the install steps use is in the set", () => {
-  const icons = readFileSync("public/icons.svg", "utf8"); for (const name of ["share", "plus", "check", "dots", "download-simple", "x"]) assert.ok(icons.includes(`id="${name}"`), name);
+  const icons = readFileSync("public/icons.svg", "utf8"); for (const name of ["share", "plus", "check", "download-simple", "copy", "paper-plane-tilt", "x"]) assert.ok(icons.includes(`id="${name}"`), name);
 });
