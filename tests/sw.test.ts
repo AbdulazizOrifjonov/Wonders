@@ -5,20 +5,20 @@ import { createContext, runInContext } from "node:vm";
 
 /** public/sw.js on a phone made of a few maps, and a site that can publish a new version, change its language or be out of reach. */
 function phone() {
-  const site = { build: "A".repeat(21), lang: "uz", online: true, whole: [] as string[], asked: [] as string[], /** requests that still work before the connection breaks */ left: Infinity, words: "one" }, boxes = new Map<string, Map<string, { request: Request; response: Response }>>(), told: unknown[] = [], hears = new Map<string, (e: unknown) => void>();
+  const site = { build: "A".repeat(21), lang: "uz", online: true, whole: [] as string[], asked: [] as string[], /** requests that still work before the connection breaks */ left: Infinity, words: "one", /** where the scripts are: Vercel has a folder more than this computer */ place: "" }, boxes = new Map<string, Map<string, { request: Request; response: Response }>>(), told: unknown[] = [], hears = new Map<string, (e: unknown) => void>();
   const full = (x: string | Request) => new URL(typeof x === "string" ? x : x.url, "https://w.app").href, req = (x: string | Request) => (typeof x === "string" ? new Request(full(x)) : x);
   const fetch = async (x: string | Request, o: RequestInit = {}) => {
     const file = new URL(full(x)).pathname;
     if (/^\/(_next|3d|offline|ocr)\//.test(file)) {
-      site.asked.push(file); if (!site.online || site.left-- <= 0) throw new TypeError("no net");
+      if (file.startsWith("/_next") && !file.startsWith(`/_next/static/${site.place}chunks/`)) return new Response("no", { status: 404 }); site.asked.push(file); if (!site.online || site.left-- <= 0) throw new TypeError("no net");
       if (file === "/offline/list.json") return Response.json({ version: site.words, pages: ["/", "/library", "/grammar"], files: [["/3d/robot.webp", 5, "r1"], ...Array.from({ length: 10 }, (_, i) => [`/emoji/${i}.webp`, 2, `e${i}`])], parcels: [["p-1.bin", 25, 11]], camera: [["/ocr/eng.gz", 3, "e1"]], words: { size: 6, pieces: [[`${site.words}-1.bin`, 3], [`${site.words}-2.bin`, 3]], it: {} } });
-      const body = file.endsWith("p-1.bin") ? "robotE0E1E2E3E4E5E6E7E8E9" : file.startsWith("/_next") ? `code ${file} "static/chunks/deep-${site.build[0]}.js"` : file.startsWith("/3d") ? "robot" : "abc"; return new Response(body);
+      const body = file.endsWith("p-1.bin") ? "robotE0E1E2E3E4E5E6E7E8E9" : file.startsWith("/_next") ? `code ${file} "static/${site.place}chunks/deep-${site.build[0]}.js"` : file.startsWith("/3d") ? "robot" : "abc"; return new Response(body);
     }
     if (o.cache !== "no-cache" && !/^\/app\//.test(new URL(full(x)).pathname)) return new Response(`<html lang="old">kept by the browser`); // its own store may still hold the page in another language
     const { pathname: p, searchParams } = new URL(full(x)); site.asked.push(p + (searchParams.has("_rsc") ? " part" : "")); if (o.redirect === "manual") site.whole.push(p); if (!site.online) throw new TypeError("no net");
     if (p === "/word/book") return new Response(`${site.build} word`, { headers: { "x-nextjs-prerender": "1" } });
     if (p === "/none") return new Response("404", { status: 404 });
-    return new Response(searchParams.has("_rsc") ? `{"buildId":"${site.build}","of":"${p}"}` : `<html lang="${site.lang}"><script src="/_next/static/chunks/page-${site.build[0]}.js"></script><script>[1,"{\\"b\\":\\"${site.build}\\"}"]</script>${p}`, { headers: { "x-nextjs-prerender": "1" } });
+    return new Response(searchParams.has("_rsc") ? `{"buildId":"${site.build}","of":"${p}"}` : `<html lang="${site.lang}"><script src="/_next/static/${site.place}chunks/page-${site.build[0]}.js"></script><script>[1,"{\\"b\\":\\"${site.build}\\"}"]</script>${p}`, { headers: { "x-nextjs-prerender": "1" } });
   };
   const box = (name: string) => { const all = boxes.get(name) ?? boxes.set(name, new Map()).get(name)!; const put = async (x: string | Request, response: Response) => void all.set(full(x), { request: req(x), response }); return { put, match: async (x: string | Request) => all.get(full(x))?.response.clone(), delete: async (x: string) => all.delete(full(x)), keys: async () => [...all.values()].map((v) => v.request), addAll: async (list: string[]) => { for (const f of list) await put(f, await fetch(f)); } }; };
   const caches = { open: async (n: string) => box(n), keys: async () => [...boxes.keys()], delete: async (n: string) => boxes.delete(n), has: async (n: string) => boxes.has(n), match: async (x: string) => { for (const n of boxes.keys()) { const r = await box(n).match(x); if (r) return r; } } };
@@ -81,4 +81,9 @@ test("a new version of an app that is kept whole is taken only when all of it is
 });
 test("what was kept can be thrown away", async () => {
   const p = phone(); await p.start(); await p.keep("all"); await p.keep("off"); assert.equal(p.state()!.state, "off"); assert.ok(!p.boxes.has("pocket-1")); assert.equal(await p.file("/3d/robot.webp"), undefined, "the browser fetches it by itself again"); assert.ok(!p.boxes.has("pocket-1"));
+});
+test("the scripts are found in the folder where Vercel puts them, and a copy without them is never called ready", async () => {
+  const p = phone(); p.site.place = "immutable/"; await p.start(); await p.fresh(); await p.keep("all"); assert.equal(p.state()!.state, "ready");
+  for (const x of ["page-A", "deep-A"]) assert.match((await p.file(`/_next/static/immutable/chunks/${x}.js`))!, /code/); p.site.online = false; assert.match((await p.file("/_next/static/immutable/chunks/deep-A.js"))!, /code/);
+  const q = phone(); q.site.place = "immutable/"; await q.start(); await q.fresh(); q.site.place = "moved/"; await q.keep("all"); assert.notEqual(q.state()!.state, "ready");
 });

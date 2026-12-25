@@ -6,7 +6,7 @@
 const KEEP = "wonders-2", PAGE = "/app/offline.html", OWN = [PAGE, "/app/icon-192.png"];
 const MAIN = ["/", "/home", "/search", "/library", "/battle", "/journey", "/profile", "/tutor"], REST = 3000; // the phone first finishes opening the app
 const NEVER = /^\/(word|api)(\/|$)/; // there are half a million words
-const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g;
+const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g, PLACE = /\/_next\/static\/(?:[\w-]+\/)*?(?=(?:chunks|media)\/)/; // Vercel has them in a folder more: /_next/static/immutable/
 
 const kept = () => caches.open(KEEP), read = async (n) => (await (await kept()).match("/-/" + n))?.text(), write = async (n, v) => (await kept()).put("/-/" + n, new Response(v)), drop = async (n) => (await kept()).delete("/-/" + n);
 /** Notes that outlive a change of language, which empties the boxes of the pages: "wish" ("all" or "camera"), "ready", "list", "hashes". */
@@ -61,10 +61,11 @@ async function pages(name, paths, home) {
 }
 /** Brings every script, style and font that the pages of a box name, and those which these name in turn. Returns their paths. */
 async function scripts(name) {
-  const box = await caches.open(name), all = await files(), seen = new Set(), next = [];
-  const look = (text) => { for (const [x] of text.matchAll(SCRIPT)) { const path = "/_next/static/" + x; if (!seen.has(path)) { seen.add(path); next.push(path); } } };
+  const box = await caches.open(name), all = await files(), seen = new Set(), next = [], must = new Set(); let place;
+  const look = (text) => { place ??= PLACE.exec(text)?.[0] ?? "/_next/static/"; for (const [x] of text.matchAll(SCRIPT)) { const path = place + x; if (!seen.has(path)) { seen.add(path); next.push(path); } } };
   for (const r of await box.keys()) if (!new URL(r.url).search) look(await (await box.match(r)).text());
-  while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await fetch(path); if (got.status !== 200) return void seen.delete(path); await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
+  for (const x of next) must.add(x); // what a page itself names has to be there: a copy without it would look ready and not work
+  while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await fetch(path); if (got.status !== 200) { if (must.has(path)) throw new Error(`${path} ${got.status}`); return void seen.delete(path); } await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
   return seen;
 }
 const wanted = async () => { const r = await fetch(LIST, { cache: "no-cache" }); if (!r.ok) throw new Error("list"); return r.json(); };
