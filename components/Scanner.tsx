@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { makeGroup } from "@/lib/progress";
-import { pictures, read, rest, waiting, words as find } from "@/lib/read";
+import { pictures, read, rest, waiting, warm, words as find } from "@/lib/read";
 import type { Found } from "@/lib/scan";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
@@ -35,6 +35,8 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
     read(shot.file, lang, (share) => change(shot.id, { share })).then(({ text, found }) => change(shot.id, { state: "done", share: 1, text, words: found.words, unknown: found.unknown }), () => change(shot.id, { state: "bad" }));
   }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const loading = shots.some((s) => s.state === "busy" && !s.share), [slow, setSlow] = useState(false);
+  useEffect(() => { if (!loading) return setSlow(false); const id = setTimeout(() => setSlow(true), 2000); return () => clearTimeout(id); }, [loading]);
   const busy = shots.some((s) => s.state === "wait" || s.state === "busy"), list = [...new Map(shots.flatMap((s) => s.words).reverse().map((w) => [w.word, w])).values()].reverse();
   const unknown = [...new Set(shots.flatMap((s) => s.unknown))], on = (w: Found) => !(off[w.word] ?? !w.sure), chosen = list.filter(on), whole = shots.map((s) => s.text.trim()).filter(Boolean).join("\n\n");
   const pick = (test: (w: Found) => boolean) => setOff(Object.fromEntries(list.map((w) => [w.word, !test(w)])));
@@ -45,7 +47,7 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
   };
   const again = async () => { const found = await find(text ?? whole).catch(() => null); if (!found) return; setShots((all) => all.map((s, i) => (i ? { ...s, words: [], unknown: [], text: "" } : { ...s, words: found.words, unknown: found.unknown, text: text ?? whole }))); setText(null); };
   /** The camera covers the whole screen, so the "back" key of a phone closes the camera and not the page: it has a step of its own in the history. */
-  const openCamera = () => { if (!("mediaDevices" in navigator)) return phone.current?.click(); history.pushState({ ...history.state, camera: true }, ""); step.current = true; setCamera(true); };
+  const openCamera = () => { if (!("mediaDevices" in navigator)) return phone.current?.click(); history.pushState({ ...history.state, camera: true }, ""); step.current = true; setCamera(true); warm(lang); };
   const shutCamera = () => { setCamera(false); if (step.current) { step.current = false; history.back(); } }; // once, however often the cross is pressed
   useEffect(() => { if (!camera) return; const back = () => { step.current = false; setCamera(false); }; addEventListener("popstate", back); return () => removeEventListener("popstate", back); }, [camera]);
 
@@ -69,6 +71,8 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
           {s.state === "bad" && <span role="alert" className="absolute inset-0 grid place-items-center bg-navy/75 p-3 text-center text-sm text-white">{t.scanBad}</span>}
           {s.state === "done" && <span className="absolute bottom-2 left-2 rounded-full bg-card px-2.5 py-1 text-sm font-semibold">{s.words.length} {t.wordsCount}</span>}
           <button type="button" aria-label={`${t.remove}: ${s.file.name}`} onClick={() => { URL.revokeObjectURL(s.url); setShots((all) => all.filter((x) => x.id !== s.id)); }} className="round absolute top-2 right-2 size-9 bg-card/90"><Icon name="x" className="size-4" /></button></li>))}</ul>}
+
+      {slow && <p role="status" className="rise mt-4 flex items-center justify-center gap-2 text-center text-soft"><Icon name="download-simple" className="size-5" />{t.scanFirst}</p>}
 
       {shots.length > 0 && !busy && list.length === 0 && <div role="status" className="rise mt-8 text-center"><h2 className="text-xl font-semibold">{t.scanEmpty}</h2><p className="mx-auto mt-2 max-w-md text-soft">{t.scanTips}</p></div>}
 

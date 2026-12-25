@@ -19,6 +19,8 @@ function reader(lang: Lang) {
   }
   return w;
 }
+/** The reader weighs about 5 MB the first time: it starts to come while the learner is still aiming the camera. */
+export const warm = (lang: Lang | null) => { void reader(lang ?? "en").catch(() => {}); };
 export const rest = () => { for (const w of workers.values()) w.then((x) => x.terminate()).catch(() => {}); workers.clear(); };
 
 /** Letters about 30 pixels high read best: small pictures grow, huge ones shrink. Then grey, full contrast, dark on light. */
