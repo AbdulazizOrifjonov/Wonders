@@ -23,3 +23,11 @@ test("nothing makes a press of the menu wait", () => {
   for (const [file, text] of [...read("app/[lang]"), ...read("components"), ...read("lib")]) assert.doesNotMatch(text, /href=(?:"\/"|\{"\/"\})|href: "\/"|(?:push|replace|prefetch)\("\/"\)/, `${file}: links to the home page lead to /home; a part of "/" comes from Vercel as a whole page, and the app would load anew`);
   for (const [file, text] of read("components")) assert.doesNotMatch(text, /\bnow = Date\.now\(\)/, `${file}: the page was made on another day, so React would draw all of it anew; lib/useNow.ts knows how`);
 });
+
+test("the still picture gives way only to a 3D scene that is really on the screen", () => {
+  const stage = readFileSync("lib/stage.ts", "utf8"), told = stage.indexOf('say("ready")');
+  assert.equal(stage.split('say("ready")').length, 2); // said in one place only
+  assert.match(stage.slice(told - 160, told), /SIGNALED/); // the graphics chip has finished the first picture
+  assert.doesNotMatch(stage.match(/compileAsync[^\n]*/)![0], /ready/); // a phone may answer here long before anything is drawn
+  assert.match(stage, /crawl > 1/); // a device that draws a few pictures a second gets the still one back
+});

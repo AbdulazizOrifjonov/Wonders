@@ -37,7 +37,8 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
   const items: (Item | undefined)[] = [];
   const make = (i: number) => { if (items[i]) return; const model = build(names[i]), holder = new THREE.Group().add(model); holder.visible = false; rail.add(holder); items[i] = { holder, moves: lives(model), feel: feels(model), born: -1 }; if (feeling) items[i].feel?.mood(feeling); };
   const place = spring(start, 62, 11.5), yaw = spring(0, 40, 8), pitch = spring(0, 40, 9);
-  let goal = start, dragged = 0, turnBy = 0, whirl = 0, made = false, frame = 0, last = 0, slow = 0.016, calm = 0, count = 0, dead = false, clock = 0;
+  let goal = start, dragged = 0, turnBy = 0, whirl = 0, made = false, frame = 0, last = 0, slow = 0.016, calm = 0, count = 0, dead = false, clock = 0, since = 0, drawn = 0, crawl = 0, shown = false, first: WebGLSync | null = null;
+  const gl = renderer.getContext() as WebGL2RenderingContext;
   const aim = { x: 0, y: 0 };
   make(start);
 
@@ -50,6 +51,7 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
   };
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
+    if (first && gl.getSyncParameter(first, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(first); first = null; say("ready"); } // only now is there something to see: the first picture can take a weak phone many seconds
     if (weak && now - last < 11) return;
     count++;
     if (saving > 2 && count % 2) return;
@@ -59,6 +61,12 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
     calm += step; // the first moments of a page are always busy: they say nothing about the graphics card
     if (calm > (weak ? 1.5 : 3) && slow > 0.0215 && saving < 3) { saving++; calm = 0; slow = 0.016; size(); }
     else if (weak && calm > 2.5 && slow > 0.024 && saving === 3) return say("tired");
+    // Pictures that take longer than a tenth of a second are not in that measure: they are counted, two and a half seconds at a time.
+    drawn++;
+    if (now - since > 2500) {
+      crawl = (drawn * 1000) / (now - since) < 8 ? crawl + 1 : 0; since = now; drawn = 0;
+      if (crawl > 1) { if (saving > 1) return say("tired"); saving = 2; crawl = 0; size(); }
+    }
     for (let k = 0; k < 2; k++) { place.pull(goal + dragged, step / 2); yaw.pull(aim.x * 0.5, step / 2); pitch.pull(aim.y * 0.2, step / 2); }
     whirl *= Math.exp(-step * 1.6); turnBy += (spin + whirl) * step;
     items.forEach((item, i) => {
@@ -75,13 +83,14 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
       if (away < 1) for (const move of item.moves) move(clock);
     });
     renderer.render(scene, camera);
+    if (!shown) { shown = true; first = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
   };
-  const run = () => { cancelAnimationFrame(frame); if (made && view.seen && !dead) { last = performance.now(); calm = Math.min(calm, 1); slow = 0.016; frame = requestAnimationFrame(draw); } };
+  const run = () => { cancelAnimationFrame(frame); if (made && view.seen && !dead) { last = since = performance.now(); drawn = 0; calm = Math.min(calm, 1); slow = 0.016; frame = requestAnimationFrame(draw); } };
   size();
 
   // The other models are built one by one while the browser has nothing better to do; the shaders are made ready ahead of time.
   const pause = typeof document === "undefined" ? 0 : 40;
-  const later = (i: number) => { if (dead) return; if (i < n && !alone) { make((start + i) % n); setTimeout(later, pause, i + 1); return; } renderer.compileAsync(scene, camera).then(() => { if (dead) return; made = true; run(); say("ready"); }); };
+  const later = (i: number) => { if (dead) return; if (i < n && !alone) { make((start + i) % n); setTimeout(later, pause, i + 1); return; } renderer.compileAsync(scene, camera).then(() => { if (dead) return; made = true; run(); }); };
   setTimeout(later, pause, 1);
 
   return {
