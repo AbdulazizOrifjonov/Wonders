@@ -1,6 +1,6 @@
 import { googleReady, Refused, translate } from "@/lib/google";
 import { daily, foreign, visitor } from "@/lib/limit";
-import { MAX_TEXT } from "@/lib/target";
+import { END, MAX_TEXT } from "@/lib/target";
 import { LANGS } from "@/lib/text";
 
 /** Texts sent to Gemini are counted apart from the messages to the teacher. */
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   let first: IteratorResult<string>;
   try { first = await parts.next(); } catch (e) { const code = e instanceof Refused ? String(e.status) : (e as Error).message === "silent" ? "silent" : "broken"; console.error("translate:", (e as Error).message); return no(503, code); }
   return new Response(new ReadableStream({
-    async start(out) { try { if (!first.done) out.enqueue(bytes.encode(first.value)); for await (const part of parts) out.enqueue(bytes.encode(part)); out.close(); } catch (e) { try { out.error(e); } catch { /* the visitor has left */ } } }, // half a translation is not passed off as a whole one
+    async start(out) { try { if (!first.done) out.enqueue(bytes.encode(first.value)); for await (const part of parts) out.enqueue(bytes.encode(part)); out.enqueue(bytes.encode(END)); out.close(); } catch (e) { console.error("translate:", (e as Error).message); try { out.error(e); } catch { /* the visitor has left */ } } }, // half a translation is not passed off as a whole one
     cancel() { stop.abort(); },
   }), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 }

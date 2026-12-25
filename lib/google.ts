@@ -59,14 +59,16 @@ Formatting: short paragraphs, **bold** for key words, lines starting with "• "
 const NOTES = (words: string[], site: string) => [`Today is ${new Date().toISOString().slice(0, 10)}.`, words.length && `Translations this site uses; take them when they fit:\n${words.join("\n")}`, site && `The site's own helper found the following. Build on it when it answers this very question, otherwise leave it out without a word:\n${site}`].filter(Boolean).join("\n\n");
 const step = (type: "user_input" | "model_output", text: string) => ({ type, content: [{ type: "text", text }] });
 export type Turn = { me: string; you: string };
-/** One model's answer, piece by piece. */
+/** One model's answer, piece by piece. A line that closes before the model has said it is ready is an error: half an answer must not pass for a whole one. */
 async function* speak(model: string, body: object, signal: AbortSignal): AsyncGenerator<string> {
-  const res = await send(model, body, signal, true), clean = sieve(); let any = false;
+  const res = await send(model, body, signal, true), clean = sieve(); let any = false, ready = false;
   for await (const event of events(res.body!)) {
     if (event.event_type === "error") throw new Refused(500);
+    if (/^(step\.stop|interaction\.completed?|done)$/.test(event.event_type ?? "")) ready = any;
     if (event.event_type !== "step.delta" || event.delta?.type !== "text" || !event.delta.text) continue;
-    const part = clean.push(event.delta.text.replace(/[\u2018\u2019\u02bb\u02bc]/g, "'")); if (any ? part : part.trim()) { any = true; yield part; } // o' and g' as everywhere on the site
+    ready = false; const part = clean.push(event.delta.text.replace(/[\u2018\u2019\u02bb\u02bc]/g, "'")); if (any ? part : part.trim()) { any = true; yield part; } // o' and g' as everywhere on the site
   }
+  if (any && !ready) throw new Error("cut");
   const left = clean.rest(); if (any ? left : left.trim()) { any = true; yield left; }
   if (!any) throw new Error("an empty answer");
 }
@@ -111,9 +113,10 @@ async function* race(body: object, signal: AbortSignal, patience: number, whole:
 }
 type Event = { event_type?: string; delta?: { type?: string; text?: string } };
 async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<Event> {
-  const text = new TextDecoder(); let left = "";
+  const text = new TextDecoder(); let left = ""; const read = (line: string): Event | null => { const data = line.startsWith("data:") ? line.slice(5).trim() : ""; if (data === "[DONE]") return { event_type: "done" }; try { return data ? JSON.parse(data) : null; } catch { return null; /* half a line of no use */ } };
   for await (const part of body as unknown as AsyncIterable<Uint8Array>) {
     left += text.decode(part, { stream: true }); const lines = left.split(/\r?\n/); left = lines.pop()!;
-    for (const line of lines) if (line.startsWith("data:")) { const data = line.slice(5).trim(); if (data && data !== "[DONE]") try { yield JSON.parse(data); } catch { /* half a line of no use */ } }
+    for (const line of lines) { const event = read(line); if (event) yield event; }
   }
+  const last = read(left + text.decode()); if (last) yield last;
 }

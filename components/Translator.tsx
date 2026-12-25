@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Piece } from "@/lib/gloss";
-import { once, target } from "@/lib/target";
+import { once, received, target } from "@/lib/target";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { useListen } from "@/lib/useListen";
@@ -35,9 +35,8 @@ export function Translator({ t, locale, max, clear, voice }: { t: Ui; locale: st
       const alone = !/\s/.test(text) && (await byWord.catch(() => [])).some((p) => p.word); // one word: the dictionary knows more about it, and at once
       if (alone) setOpen(true);
       else if (!kept.current.has(key)) {
-        const reader = (await post("/api/translate", { text, to }, mine.signal)).body!.pipeThrough(new TextDecoderStream()).getReader(); let all = "";
-        for (let part = await reader.read(); !part.done; part = await reader.read()) { all += part.value; if (!mine.signal.aborted) setWhole(all.trimStart()); }
-        if (!all.trim()) throw new Error("empty"); kept.current.set(key, all.trim());
+        const all = await received(() => post("/api/translate", { text, to }, mine.signal), (sofar) => { if (!mine.signal.aborted) setWhole(sofar); });
+        kept.current.set(key, all); if (!mine.signal.aborted) setWhole(all);
       }
       if (!mine.signal.aborted) setState("idle");
     } catch (e) { if (mine.signal.aborted) return; setWhole(""); setOpen(true); setState((e as Error).message === "429" ? "day" : "failed"); }

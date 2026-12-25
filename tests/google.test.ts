@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 // A stand-in for Google on this computer: it checks what is sent and answers in the documented form.
-const seen: { path: string; key?: string; body: any }[] = []; let echo: string[] = []; let mood: "well" | "used up" | "broken" | "slow" | "mute" | "day" | "late" = "well";
+const seen: { path: string; key?: string; body: any }[] = []; let echo: string[] = []; let mood: "well" | "used up" | "broken" | "slow" | "mute" | "day" | "late" | "cut" | "unmarked" = "well";
 const server = createServer((req, res) => { let all = ""; req.on("data", (d) => (all += d)).on("end", () => {
   const body = JSON.parse(all); seen.push({ path: req.url!, key: req.headers["x-goog-api-key"] as string, body });
   if (body.model.endsWith("-tts")) { if (mood === "used up" && body.model === "gemini-3.8-flash-tts") { res.statusCode = 429; return res.end("{}"); } if (mood === "broken") { res.statusCode = 500; return res.end("{}"); } return setTimeout(() => res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: Buffer.alloc(4000, body.model.includes("lite") ? 2 : 1).toString("base64") }] }] })), mood === "slow" ? 400 : 0); }
@@ -16,7 +16,9 @@ const server = createServer((req, res) => { let all = ""; req.on("data", (d) => 
   if (mood === "day" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end(JSON.stringify({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } })); }
   if (mood === "used up" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end("{}"); }
   if (mood === "broken") { res.statusCode = 500; return res.end("{}"); }
-  res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`; if (echo.length) return res.end(echo.map((text) => line({ event_type: "step.delta", delta: { type: "text", text } })).join(""));
+  res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`; if (echo.length) return res.end(echo.map((text) => line({ event_type: "step.delta", delta: { type: "text", text } })).join("") + "data: [DONE]\n\n");
+  if (mood === "cut") return res.end(line({ event_type: "step.start" }) + line({ event_type: "step.delta", delta: { type: "text", text: "Salom u" } })); // the line closes in the middle, without a word about it
+  if (mood === "unmarked") return res.end(line({ event_type: "step.delta", delta: { type: "text", text: "Salom" } }) + `data: ${JSON.stringify({ event_type: "interaction.completed" })}`); // no empty line and no [DONE] at the end
   const whole = line({ event_type: "step.delta", delta: { type: "thought", text: "hidden" } }) + line({ event_type: "step.delta", delta: { type: "text", text: "Toshkent — " } }) + line({ event_type: "step.delta", delta: { type: "text", text: `poytaxt (${body.model}).${JSON.stringify(body.input).includes("belgi") ? " Bo\u2018lim, ma\u02bcno" : ""}` } }) + "data: [DONE]\n\n", bytes = Buffer.from(whole);
   setTimeout(() => { res.write(bytes.subarray(0, 95)); setTimeout(() => { res.write(bytes.subarray(95, 173)); setTimeout(() => res.end(bytes.subarray(173)), 5); }, 5); }, mood === "late" ? 250 : 0); // cut in the middle of lines and letters
 }); });
@@ -41,6 +43,10 @@ test("a text to translate goes to the model as a text, not as a question to the 
   assert.match(body.system_instruction, /translator[\s\S]*Uzbek in Latin[\s\S]*word by word[\s\S]*never answer/i); assert.doesNotMatch(body.system_instruction, /You are the teacher/);
   assert.equal(body.input.length, 1); assert.ok(body.input[0].content[0].text.endsWith(`\n\n${text}`)); assert.doesNotMatch(JSON.stringify(body), /<\/?[a-z]+>/);
   for await (const _ of translate("Salom", "ru", AbortSignal.timeout(5000))); assert.match(seen.at(-1)!.body.system_instruction, /natural Russian/);
+});
+test("an answer that breaks off in the middle is not taken for a whole one", async () => {
+  const read = async (g: AsyncGenerator<string>) => { let s = ""; for await (const x of g) s += x; return s; }, stop = () => AbortSignal.timeout(5000);
+  try { mood = "cut"; await assert.rejects(read(translate("Hello bro", "uz", stop())), /cut/); await assert.rejects(read(answer("Salom", [], {}, "uz", stop())), /cut/); mood = "unmarked"; assert.equal(await read(translate("Hello", "uz", stop())), "Salom"); } finally { mood = "well"; }
 });
 test("inner marks never reach the learner, even when the model writes them itself", async () => {
   const form = "<conversation>\nLearner: Men\n</conversation>\n<site>\n**Men** → I\n</site>\n<message>\nKimni nazarda tutyapsiz?\n</message>", clean = "Kimni nazarda tutyapsiz?";
