@@ -1,0 +1,14 @@
+name: apk
+on: { push: { branches: [apk-test] } }
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy: { fail-fast: false, matrix: { api: [28, 36] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash test.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.api }}", path: shots }
