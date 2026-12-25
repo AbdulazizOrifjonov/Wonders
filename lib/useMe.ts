@@ -37,7 +37,7 @@ export function setPhoto(photo: string | null) { put({ photo }); if (read().user
 
 /** Asks about battles. If the server has forgotten this learner (it keeps names for a long time, but promises nothing), the phone says once more who it is. */
 export async function battle<T>(what: string, more: object = {}): Promise<T | string> {
-  const go = () => { const { user, key } = read(); return post<T>("/api/battle", { do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 8_000 : 12_000); }, got = await go();
+  const go = () => { const { user, key } = read(); return post<T>("/api/battle", { do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 6_000 : 12_000); }, got = await go();
   if (got !== "who" || !read().user) return got;
   const lost = await claim(undefined, true); if (lost === "taken") { put({ user: null }); return "taken"; }
   return lost ?? go();

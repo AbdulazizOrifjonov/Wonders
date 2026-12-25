@@ -25,8 +25,8 @@ export function Calls({ t }: { t: Words }) {
     if (!me.user) return setCalls([]);
     let gone = false;
     const ear = listen(async () => {
-      if (playing.on) return setCalls([]);
-      const got = await battle<{ calls: Call[] }>("here"); if (gone) return; follow(); if (typeof got === "string") return;
+      if (playing.on) return void setCalls([]);
+      const got = await battle<{ calls: Call[] }>("here"); if (gone) return; follow(); if (typeof got === "string") return got !== "net";
       const open = got.calls.filter((c) => !done.has(c.id)); setCalls(open);
       if (open.some((c) => (rung.get(c.id) ?? 0) < 2)) { open.forEach((c) => rung.set(c.id, (rung.get(c.id) ?? 0) + 1)); chime(true); navigator.vibrate?.([120, 80, 120, 80, 200]); }
     }, () => document.hidden, fight ? 3_000 : 4_000);

@@ -93,6 +93,7 @@ test("asking for calls goes on after a question that never got its answer", asyn
   await run(20_000); assert.ok(asked - before >= 4 && asked - before <= 6, `every four seconds while the app is used: ${asked - before}`);
   away = true; await run(30_000); const hidden = asked; await run(30_000); assert.equal(asked, hidden, "a hidden page is silent"); away = false; ear.touch(); await run(200); assert.equal(asked, hidden + 1, "and asks at once when it is seen again");
   await run(1_200_000); const slow = asked; await run(60_000); assert.ok(asked - slow <= 4, `an app that only lies open asks seldom: ${asked - slow}`); ear.touch(); await run(200); assert.equal(asked, slow + (asked - slow)); const now = asked; await run(12_100); assert.ok(asked - now >= 2, "a touch makes it quick again");
+  let tries = 0; const poor = listen(() => { tries++; return Promise.resolve(false); }, () => false); poor.later(0); await run(3_500); assert.equal(tries, 4, "a broken net is tried again at once"); await run(8_000); assert.ok(tries <= 6, `but not for ever: ${tries}`); poor.stop();
   ear.stop(); const end = asked; await run(60_000); assert.equal(asked, end); assert.deepEqual([pause(0), pause(200_000), pause(2_000_000)], [4_000, 10_000, 20_000]);
 });
 test("the one who calls sees whether it rings, and a friend who comes later hears it too", async () => {
