@@ -6,23 +6,24 @@ import { join } from "node:path";
 import test from "node:test";
 
 // A stand-in for Google on this computer: it checks what is sent and answers in the documented form.
-const seen: { path: string; key?: string; body: any }[] = []; let echo: string[] = []; let mood: "well" | "used up" | "broken" | "slow" | "mute" | "day" = "well";
+const seen: { path: string; key?: string; body: any }[] = []; let echo: string[] = []; let mood: "well" | "used up" | "broken" | "slow" | "mute" | "day" | "late" = "well";
 const server = createServer((req, res) => { let all = ""; req.on("data", (d) => (all += d)).on("end", () => {
   const body = JSON.parse(all); seen.push({ path: req.url!, key: req.headers["x-goog-api-key"] as string, body });
   if (body.model.endsWith("-tts")) { if (mood === "used up" && body.model === "gemini-3.8-flash-tts") { res.statusCode = 429; return res.end("{}"); } if (mood === "broken") { res.statusCode = 500; return res.end("{}"); } return setTimeout(() => res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: Buffer.alloc(4000, body.model.includes("lite") ? 2 : 1).toString("base64") }] }] })), mood === "slow" ? 400 : 0); }
   if (body.model === "gemini-transcribe-1") return res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "text", text: "Menga 100% university kerak, хорошо?" }] }] }));
+  if (mood === "late" && body.model === "gemini-3.8-flash") { res.statusCode = 429; return res.end("{}"); }
   if (mood === "mute" && body.model === "gemini-3.5-flash-lite") return; // the line stays open and nothing comes
   if (mood === "day" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end(JSON.stringify({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } })); }
   if (mood === "used up" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end("{}"); }
   if (mood === "broken") { res.statusCode = 500; return res.end("{}"); }
   res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`; if (echo.length) return res.end(echo.map((text) => line({ event_type: "step.delta", delta: { type: "text", text } })).join(""));
   const whole = line({ event_type: "step.delta", delta: { type: "thought", text: "hidden" } }) + line({ event_type: "step.delta", delta: { type: "text", text: "Toshkent — " } }) + line({ event_type: "step.delta", delta: { type: "text", text: `poytaxt (${body.model}).${JSON.stringify(body.input).includes("belgi") ? " Bo\u2018lim, ma\u02bcno" : ""}` } }) + "data: [DONE]\n\n", bytes = Buffer.from(whole);
-  res.write(bytes.subarray(0, 95)); setTimeout(() => { res.write(bytes.subarray(95, 173)); setTimeout(() => res.end(bytes.subarray(173)), 5); }, 5); // cut in the middle of lines and letters
+  setTimeout(() => { res.write(bytes.subarray(0, 95)); setTimeout(() => { res.write(bytes.subarray(95, 173)); setTimeout(() => res.end(bytes.subarray(173)), 5); }, 5); }, mood === "late" ? 250 : 0); // cut in the middle of lines and letters
 }); });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
 const home = mkdtempSync(join(tmpdir(), "wonders-")); mkdirSync(join(home, "data")); writeFileSync(join(home, "data", "google.json"), JSON.stringify({ key: "test-key-of-this-file" }));
 process.env.WONDERS_GOOGLE = `http://127.0.0.1:${(server.address() as { port: number }).port}`; const here = process.cwd(); process.chdir(home);
-const { googleKey, answer, googleReady, hear, say } = await import("../lib/google.ts"), { aloud } = await import("../lib/aloud.ts"), fresh = (n: number): Promise<typeof import("../lib/google.ts")> => import(`../lib/google.ts?${n}`), other = await fresh(2), third = await fresh(3); process.chdir(here); // copies of their own, as if just started
+const { googleKey, answer, googleReady, hear, say } = await import("../lib/google.ts"), { aloud } = await import("../lib/aloud.ts"), fresh = (n: number): Promise<typeof import("../lib/google.ts")> => import(`../lib/google.ts?${n}`), other = await fresh(2), third = await fresh(3), fourth = await fresh(4); process.chdir(here); // copies of their own, as if just started
 const all = async (message: string, past: { me: string; you: string }[] = []) => { let s = ""; for await (const x of answer(message, past, { words: ["book: kitob | книга"], site: "Poytaxt: Toshkent" }, "uz", AbortSignal.timeout(5000))) s += x; return s; };
 test.after(() => server.close());
 
@@ -49,6 +50,10 @@ test("when the free share of one model is used up, the next one answers", async 
 test("a model that stays silent hands over soon, and is left alone for a while", async () => {
   mood = "mute"; const say = async (g: typeof other) => { let s = ""; for await (const x of g.answer("yana", [], {}, "uz", AbortSignal.timeout(5000), 60)) s += x; return s; };
   const t = performance.now(); assert.match(await say(other), /gemini-3\.8-flash/); assert.ok(performance.now() - t < 1500); const before = seen.length; await say(other); assert.equal(seen.length, before + 1); mood = "well";
+});
+test("a slow model is still listened to while the other one is asked, and when that one refuses, the slow one answers", async () => {
+  mood = "late"; const say = async (whole?: number) => { let s = ""; for await (const x of fourth.answer("yana", [], {}, "uz", AbortSignal.timeout(5000), 60, whole)) s += x; return s; };
+  try { assert.match(await say(), /3\.5-flash-lite/); assert.ok(fourth.googleReady("answer"), "it is not sent away for being slow when nobody else can answer"); assert.match(await say(), /3\.5-flash-lite/); await assert.rejects(say(80), /silent/); } finally { mood = "well"; }
 });
 test("a share for the day that is used up is not asked for every minute", async (t) => {
   mood = "day"; const say = async () => { let s = ""; for await (const x of third.answer("yana", [], {}, "uz", new AbortController().signal)) s += x; return s; };

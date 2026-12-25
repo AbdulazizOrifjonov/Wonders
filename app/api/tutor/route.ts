@@ -2,13 +2,13 @@ import { cookies } from "next/headers";
 import { ask, close, connected, open, Stopped, sweep, type Line } from "@/lib/agent";
 import { brief, exact, heard } from "@/lib/dictionary";
 import { easy, quick, wiki } from "@/lib/facts";
-import { answer, googleReady, type Turn } from "@/lib/google";
+import { answer, googleReady, Refused, type Turn } from "@/lib/google";
 import { daily, visitor } from "@/lib/limit";
 import type { Saved } from "@/lib/progress";
 import { MAX_MESSAGE, onwards, reply, unanswered, type Locale } from "@/lib/tutor";
 
 /** What the page receives, one JSON object on each line. */
-export type Answer = Line | { type: "engine"; engine: "claude" | "google" | "own"; why?: Stopped["why"] | "day" } | { type: "next"; items: string[] } | { type: "done" };
+export type Answer = Line | { type: "engine"; engine: "claude" | "google" | "own"; why?: Stopped["why"] | "day"; code?: string } | { type: "next"; items: string[] } | { type: "done" };
 const PER_PERSON = 40, PER_DAY = Number(process.env.TUTOR_DAILY) || 400;
 // The visitor's cookie holds only a random number; the conversation behind it is known to this server alone.
 const talks = new Map<string, { session: string; busy: boolean }>(); let swept = 0;
@@ -39,8 +39,8 @@ export async function POST(request: Request) {
     async start(out) {
       let spoke = false; const send = (line: Answer) => { if (line.type === "text" && locale !== "ru") line = { ...line, heard: heard(line.text) }; try { out.enqueue(text.encode(`${JSON.stringify(line)}\n`)); } catch { /* the visitor has left */ } };
       const mine = reply(message, locale, Math.random, recent, before);
-      const own = async (why?: Stopped["why"] | "day") => {
-        send({ type: "engine", engine: "own", why }); let away = false;
+      const own = async (why?: Stopped["why"] | "day", code?: string) => {
+        send({ type: "engine", engine: "own", why, code }); let away = false;
         const soon = AbortSignal.any([stop.signal, AbortSignal.timeout(7000)]), search = mine.lost && message.trim().split(/\s+/).length > 1;
         const fact = quick(message, locale) ?? (search ? await wiki(message, locale, soon).catch(() => { away = true; return null; }) : null) ?? (search && !away && locale !== "en" && mine.keys?.length ? await easy(mine.keys, locale, soon).catch(() => null) : null);
         const other = fact || !mine.lost ? mine : unanswered(message, locale, mine, away);
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
           send({ type: "text", id: "g", text: all });
           if (!mine.lost) mine.blocks.filter((b) => b.kind === "cards" || b.kind === "link").forEach((block) => send({ type: "block", block }));
           send({ type: "next", items: onwards(locale) });
-        } catch (e) { console.error("tutor:", (e as Error).message); if (spoke) send({ type: "engine", engine: "google", why: "failed" }); else await own("failed"); }
+        } catch (e) { const code = e instanceof Refused ? String(e.status) : (e as Error).message === "silent" ? "silent" : "broken"; console.error("tutor:", (e as Error).message); if (spoke) send({ type: "engine", engine: "google", why: "failed", code }); else await own("failed", code); } // the code tells whoever looks into it why Gemini did not answer
       } else if (!claude || !may) await own(claude || (google && !may) ? "day" : undefined);
       else {
         const timer = setTimeout(() => stop.abort(), 90_000);

@@ -59,24 +59,37 @@ Formatting: short paragraphs, **bold** for key words, lines starting with "• "
 const NOTES = (words: string[], site: string) => [`Today is ${new Date().toISOString().slice(0, 10)}.`, words.length && `Translations this site uses; take them when they fit:\n${words.join("\n")}`, site && `The site's own helper found the following. Build on it when it answers this very question, otherwise leave it out without a word:\n${site}`].filter(Boolean).join("\n\n");
 const step = (type: "user_input" | "model_output", text: string) => ({ type, content: [{ type: "text", text }] });
 export type Turn = { me: string; you: string };
-/** An answer to any question, piece by piece. A model without a free share left, or one that stays silent for `patience` ms, hands over to the next one. `site`: what the site itself would have said. */
-export async function* answer(message: string, past: Turn[], { words = [], site = "" }: { words?: string[]; site?: string }, l: Lang, signal: AbortSignal, patience = 3500): AsyncGenerator<string> {
-  const talk = past.slice(-8).map((x) => ({ me: x.me.slice(0, 600).trim(), you: unmarked(x.you).slice(0, 900).trim() })).filter((x) => x.me && x.you), input = [...talk.flatMap((x) => [step("user_input", x.me), step("model_output", x.you)]), step("user_input", message)];
-  let last: unknown = new Refused(429);
-  for (const model of ANSWER.filter(free)) {
-    let any = false; const clean = sieve(), silent = new AbortController(), wait = () => setTimeout(() => { rest.set(model, Date.now() + 300_000); silent.abort(); }, any || model === ANSWER.at(-1) ? 12_000 : patience); let timer = wait(); // nobody comes after the last one, so it gets more time
-    try {
-      const res = await send(model, { system_instruction: `${SYSTEM(l)}\n\n${NOTES(words, site)}`, input, generation_config: { max_output_tokens: 1600, thinking_level: "low" } }, AbortSignal.any([signal, silent.signal]), true);
-      for await (const event of events(res.body!)) {
-        clearTimeout(timer); timer = wait();
-        if (event.event_type === "step.delta" && event.delta?.type === "text" && event.delta.text) { const part = clean.push(event.delta.text.replace(/[\u2018\u2019\u02bb\u02bc]/g, "'")); if (any ? part : part.trim()) { any = true; yield part; } } // o' and g' as everywhere on the site
-        else if (event.event_type === "error") throw new Refused(500);
-      }
-      const left = clean.rest(); if (any ? left : left.trim()) { any = true; yield left; }
-      if (any) return; throw new Error("an empty answer");
-    } catch (e) { last = e; if (any || signal.aborted) throw e; } finally { clearTimeout(timer); }
+/** One model's answer, piece by piece. */
+async function* speak(model: string, body: object, signal: AbortSignal): AsyncGenerator<string> {
+  const res = await send(model, body, signal, true), clean = sieve(); let any = false;
+  for await (const event of events(res.body!)) {
+    if (event.event_type === "error") throw new Refused(500);
+    if (event.event_type !== "step.delta" || event.delta?.type !== "text" || !event.delta.text) continue;
+    const part = clean.push(event.delta.text.replace(/[\u2018\u2019\u02bb\u02bc]/g, "'")); if (any ? part : part.trim()) { any = true; yield part; } // o' and g' as everywhere on the site
   }
-  throw last;
+  const left = clean.rest(); if (any ? left : left.trim()) { any = true; yield left; }
+  if (!any) throw new Error("an empty answer");
+}
+/** An answer to any question. A model that refuses hands over at once; beside one that is silent for `patience` ms the next one is asked too, and the first
+    to speak answers. After `whole` ms without a word the site's own helper has to do it. `site`: what the site itself would have said. */
+export async function* answer(message: string, past: Turn[], { words = [], site = "" }: { words?: string[]; site?: string }, l: Lang, signal: AbortSignal, patience = 3500, whole = 12_000): AsyncGenerator<string> {
+  const talk = past.slice(-8).map((x) => ({ me: x.me.slice(0, 600).trim(), you: unmarked(x.you).slice(0, 900).trim() })).filter((x) => x.me && x.you), input = [...talk.flatMap((x) => [step("user_input", x.me), step("model_output", x.you)]), step("user_input", message)];
+  const body = { system_instruction: `${SYSTEM(l)}\n\n${NOTES(words, site)}`, input, generation_config: { max_output_tokens: 1600, thinking_level: "low" } };
+  type Run = { model: string; stop: AbortController; words: AsyncGenerator<string>; first: Promise<{ run: Run; text?: string; error?: unknown }> };
+  const models = ANSWER.filter(free), all: Run[] = []; let asked: Run[] = [], last: unknown = new Refused(429), timer: ReturnType<typeof setTimeout> | undefined;
+  const ask = () => { const model = models.shift(); if (!model) return; const stop = new AbortController(), words = speak(model, body, AbortSignal.any([signal, stop.signal])), run = { model, stop, words } as Run; run.first = words.next().then((x) => ({ run, text: x.value as string }), (error) => ({ run, error })); all.push(run); asked.push(run); };
+  const until = (ms: number) => new Promise<null>((r) => { clearTimeout(timer); timer = setTimeout(() => r(null), ms); });
+  try {
+    for (ask(); asked.length; ) {
+      const got = await Promise.race([...asked.map((r) => r.first), until(models.length ? patience : whole)]);
+      if (!got) { if (models.length) { ask(); continue; } for (const r of asked) rest.set(r.model, Date.now() + 30_000); throw new Error("silent"); }
+      if (got.text === undefined) { last = got.error; if (signal.aborted) throw last; asked = asked.filter((r) => r !== got.run); if (!asked.length) ask(); continue; }
+      for (const r of asked) if (r !== got.run) { if (all.indexOf(r) < all.indexOf(got.run)) rest.set(r.model, Date.now() + 120_000); r.stop.abort(); } // asked earlier and still silent: the next questions begin with the other one
+      const wait = () => { clearTimeout(timer); timer = setTimeout(() => got.run.stop.abort(), whole); };
+      wait(); yield got.text; for await (const text of got.run.words) { wait(); yield text; } return;
+    }
+    throw last;
+  } finally { clearTimeout(timer); for (const r of all) r.stop.abort(); }
 }
 type Event = { event_type?: string; delta?: { type?: string; text?: string } };
 async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<Event> {
