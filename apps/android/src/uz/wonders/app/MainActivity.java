@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -52,7 +53,7 @@ public final class MainActivity extends Activity {
   private static final int FILES = 1, ALLOW = 2, PHOTO = 3, SAVE = 4, OLDEST = 111; // the site's styles need Chromium 111
   private final Handler later = new Handler(Looper.getMainLooper());
   private FrameLayout root; private WebView web; private LinearLayout cover; private ProgressBar busy; private TextView title, more; private Button again;
-  private ValueCallback<Uri[]> files; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed;
+  private ValueCallback<Uri[]> files; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed; private long when;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -105,7 +106,7 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Phone(), "WondersPhone");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (ours(r.getUrl())) return false; if (r.isForMainFrame()) outside(r.getUrl()); return r.isForMainFrame(); }
-      @Override public void onPageCommitVisible(WebView v, String url) { if (!failed) cover.animate().alpha(0).setDuration(260).withEndAction(() -> cover.setVisibility(View.GONE)); }
+      @Override public void onPageCommitVisible(WebView v, String url) { awake(false); if (!failed) cover.animate().alpha(0).setDuration(260).withEndAction(() -> cover.setVisibility(View.GONE)); }
       @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) trouble(true); }
       /** The phone ran out of memory and closed the page: it is opened again instead of the whole app falling. */
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { String at = v.getUrl(); root.removeView(v); v.destroy(); trouble(false); cover.setAlpha(1); cover.setVisibility(View.VISIBLE); page(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); return true; }
@@ -115,7 +116,7 @@ public final class MainActivity extends Activity {
       @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (r == asked) asked = null; }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams how) {
         if (files != null) files.onReceiveValue(null); files = done;
-        if (how.isCaptureEnabled()) { if (may(Manifest.permission.CAMERA)) camera(); else requestPermissions(new String[] { Manifest.permission.CAMERA }, PHOTO); return true; }
+        if (how.isCaptureEnabled()) { if (may(Manifest.permission.CAMERA)) camera(); else ask(PHOTO, Manifest.permission.CAMERA); return true; }
         Intent i = how.createIntent(); if (i.getType() == null || !i.getType().startsWith("image/")) i.setType("*/*"); // phones do not agree on what a .json file is
         return open(i, FILES);
       }
@@ -143,12 +144,13 @@ public final class MainActivity extends Activity {
     if (!ours(r.getOrigin())) { r.deny(); return; }
     List<String> need = new ArrayList<>(); for (String x : r.getResources()) { String p = permission(x); if (p == null) { r.deny(); return; } if (!may(p)) need.add(p); }
     if (need.isEmpty()) { r.grant(r.getResources()); return; }
-    if (asked != null) asked.deny(); asked = r; requestPermissions(need.toArray(new String[0]), ALLOW);
+    if (asked != null) asked.deny(); asked = r; ask(ALLOW, need.toArray(new String[0]));
   }
+  private void ask(int code, String... need) { when = SystemClock.uptimeMillis(); requestPermissions(need, code); }
   private static String permission(String x) { return PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x) ? Manifest.permission.RECORD_AUDIO : PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x) ? Manifest.permission.CAMERA : null; }
   @Override public void onRequestPermissionsResult(int code, String[] names, int[] got) {
     boolean all = got.length > 0; for (int g : got) all &= g == PackageManager.PERMISSION_GRANTED;
-    if (!all && names.length > 0 && !shouldShowRequestPermissionRationale(names[0])) Toast.makeText(this, R.string.denied, Toast.LENGTH_LONG).show();
+    if (!all && SystemClock.uptimeMillis() - when < 600) /* the phone said no without asking anybody: only its settings help now */ Toast.makeText(this, R.string.denied, Toast.LENGTH_LONG).show();
     if (code == PHOTO) { if (all) camera(); else give(null); return; }
     PermissionRequest r = asked; asked = null; if (r == null) return; if (all) r.grant(r.getResources()); else r.deny();
   }
@@ -163,13 +165,14 @@ public final class MainActivity extends Activity {
     Uri[] all = new Uri[d.getClipData().getItemCount()]; for (int i = 0; i < all.length; i++) all[i] = d.getClipData().getItemAt(i).getUri(); return all;
   }
 
+  private void awake(boolean on) { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
   /** What the page may ask of the phone: only these three things (lib/phone.ts). */
   private final class Phone {
     @JavascriptInterface public void share(String text, String url) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, (text + " " + url).trim()), null))); }
     /** A copy of the visitor's words and results, put where they choose. */
     @JavascriptInterface public void save(String name, String text) { runOnUiThread(() -> { saving = text; open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE); }); }
     /** The screen does not go dark in the middle of a talk. */
-    @JavascriptInterface public void awake(boolean on) { runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
+    @JavascriptInterface public void awake(boolean on) { runOnUiThread(() -> MainActivity.this.awake(on)); }
   }
 
   /** Android takes the version of the page's engine from a separate app, which some phones never update. */

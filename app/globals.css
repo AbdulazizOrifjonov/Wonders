@@ -6,7 +6,7 @@
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; /* one family for the whole site; the rest only until it has come, or for signs it lacks: a phone without a named fallback takes a serif */
 }
 @theme { --color-fill: #1554d1; --color-deep: #0b3a9c; --color-navy: #081f55; --color-sky: #7fb0ff; --ease-out: cubic-bezier(.2, .9, .25, 1); }
-:root { --up: env(safe-area-inset-top, 0px); --down: env(safe-area-inset-bottom, 0px); --side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --top: #a4c3fb; --haze: #d3e3ff; --paper: #eef4ff; --card: #fff; --ink: #0a1b40; --soft: #4d5f88; --line: #c3d5f7; --tint: #dfeaff; --blue: #1554d1; --good: #0c7a4c; --bad: #c22b45; }
+:root { color-scheme: light; --up: env(safe-area-inset-top, 0px); --down: env(safe-area-inset-bottom, 0px); --side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --top: #a4c3fb; --haze: #d3e3ff; --paper: #eef4ff; --card: #fff; --ink: #0a1b40; --soft: #4d5f88; --line: #c3d5f7; --tint: #dfeaff; --blue: #1554d1; --good: #0c7a4c; --bad: #c22b45; }
 [data-theme="dark"] { --top: #14306f; --haze: #0c1c44; --paper: #071127; --card: #0e1d40; --ink: #ecf2ff; --soft: #a3b5dc; --line: #22386d; --tint: #172c5e; --blue: #8db8ff; --good: #55d6a0; --bad: #ff8a9b; color-scheme: dark; }
 html { overflow-y: scroll; }
 body { background: linear-gradient(var(--top), var(--haze) 24rem, var(--paper) 70rem) no-repeat var(--paper); color: var(--ink); }

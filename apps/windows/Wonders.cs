@@ -154,7 +154,7 @@ class Window : Form {
     core.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs e) { if (Ours(e.Uri) || e.Uri.StartsWith("about:") || e.Uri.StartsWith("blob:" + Program.Home)) return; e.Cancel = true; Outside(e.Uri); };
     core.NavigationCompleted += delegate(object o, CoreWebView2NavigationCompletedEventArgs e) { if (e.IsSuccess || e.HttpStatusCode >= 400) cover.Hide(); else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) cover.Trouble(true); };
     core.ContentLoading += delegate(object o, CoreWebView2ContentLoadingEventArgs e) { if (!e.IsErrorPage) cover.Hide(); };
-    core.DocumentTitleChanged += delegate { Text = string.IsNullOrEmpty(core.DocumentTitle) || core.DocumentTitle.StartsWith("http") ? "Wonders" : core.DocumentTitle; };
+    core.DocumentTitleChanged += delegate { Text = core.DocumentTitle.Contains("Wonders") ? core.DocumentTitle : "Wonders"; }; // the browser's own error page would show an address
     core.ContainsFullScreenElementChanged += delegate { Whole(core.ContainsFullScreenElement); };
     core.ProcessFailed += delegate(object o, CoreWebView2ProcessFailedEventArgs e) { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) core.Reload(); else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { Process.Start(Application.ExecutablePath, "--open"); Environment.Exit(0); } };
     core.Navigate(Program.Home);
