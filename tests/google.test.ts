@@ -11,9 +11,9 @@ const server = createServer((req, res) => { let all = ""; req.on("data", (d) => 
   const body = JSON.parse(all); seen.push({ path: req.url!, key: req.headers["x-goog-api-key"] as string, body });
   if (body.model.endsWith("-tts")) { if (mood === "used up" && body.model === "gemini-3.8-flash-tts") { res.statusCode = 429; return res.end("{}"); } if (mood === "broken") { res.statusCode = 500; return res.end("{}"); } return setTimeout(() => res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: Buffer.alloc(4000, body.model.includes("lite") ? 2 : 1).toString("base64") }] }] })), mood === "slow" ? 400 : 0); }
   if (body.model === "gemini-transcribe-1") return res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "text", text: "Menga 100% university kerak, хорошо?" }] }] }));
-  if (mood === "mute" && body.model === "gemini-3.8-flash") return; // the line stays open and nothing comes
-  if (mood === "day" && body.model === "gemini-3.8-flash") { res.statusCode = 429; return res.end(JSON.stringify({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } })); }
-  if (mood === "used up" && body.model === "gemini-3.8-flash") { res.statusCode = 429; return res.end("{}"); }
+  if (mood === "mute" && body.model === "gemini-3.5-flash-lite") return; // the line stays open and nothing comes
+  if (mood === "day" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end(JSON.stringify({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } })); }
+  if (mood === "used up" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end("{}"); }
   if (mood === "broken") { res.statusCode = 500; return res.end("{}"); }
   res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`, whole = line({ event_type: "step.delta", delta: { type: "thought", text: "hidden" } }) + line({ event_type: "step.delta", delta: { type: "text", text: "Toshkent — " } }) + line({ event_type: "step.delta", delta: { type: "text", text: `poytaxt (${body.model}).${body.input.includes("belgi") ? " Bo\u2018lim, ma\u02bcno" : ""}` } }) + "data: [DONE]\n\n", bytes = Buffer.from(whole);
   res.write(bytes.subarray(0, 95)); setTimeout(() => { res.write(bytes.subarray(95, 173)); setTimeout(() => res.end(bytes.subarray(173)), 5); }, 5); // cut in the middle of lines and letters
@@ -26,21 +26,21 @@ const all = async (message: string, past: { me: string; you: string }[] = []) =>
 test.after(() => server.close());
 
 test("an answer comes piece by piece, without the hidden thoughts", async () => {
-  assert.ok(googleReady("answer")); assert.equal(await all("poytaxt?", [{ me: "salom", you: "Salom!" }]), "Toshkent — poytaxt (gemini-3.8-flash).");
+  assert.ok(googleReady("answer")); assert.equal(await all("poytaxt?", [{ me: "salom", you: "Salom!" }]), "Toshkent — poytaxt (gemini-3.5-flash-lite).");
   const { path, key, body } = seen.at(-1)!; assert.equal(path, "/v1beta/interactions?alt=sse"); assert.equal(key, "test-key-of-this-file"); assert.equal(body.store, false); assert.equal(body.stream, true);
   assert.match(body.system_instruction, /Uzbek in Latin/); assert.match(body.input, /Learner: salom[\s\S]*book: kitob[\s\S]*<site>\nPoytaxt: Toshkent\n<\/site>[\s\S]*<message>\npoytaxt\?/);
   assert.match(await all("belgi"), / Bo'lim, ma'no$/, "one kind of apostrophe");
 });
 test("when the free share of one model is used up, the next one answers", async () => {
-  mood = "used up"; assert.match(await all("yana"), /gemini-3\.5-flash-lite/); const before = seen.length; await all("yana bir"); assert.equal(seen.length, before + 1, "the used-up model is not asked again");
+  mood = "used up"; assert.match(await all("yana"), /gemini-3\.8-flash/); const before = seen.length; await all("yana bir"); assert.equal(seen.length, before + 1, "the used-up model is not asked again");
 });
 test("a model that stays silent hands over soon, and is left alone for a while", async () => {
   mood = "mute"; const say = async (g: typeof other) => { let s = ""; for await (const x of g.answer("yana", [], {}, "uz", AbortSignal.timeout(5000), 60)) s += x; return s; };
-  const t = performance.now(); assert.match(await say(other), /gemini-3\.5-flash-lite/); assert.ok(performance.now() - t < 1500); const before = seen.length; await say(other); assert.equal(seen.length, before + 1); mood = "well";
+  const t = performance.now(); assert.match(await say(other), /gemini-3\.8-flash/); assert.ok(performance.now() - t < 1500); const before = seen.length; await say(other); assert.equal(seen.length, before + 1); mood = "well";
 });
 test("a share for the day that is used up is not asked for every minute", async (t) => {
   mood = "day"; const say = async () => { let s = ""; for await (const x of third.answer("yana", [], {}, "uz", new AbortController().signal)) s += x; return s; };
-  assert.match(await say(), /lite/); const now = Date.now(), clock = t.mock.method(Date, "now", () => now + 120_000), before = seen.length; await say(); assert.equal(seen.length, before + 1); clock.mock.mockImplementation(() => now + 3_700_000); await say(); assert.equal(seen.length, before + 3); mood = "well";
+  assert.match(await say(), /3\.8-flash/); const now = Date.now(), clock = t.mock.method(Date, "now", () => now + 120_000), before = seen.length; await say(); assert.equal(seen.length, before + 1); clock.mock.mockImplementation(() => now + 3_700_000); await say(); assert.equal(seen.length, before + 3); mood = "well";
 });
 test("speech is written down with free languages", async () => {
   assert.equal(await hear(new Uint8Array([1, 2, 3]), "audio/webm", ["IELTS"], AbortSignal.timeout(5000)), "Menga 100% university kerak, хорошо?");

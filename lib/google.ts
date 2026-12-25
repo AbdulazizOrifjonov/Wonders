@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { Lang } from "./text.ts";
 
 export const KEY_FILE = join(process.cwd(), "data", "google.json"), HOST = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.WONDERS_GOOGLE ?? "") ? process.env.WONDERS_GOOGLE! : "https://generativelanguage.googleapis.com"; // tests put a server of their own in its place
-const ANSWER = ["gemini-3.8-flash", "gemini-3.5-flash-lite"], HEAR = "gemini-transcribe-1", SAY = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+// With a free key the bigger model often stays silent for seconds (tried on the live site), the light one begins after one: so it goes first.
+const ANSWER = ["gemini-3.5-flash-lite", "gemini-3.8-flash"], HEAR = "gemini-transcribe-1", SAY = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
 export class Refused extends Error { status: number; constructor(status: number) { super(`Google answered ${status}`); this.status = status; } }
 let read = 0, key = "";
 /** The key, read again every few seconds, so that the site need not be restarted after it was added. */
