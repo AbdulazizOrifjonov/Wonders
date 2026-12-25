@@ -86,4 +86,6 @@ test("the scripts are found in the folder where Vercel puts them, and a copy wit
   const p = phone(); p.site.place = "immutable/"; await p.start(); await p.fresh(); await p.keep("all"); assert.equal(p.state()!.state, "ready");
   for (const x of ["page-A", "deep-A"]) assert.match((await p.file(`/_next/static/immutable/chunks/${x}.js`))!, /code/); p.site.online = false; assert.match((await p.file("/_next/static/immutable/chunks/deep-A.js"))!, /code/);
   const q = phone(); q.site.place = "immutable/"; await q.start(); await q.fresh(); q.site.place = "moved/"; await q.keep("all"); assert.notEqual(q.state()!.state, "ready");
+  const box = await p.caches.open("pocket-1"); p.site.online = true; await box.delete("/_next/static/immutable/chunks/deep-A.js"); await box.put("/-/ready", new Response("one all x")); await p.fresh(); // gathered by the first, faulty edition
+  p.site.online = false; assert.match((await p.file("/_next/static/immutable/chunks/deep-A.js"))!, /code/, "mended by itself");
 });

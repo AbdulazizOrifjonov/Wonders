@@ -60,11 +60,11 @@ async function pages(name, paths, home) {
   return same;
 }
 /** Brings every script, style and font that the pages of a box name, and those which these name in turn. Returns their paths. */
-async function scripts(name) {
+async function scripts(name, strict = true) {
   const box = await caches.open(name), all = await files(), seen = new Set(), next = [], must = new Set(); let place;
   const look = (text) => { place ??= PLACE.exec(text)?.[0] ?? "/_next/static/"; for (const [x] of text.matchAll(SCRIPT)) { const path = place + x; if (!seen.has(path)) { seen.add(path); next.push(path); } } };
   for (const r of await box.keys()) if (!new URL(r.url).search) look(await (await box.match(r)).text());
-  for (const x of next) must.add(x); // what a page itself names has to be there: a copy without it would look ready and not work
+  if (strict) for (const x of next) must.add(x); // what a page itself names has to be there: a copy without it would look ready and not work
   while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await fetch(path); if (got.status !== 200) { if (must.has(path)) throw new Error(`${path} ${got.status}`); return void seen.delete(path); } await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
   return seen;
 }
@@ -95,12 +95,13 @@ async function load(path, size) {
 }
 const put = (box, path, body, type) => box.put(path, new Response(body, { headers: { "Content-Type": type } })), take = async (box, path, size) => put(box, path, ...(await load(path, size)));
 const TYPE = { webp: "image/webp", avif: "image/avif", png: "image/png", svg: "image/svg+xml", js: "text/javascript" };
+const WAY = 2; // raised when this file has gathered something wrong: every device then looks through its copy once more and brings what is missing
 let work, told, halt = new AbortController(); const LONG = 200_000; // one download at a time, and how far it is; a browser stops a worker that is busy for more than five minutes
 const gather = () => (work ??= bring(Date.now() + LONG).catch(async (e) => { if (halt.signal.aborted) return; const more = e.message === "rest"; if (!more) console.warn("offline:", e.message); await say({ keep: (told = { ...told, state: e.name === "QuotaExceededError" ? "full" : more ? "loading" : "waiting" }), more }); }).finally(() => { work = undefined; }));
 async function bring(until) {
   const want = await wish(); if (!want) return void (await say({ keep: (told = { state: "off", done: 0, all: 0, camera: false }) }));
   const camera = want === "camera"; told = { state: "loading", done: 0, all: 0, ...told, camera };
-  const list = await wanted(); await fresh(0); const name = (await read("next")) ?? (await read("now")), id = `${list.version} ${want} ${name}`; if (!name) throw new Error("no pages yet");
+  const list = await wanted(); await fresh(0); const name = (await read("next")) ?? (await read("now")), id = `${WAY} ${list.version} ${want} ${name}`; if (!name) throw new Error("no pages yet");
   if ((await noted("ready")) === id) return void (await say({ keep: (told = { state: "ready", done: 1, all: 1, camera }) }));
   const box = await files(), have = new Set((await box.keys()).map(pathOf)), was = JSON.parse((await noted("hashes")) ?? "{}"), some = [...list.files, ...(camera ? list.camera : [])], pieces = list.words.pieces.map(([n, size]) => [`/offline/${n}`, size]);
   const first = list.pages.length * 14_000 + 900_000, all = first + [...some, ...pieces].reduce((sum, x) => sum + x[1], 0); let done = 0, n = 0;
@@ -115,7 +116,7 @@ async function bring(until) {
   await pool(pieces, 2, async ([path, size]) => { if (!have.has(path)) await take(box, path, size); await step(size); });
   // Everything is here: the dictionary changes over to the new pieces, and what nobody needs any more goes.
   await note("list", JSON.stringify(list)); await note("ready", id);
-  const good = new Set([...some, ...pieces].map((x) => x[0])); for (const k of [await read("now"), await read("next")]) if (k) for (const path of await scripts(k)) good.add(path);
+  const good = new Set([...some, ...pieces].map((x) => x[0])); for (const k of [await read("now"), await read("next")]) if (k) for (const path of await scripts(k, false)) good.add(path); // those of the version before may be gone from the site
   for (const r of await box.keys()) if (!pathOf(r).startsWith("/-/") && !good.has(pathOf(r))) await box.delete(r);
   await say({ keep: (told = { state: "ready", done: all, all, camera }) });
 }
