@@ -4,23 +4,23 @@ import type { T3 } from "../content/grammar.ts";
 import { COLOUR, moodOf, type Mood } from "./mood.ts";
 import { isTense, sayUzbek } from "./say-uz.ts";
 import { norm, type Lang } from "./text.ts";
-import { tongues } from "./tongue.ts";
+import { sureness, tongues, type Heard } from "./tongue.ts";
 import type { Block, Locale } from "./tutor.ts";
 
 export type Say = { text: string; lang: Lang; mood?: Mood; /** the same for a voice, when it differs from what the screen shows: "birinchi tur" for "1-tur" */ said?: string };
 const at = { uz: 0, ru: 1, en: 2 } as const;
 const pick = (t: T3, l: Locale) => t[at[l]];
 
-/** Splits a line into runs of one language. `strong` marks a piece that stood in bold: a short one of unknown kind is an English word. */
-function runs(line: string, locale: Locale, strong: boolean): Say[] {
-  const words = line.split(/\s+/).filter(Boolean), said = words.filter((w) => /[\p{L}]/u.test(w)), known = (w: string, i: number): Lang | undefined => {
+/** Splits a line into runs of one language. `strong` marks a piece that stood in bold: a short one of unknown kind is an English word. `heard`: the server has looked the words up, so nothing is guessed. */
+function runs(line: string, locale: Locale, strong: boolean, heard?: Heard): Say[] {
+  const words = line.split(/\s+/).filter(Boolean), said = words.filter((w) => /[\p{L}]/u.test(w)), known = (w: string, i: number): Lang | number | undefined => {
     if (/[\u0400-\u04ff]/.test(w)) return /[ўқғҳ]/i.test(w) || locale === "uz" ? "uz" : "ru";
     if (SIGNS.test(w) || (/^[(\d]*[a-z]{1,3}[)\d]*[.,;:]?$/i.test(w) && [words[i - 1], words[i + 1]].some((x) => x && MATH.test(x)))) return locale; // a letter of a formula
     if (locale === "uz" && isTense(w)) return "uz";
-    return locale === "ru" ? "en" : undefined; // a Russian answer has Latin letters only in English words
+    return locale === "ru" ? "en" : heard && /\p{L}/u.test(w) ? sureness(w, heard) : undefined; // a Russian answer has Latin letters only in English words
   };
   // Only Uzbek and English have to be told apart; a short bold piece is more likely to be an English word.
-  const fixed = words.map(known), kinds = locale === "ru" ? fixed : tongues(words, locale, fixed, strong && locale === "uz" && said.length < 4 ? 1.5 : 0), out: Say[] = [];
+  const fixed = words.map(known), kinds = locale === "ru" ? (fixed as (Lang | undefined)[]) : tongues(words, locale, fixed, strong && !heard && locale === "uz" && said.length < 4 ? 1.5 : 0), out: Say[] = [];
   let now: Lang = (locale === "ru" ? kinds.find(Boolean) : kinds[words.indexOf(said[0])]) ?? locale;
   words.forEach((w, i) => { const spoken = /\p{L}/u.test(w); if (spoken) now = kinds[i] ?? now; const last = out.at(-1); if (last && (last.lang === now || !/[\p{L}\d]/u.test(w))) last.text += ` ${w}`; else out.push({ text: w, lang: now }); });
   return out.filter((s) => /[\p{L}\d]/u.test(s.text));
@@ -38,7 +38,7 @@ function tidy(items: Say[]): Say[] {
   const end = out.at(-1); if (end && !/[.!?]$/.test(end.text)) end.text = `${end.text.replace(/[,;:]$/, "")}.`;
   return out;
 }
-const read = (text: string, locale: Locale): Say[] => clean(text).split("\n").filter((l) => l.trim()).flatMap((line) => tidy(line.split(/\*\*/).flatMap((piece, i) => piece.split(/(?<=[.!?:;])\s+/).flatMap((x) => runs(x, locale, i % 2 === 1)))));
+const read = (text: string, locale: Locale, heard?: Heard): Say[] => clean(text.replace(/\*\*([^*\n]+)\*\*([.,;:!?]+)/g, "**$1$2**")).split("\n").filter((l) => l.trim()).flatMap((line) => tidy(line.split(/\*\*/).flatMap((piece, i) => piece.split(/(?<=[.!?:;])\s+/).flatMap((x) => runs(x, locale, i % 2 === 1, heard)))));
 
 /** Long pieces are cut at a sentence or a comma: some browsers fall silent in the middle of a long one. */
 export function short(items: Say[], most = 170): Say[] {
@@ -66,7 +66,7 @@ export function spoken(turn: { parts: Block[]; bad?: string }, locale: Locale, m
   let used = 0;
   for (const p of turn.parts) {
     if (used > most) break;
-    const add: Say[] = p.kind === "text" ? read(p.say ?? p.text, locale) : p.kind === "examples" ? p.items.slice(0, p.whole ? 20 : 3).flatMap(([en, mine]) => own(en, locale === "uz" ? mine : "", locale === "ru" ? mine : ""))
+    const add: Say[] = p.kind === "text" ? read(p.say ?? p.text, locale, p.heard) : p.kind === "examples" ? p.items.slice(0, p.whole ? 20 : 3).flatMap(([en, mine]) => own(en, locale === "uz" ? mine : "", locale === "ru" ? mine : ""))
       : p.kind === "fix" ? [{ text: pick(OWN.instead, locale), lang: locale, mood: "wink" }, { text: p.right, lang: "en", mood: "wink" }]
       : p.kind === "cards" && p.words.length > 1 ? [{ text: pick(OWN.cards, locale), lang: locale, mood: "happy" }, ...p.words.slice(0, 4).flatMap((w) => own(`${w.word},`, w.uz && `${w.uz}.`, w.ru && `${w.ru}.`)), ...(p.words.length > 4 ? [{ text: pick(OWN.more, locale), lang: locale } as Say] : [])] : [];
     for (const s of add) { if (used > most) break; used += s.text.length; out.push({ mood, ...s }); }

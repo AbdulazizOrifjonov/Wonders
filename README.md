@@ -14,7 +14,7 @@ Loyiha tayyor, sozlash shart emas. Kerak: GitHub hisobi va vercel.com da bepul h
 
 1. **GitHub.** Loyiha papkasida: `gh repo create wonders --private --source . --push` (yopiq ombor ochadi va yuklaydi, 90 MB atrofida).
 2. **Vercel.** https://vercel.com/new ni oching, `wonders` omborini tanlang, «Deploy» ni bosing. Ombor ko'rinmasa, «Adjust GitHub App Permissions» orqali unga ruxsat bering. Bir necha daqiqada `https://...vercel.app` manzil chiqadi.
-3. **Ixtiyoriy: Google kaliti.** https://aistudio.google.com/apikey da bepul kalit oching. Vercel'da loyiha, Settings, Environment Variables: nomi `GEMINI_API_KEY`, qiymati kalit. Keyin Deployments, oxirgi joylash, «Redeploy». Kalitni kodga yoki chatga yozmang.
+3. **Ixtiyoriy: Google kaliti.** https://aistudio.google.com/apikey da bepul kalit oching. Vercel'da loyihani oching, chap menyuda «Environment Variables», «Add Environment Variable»: turi Secret, nomi `GEMINI_API_KEY`, qiymati kalit. Keyin Deployments, oxirgi joylash, «Redeploy». Kalitni kodga yoki chatga yozmang.
 
 4. **Ixtiyoriy: username'lar uchun doimiy baza.** Vercel'da loyiha, Storage, «Upstash Redis» (bepul tarifi bor), «Connect Project», keyin «Redeploy». Sayt uni o'zi topadi (`KV_REST_API_URL` va `KV_REST_API_TOKEN`). Bazasiz ham battle ishlaydi, lekin username va rasmlar Vercel'ning vaqtinchalik xotirasida turadi: ular o'chib ketsa, telefon ilova ochilganda o'z username'ini qaytadan band qiladi (orada boshqa odam olib qo'yishi mumkin).
 
@@ -67,7 +67,7 @@ Ikki bot bor. Qiz bot Madina, Lola va Nilufar ovozida, o'g'il bot Sardor, Ali va
 - o'zbek tilida so'zlovchi ovozlar ikkita (Madina va Sardor), qolgan to'rttasi shu ikkisidan ozgina o'zgartirib yasalgan. O'zgartirish kuchli bo'lsa, ovoz sun'iy chiqadi, `lib/readers.ts` dagi sonlar o'lchab tanlangan;
 - `Kalit.cmd` orqali bepul Google kaliti qo'yilsa, o'zbekchani Gemini 3.8 Flash TTS o'qiydi. Uning kunlik bepul ulushi tugasa, Madina va Sardor davom ettiradi;
 - ruscha javobni ko'p tilli yangi ovozlar o'qiydi: ular o'lchovda tabiiyroq chiqdi va ruscha gap ichidagi inglizcha so'zni ham o'zi aytadi;
-- `lib/tongue.ts` aralash gapda qaysi so'z o'zbekcha, qaysi biri inglizcha ekanini ajratadi: har so'zni o'z tilidagi ovoz o'qiydi;
+- `lib/tongue.ts` aralash gapda qaysi so'z o'zbekcha, qaysi biri inglizcha ekanini ajratadi: har so'zni o'z tilidagi ovoz o'qiydi. Gemini va Vikipediya matnida buni taxmin emas, serverdagi lug'at hal qiladi (`heard`, `lib/dictionary.ts`);
 - `lib/say-uz.ts` o'zbekcha gapdagi son va belgilarni ovoz uchun so'z bilan yozadi ("1-tur" → "birinchi tur", "25%" → "yigirma besh foiz"). Ekranda matn o'zgarmaydi;
 - aytilgan gaplar `data/voice/` da saqlanadi, ikkinchi safar darrov yangraydi. Papkani bemalol o'chirsa bo'ladi.
 
@@ -76,7 +76,7 @@ Ikki bot bor. Qiz bot Madina, Lola va Nilufar ovozida, o'g'il bot Sardor, Ali va
 `/tutor` sahifasi uch xil ishlaydi. Claude ulangan bo'lsa u, bo'lmasa Google, ikkalasi ham bo'lmasa ichki yordamchi javob beradi:
 
 1. **Ichki yordamchi (hozir yoqilgan).** Til savollariga sayt lug'ati va qoidalaridan, hisob va sanaga o'zi, boshqa savollarga Vikipediyadan javob beradi (manbasini ko'rsatadi). Kalit kerak emas.
-2. **Google Gemini (bepul kalit).** Istalgan savolga erkin javob beradi va o'zbekchani o'z ovozida o'qiydi. `Kalit.cmd` ni ikki marta bosing: u kalit olinadigan sahifani ochadi va kalitni shu kompyuterda (`data/google.json`) saqlaydi. Bepul tarifda yozganlaringizni Google o'z mahsulotlarini yaxshilash uchun ishlatishi mumkin.
+2. **Google Gemini (bepul kalit).** Istalgan savolga erkin javob beradi va o'zbekchani o'z ovozida o'qiydi. `Kalit.cmd` ni ikki marta bosing: u kalit olinadigan sahifani ochadi va kalitni shu kompyuterda (`data/google.json`) saqlaydi. Bepul tarifda yozganlaringizni Google o'z mahsulotlarini yaxshilash uchun ishlatishi mumkin. Bepul ulush har kuni cheklangan: tugasa, savollarga ikkinchi model, keyin ichki yordamchi javob beradi, o'zbekchani esa odatdagi ovozlar o'qiydi. Hozirgi chegaralar AI Studio'da, «Rate limits» sahifasida. Suhbat serverda saqlanmaydi, oldingi gaplarni sahifaning o'zi yuboradi.
 3. **Claude.** Istalgan savolga erkin javob beradi. Buning uchun pullik Claude Console hisobi kerak (claude.ai obunasidan alohida):
    - `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
    - `npm run tutor`, keyin saytni qayta yoqing.

@@ -7,10 +7,11 @@ import { z } from "zod";
 import { brief, entries, exact } from "./dictionary.ts";
 import type { Saved } from "./progress.ts";
 import { quiz, wordsAbout, type Block, type Locale } from "./tutor.ts";
+import type { Heard } from "./tongue.ts";
 
 export const MODEL = "claude-opus-5-6", FILE = join(process.cwd(), "data", "tutor.json");
 export type Setup = { agent: string; version: number; environment: string };
-export type Line = { type: "delta"; id: string; text: string } | { type: "text"; id: string; text: string } | { type: "block"; block: Block };
+export type Line = { type: "delta"; id: string; text: string } | { type: "text"; id: string; text: string; heard?: Heard } | { type: "block"; block: Block };
 /** Why Claude could not finish. The page then falls back to the built-in teacher. */
 export class Stopped extends Error { why: "limit" | "refused" | "failed" | "slow"; constructor(why: Stopped["why"]) { super(why); this.why = why; } }
 

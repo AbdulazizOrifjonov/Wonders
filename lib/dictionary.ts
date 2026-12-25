@@ -3,6 +3,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { inflateRawSync } from "node:zlib";
 import { distance, stems } from "./stems.ts";
 import { norm, queryLangs, uzToLatin, type Lang } from "./text.ts";
+import { tongue, type Heard } from "./tongue.ts";
 
 /** `head` is the language of `word`, `lang` the one in which it was found. `guess`: 1 when nobody has checked the Uzbek words, 2 the Russian ones. */
 export type Hit = { id: number; word: string; head: Lang; pos: string; level: string | null; lang: Lang; matched: string; uz: string[]; ru: string[]; en: string[]; guess: number; /** the meaning in English, for results */ gloss?: string };
@@ -181,3 +182,14 @@ const SURE = (lang: Lang) => (lang === "en" ? `entry WHERE lang = ? AND rank < $
 export const knows = (key: string, lang: Lang): boolean => !!ask(`SELECT 1 FROM ${SURE(lang)} AND key = ? LIMIT 1`).get(lang, key);
 /** All those words of a language. */
 export const listOf = (lang: Lang): string[] => (open().prepare(`SELECT DISTINCT key FROM ${SURE(lang)}`).all(lang) as { key: string }[]).map((r) => r.key);
+/** Which words of a text are English. A name inside a sentence may be read by either voice; an ending like -lar or -ning is Uzbek. */
+export function heard(text: string): Heard {
+  const en = new Set<string>(), both = new Set<string>();
+  for (const { 0: word, index } of text.matchAll(/[A-Za-z]+(?:'[A-Za-z]+)*/g)) {
+    const w = norm(word); if (both.has(w) || (word.length === 1 && !/[aAI]/.test(word)) || (word.length < 4 && /\d\s?$/.test(text.slice(Math.max(0, index - 2), index)))) continue; // a letter of a formula, "5 sm"
+    const sure = tongue(w), english = sure === 4 || /^(i|you|he|she|it|we|they|who|that|there|what|let)'(m|re|s|ve|ll|d)$|n't$/.test(w) || knows(w, "en") || bases(w).some((b) => knows(b, "en")); if (!english) continue;
+    const name = /^[A-Z]/.test(word) && word !== "I" && /[\p{L},]\s+(\*\*)?$/u.test(text.slice(Math.max(0, index - 6), index)), uzbek = sure <= -3 || knows(w, "uz") || /(lar|ning|dagi|moq|cha|lik|adi|ydi|gan|ish)$/.test(w) && sure < 0;
+    if (word !== "I" && (name || uzbek)) { both.add(w); en.delete(w); } else en.add(w);
+  }
+  return { en: [...en], both: [...both] };
+}

@@ -6,6 +6,7 @@ import { speaking, writing } from "../content/phrases.ts";
 import { help } from "../content/support.ts";
 import { topics } from "../content/topics.ts";
 import { bases, entries } from "../lib/dictionary.ts";
+import { sofar } from "../lib/turns.ts";
 import { correct, reply, starters, wordsAbout, type Locale, type Reply } from "../lib/tutor.ts";
 
 const LANGS: Locale[] = ["uz", "ru", "en"], steady = () => 0.42;
@@ -70,4 +71,16 @@ test("the help page and the teacher give the same answers", () => {
 test("odd messages are survived and lists keep to their size", () => {
   for (const q of ["", "   ", "?", "12345", "😀", "a".repeat(5000), "(((", "<script>alert(1)</script>", "so'z ".repeat(200)]) assert.ok(ask(q).blocks.length, q.slice(0, 20));
   assert.equal(wordsAbout("food", 500, "en", steady)!.words.length <= 20, true); assert.equal(wordsAbout("qwerty", 5, "uz"), null);
+});
+test("a question about the world is left to Gemini, a task the site does best is not", () => {
+  const sure = (q: string, l: Locale = "uz", before: string[] = []) => !!reply(q, l, () => 0.3, [], before).sure, first = (q: string, l: Locale = "uz") => { const b = reply(q, l, () => 0.3).blocks[0]; return b.kind === "text" ? b.text : b.kind; };
+  for (const q of ["Nega fasllar almashadi?", "3 ta olma 12000 so'm bo'lsa 7 tasi qancha?", "Men dasturchi bo'lmoqchiman, nimadan boshlay?", "Mikrofonni kim ixtiro qilgan?", "Ranglar qanday hosil bo'ladi?", "Raqamlar qachon paydo bo'lgan?", "Ob-havo qanday paydo bo'ladi?", "Zerikarli darsni qanday qiziqarli qilsa bo'ladi?", "Til o'rganish uchun qaysi kitob yaxshi?"]) assert.ok(!sure(q), q);
+  for (const q of ["Почему меняются времена года?", "Хочу стать программистом, с чего начать?", "Как появились цифры?"]) assert.ok(!sure(q, "ru"), q);
+  for (const q of ["Nimadan boshlayman?", "Taomlar haqida 10 ta so'z", "Meni sinab ko'r", "book so'zining sinonimi", "Dollar kursi qancha?", "1 dollar necha so'm?", "Ranglar inglizcha qanday aytiladi?", "Zerikdim"]) assert.ok(sure(q), q);
+  assert.doesNotMatch(first("3 ta olma 12000 so'm bo'lsa 7 tasi qancha?"), /Valyuta/); assert.doesNotMatch(first("Men dasturchi bo'lmoqchiman, nimadan boshlay?"), /Yo'l xaritasi/); assert.match(first("Ingliz tilini nimadan boshlay?"), /Yo'l xaritasi/);
+  assert.ok(!sure("nega?", "uz", ["Bobur kim edi?"])); assert.ok(sure("nega?", "uz", ["Present Simple nima?"]));
+});
+test("what was said before goes with the next question in plain words", () => {
+  const got = sofar([{ me: "Bobur kim edi?" }, { parts: [{ kind: "text", text: "**Shoir** va shoh." }, { kind: "cards", title: "x", words: [{ word: "poet", uz: "shoir", ru: "поэт" }] }], next: [] }, { me: "stop" }]);
+  assert.deepEqual(got, [{ me: "Bobur kim edi?", you: "**Shoir** va shoh.\npoet" }, { me: "stop", you: "" }]); assert.equal(sofar(Array.from({ length: 30 }, () => ({ me: "x".repeat(900) }))).length, 6);
 });

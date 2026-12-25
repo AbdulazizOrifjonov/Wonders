@@ -17,11 +17,12 @@ import type { Saved } from "./progress.ts";
 import { begin, seen, state } from "./sentence.ts";
 import { repair, teach } from "./teach.ts";
 import { norm, queryLangs } from "./text.ts";
+import type { Heard } from "./tongue.ts";
 import { lessonOf, MORE, named, ruleIn, TELL, tensesIn, twoIn, WHY, whyOf } from "./understand.ts";
 
 export type Locale = "uz" | "ru" | "en";
 export type Block =
-  | { kind: "text"; text: string; /** what a voice reads instead of the text; empty: nothing */ say?: string; /** how the robot feels about it */ feel?: Mood }
+  | { kind: "text"; text: string; /** what a voice reads instead of the text; empty: nothing */ say?: string; /** how the robot feels about it */ feel?: Mood; /** which of its words are English, for a text the site did not write itself */ heard?: Heard }
   | { kind: "examples"; items: [en: string, own: string][]; /** a story: read to its end */ whole?: boolean }
   | { kind: "fix"; wrong: string; right: string }
   | { kind: "cards"; title: string; words: Saved[] }
@@ -143,6 +144,8 @@ const HOWMANY: Record<string, number> = { besh: 5, "o'n": 10, yigirma: 20, пя�
 
 /** Asks for a translation or the meaning of a word: "hikoya inglizcha nima?" wants no story. */
 const WORDY = /nima degan|degani nima|inglizcha|ruscha|o'zbekcha|tarjima|ma'nosi|so'zi\b|по-английски|по-русски|по-узбекски|перев(од|ед)|значит|означает|\bmean(s|ing)?\b|translat|in (english|uzbek|russian)\b/;
+/** Asks for a reason or a story behind a thing: "nega fasllar almashadi?" does not want the names of the seasons. */
+const DEEP = /(^|\s)(nega|nimaga|nima uchun|qanday|qanaqa|qachon|kim\S*|qayer\S*|почему|зачем|как|когда|кто|где|откуда|why|how|when|who|where)(?=\s|\?|$)/, NAMING = /ayt|dey|yoz|назыв|пиш|\b(say|call|spell)/;
 const EXAMPLES = /misol|gap(lar)? (tuz|yoz|ayt|ber|kel)|пример|examples?\b|sentences?\b/, ASKS = /\b(nima|qachon|qanday|qanaqa|ishlat|kerak|tushuntir|haqida)|что|когда|как|объясн|расскаж|зачем|\b(what|when|how|explain|use|used|tell me)\b/;
 /** The note under a corrected sentence leads to the rule behind it. */
 const BEHIND: [RegExp, string][] = [[/after did|did, do|base form/i, "past-simple"], [/he, she|-s\b|third/i, "present-simple"], [/have\/has|have or has|third form/i, "present-perfect"], [/vowel|\ban\b/i, "articles"], [/plural|more than one/i, "plurals"], [/there (is|are)/i, "there-is"], [/\bif\b/i, "first-conditional"], [/more .*-er|comparative/i, "comparison"]];
@@ -164,7 +167,7 @@ function follow(m: string, before: string[], l: Locale, random: () => number): R
   if (notes.length) return { blocks: [text(notes.map((x) => `• ${say(x, l)}`).join("\n"))], next: onwards(l), sure: true };
   if (kind === "test") return /mashq|test|quiz|sina|тест|упражн|practi|exercise/.test(m) || /tayyormisiz|sinab|проверь|test me/.test(n) ? null : { blocks: [text(say(S.ready, l))], next: onwards(l), sure: true };
   if (kind === "examples") { const word = teach(`${q.replace(NOISE, " ").replace(/[?!.]/g, " ").trim()} so'zi bilan gap tuz`, l, random); if (word) return { blocks: word.blocks, next: onwards(l), sure: true }; }
-  return { blocks: [text(say(S.which, l))], next: starters(l), sure: true };
+  return { blocks: [text(say(S.which, l))], next: starters(l) }; // Gemini knows what was said before
 }
 
 export function reply(message: string, l: Locale, random: () => number = Math.random, recent: Saved[] = [], before: string[] = []): Reply {
@@ -182,8 +185,8 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     const topic = norm(left).replace(/^(the|a|an) /, ""), title = rules.find((r) => r.title.some((x) => norm(x) === norm(raw) || norm(x) === topic)); // "What is Present Perfect?", too
     if (title) return { blocks: explain(title, l), next: further(title, l), sure: true };
     const again = follow(m, before, l, random); if (again) return again;
-    const how = help.find((h) => h.ask.some((x) => norm(x) === norm(raw))) ?? help.find((h) => h.find.test(m));
-    if (how) return { blocks: [text(`**${say(how.ask, l)}**\n${say(how.answer, l)}`), ...(how.href && how.go ? [{ kind: "link", href: how.href, label: say(how.go, l) } as Block] : [])], next: next(ask.animals, ask.quiz), sure: true };
+    const button = help.find((h) => h.ask.some((x) => norm(x) === norm(raw))), how = button ?? help.find((h) => h.find.test(m));
+    if (how) return { blocks: [text(`**${say(how.ask, l)}**\n${say(how.answer, l)}`), ...(how.href && how.go ? [{ kind: "link", href: how.href, label: say(how.go, l) } as Block] : [])], next: next(ask.animals, ask.quiz), sure: !!button };
 
     // Grammar that is named outright: "present simple va present continuous farqi", "prezent simpl nima", "Artikllar: yana misollar".
     const said = named(m), count = m.split(" ").length, why = statement ? undefined : whyOf(m), tense = statement ? undefined : (tensesIn(m)[0] ?? titled(said)), two = statement ? null : twoIn(m);
@@ -200,7 +203,7 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     const kind = !statement && !tense && !two && !why && !QUIZ.test(m) && count < 8 && /zamon|nima|tushuntir|haqida|qoida|qachon|врем|что|объясн|расскаж|правил|когда|tense|what|explain|about|rule|when/.test(m) && !/degan|so'z|слов|word|mean|значит|перев|tarjima|inglizcha/.test(m) ? kinds.find((k) => k.find.test(said)) : undefined;
     if (kind) return { blocks: [text(`**${say(kind.title, l)}**\n${say(kind.text, l)}`), { kind: "examples", items: kind.examples.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) }], next: kind.next.map((id) => nameOf(rules.find((x) => x.id === id)!, l)), sure: true };
     const plain = m.replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
-    const list = !statement || count < 4 ? lists.find((x) => x.find.test(m)) : undefined;
+    const list = (!statement || count < 4) && (wordy || !DEEP.test(m) || NAMING.test(m)) ? lists.find((x) => x.find.test(m)) : undefined;
     if (list && !/farq|разниц|difference/.test(m)) return { blocks: [text(say(S.words, l).replace("{n}", String(list.words.length)).replace("{x}", list.title[l])), cards(list.title[l], list.words.map(([word, uz, ru]) => ({ word, uz, ru })))], next: next(ask.quiz, ask.food, ask.animals), sure: true };
     const talk = !wordy && count < 13 ? chats.find((x) => x.find.test(plain)) : undefined;
     if (talk) { const i = Math.floor(random() * talk.text.length) % talk.text.length, lines = talk.lines?.[i]; return { blocks: [{ kind: "text", text: say(talk.text[i], l), ...(talk.feel ? { feel: talk.feel } : {}) }, ...(lines ? [{ kind: "examples", whole: true, items: lines.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) } as Block] : [])], next: next(ask.quiz, ask.simple, ask.story).filter((x) => norm(x) !== norm(raw)) }; }
@@ -210,7 +213,7 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     if (fact) return { blocks: [text(`**${say(fact.title, l)}**\n${say(fact.text, l)}`)], next: onwards(l) };
 
     const taught = teach(raw, l, random);
-    if (taught && !(taught.plan && statement)) { const q = taught.test ? quiz(recent.length >= 4 ? recent : wordsAbout("a1", 12, l, random)!.words, l, 4, random) : null; return { blocks: [...taught.blocks, ...(q ? [q] : [])], next: next(ask.quiz, ask.forms, ask.against, ask.word).filter((x) => norm(x) !== norm(raw)).slice(0, 3), sure: true }; }
+    if (taught && !(taught.plan && statement)) { const q = taught.test ? quiz(recent.length >= 4 ? recent : wordsAbout("a1", 12, l, random)!.words, l, 4, random) : null; return { blocks: [...taught.blocks, ...(q ? [q] : [])], next: next(ask.quiz, ask.forms, ask.against, ask.word).filter((x) => norm(x) !== norm(raw)).slice(0, 3), sure: !taught.plan }; }
 
     const spoken = new Set(m.replace(/n't\b/g, "").split(/[^\p{L}']+/u)), pair = pairs.map((p) => ({ p, n: p.words.filter((w) => spoken.has(w)).length })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n)[0]?.p;
     const exactly = pairs.find((p) => p.find?.test(m)), chosen = statement ? undefined : exactly ?? (/there (is|are)/.test(m) ? undefined : pair);

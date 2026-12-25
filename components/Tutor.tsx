@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { moodOf, type Mood } from "@/lib/mood";
 import { cry, spoken } from "@/lib/speech";
 import { LANGS, type Lang } from "@/lib/text";
-import { grow, type Answered, type Turn } from "@/lib/turns";
+import { grow, sofar, type Answered, type Turn } from "@/lib/turns";
 import type { Locale } from "@/lib/tutor";
 import type { Ui } from "@/lib/ui";
 import { useAsked } from "@/lib/useAsked";
@@ -30,11 +30,11 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
   const progress = useProgress(), router = useRouter();
   const [turns, setTurns] = useState<Turn[] | null>(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [lang, setLang] = useState<Lang>(locale);
   const [live, setLive] = useState(false), [voices, setVoices] = useState(false), [aloud, setAloud] = useState(false), [reading, setReading] = useState(-1), [feel, setFeel] = useState<Mood>("calm");
-  const box = useRef<HTMLTextAreaElement>(null), head = useRef<HTMLElement>(null), asking = useRef<HTMLLIElement>(null), stop = useRef<AbortController | null>(null), asked = useRef(false), robot = useRef<Stage | null>(null), reads = useRef(0), calm = useRef<ReturnType<typeof setTimeout>>(undefined), past = useRef<string[]>([]);
+  const box = useRef<HTMLTextAreaElement>(null), head = useRef<HTMLElement>(null), asking = useRef<HTMLLIElement>(null), stop = useRef<AbortController | null>(null), asked = useRef(false), robot = useRef<Stage | null>(null), reads = useRef(0), calm = useRef<ReturnType<typeof setTimeout>>(undefined), past = useRef<Turn[]>([]);
   const ear = useListen((heard, done) => { setText(heard.slice(0, MAX)); if (done) box.current?.focus(); });
 
   useEffect(() => {
-    let old: Turn[] = []; try { old = JSON.parse(sessionStorage.getItem(KEY) ?? "[]"); setAloud(localStorage.getItem(ALOUD) === "on"); } catch { /* start afresh */ } old = Array.isArray(old) ? old : []; past.current = old.flatMap((x) => ("me" in x ? [x.me] : [])).slice(-4); setTurns(old);
+    let old: Turn[] = []; try { old = JSON.parse(sessionStorage.getItem(KEY) ?? "[]"); setAloud(localStorage.getItem(ALOUD) === "on"); } catch { /* start afresh */ } old = Array.isArray(old) ? old : []; past.current = old; setTurns(old);
     return () => { stop.current?.abort(); stop.current = null; clearTimeout(calm.current); hush(); };
   }, []);
   useEffect(() => { if (turns && !busy) try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-40))); } catch { /* full or private */ } }, [turns, busy]);
@@ -48,17 +48,17 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
   /** Sends a question and returns the whole answer; null when it was stopped. */
   const ask = async (question: string): Promise<Answered | null> => {
     const message = question.trim().slice(0, MAX); if (!message || stop.current) return null;
-    const mine = (stop.current = new AbortController()), before = past.current; past.current = [...before, message].slice(-4); let turn: Answered = { parts: [], next: [] };
+    const mine = (stop.current = new AbortController()), before = past.current; let turn: Answered = { parts: [], next: [] };
     const put = (next: Answered) => { if (stop.current !== mine) return; turn = next; setTurns((all) => [...(all ?? []).slice(0, -1), next]); };
     setBusy(true); setTurns((all) => [...(all ?? []), { me: message }, turn]);
     try {
-      const got = await fetch("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, before, recent: [...new Set([...progress.missed, ...progress.saved.map((w) => w.word)])].slice(0, 20) }), signal: mine.signal });
+      const got = await fetch("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, past: sofar(before), recent: [...new Set([...progress.missed, ...progress.saved.map((w) => w.word)])].slice(0, 20) }), signal: mine.signal });
       if (!got.ok || !got.body) put({ ...turn, bad: got.status === 409 ? "busy" : "error" });
       else { const reader = got.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = "";
         for (;;) { const { value, done } = await reader.read(); if (done) break; const lines = (rest + value).split("\n"); rest = lines.pop()!; for (const line of lines) if (line) put(grow(turn, JSON.parse(line))); } }
     } catch { if (!mine.signal.aborted) put({ ...turn, bad: "error" }); }
     if (stop.current !== mine) return null;
-    stop.current = null; setBusy(false); return turn;
+    past.current = [...before, { me: message }, turn].slice(-12); stop.current = null; setBusy(false); return turn;
   };
   /** Reads an answer aloud with its feelings; a second press stops it. */
   const read = async (turn: Answered, i: number) => {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MOODS, moodOf, pose, REST } from "../lib/mood.ts";
+import { breaths } from "../lib/breath.ts";
+import { heard } from "../lib/dictionary.ts";
 import { captions, chosen, cry, forRussian, forTurkish, isBye, lips, question, short, spoken } from "../lib/speech.ts";
 import { pickVoice, voicesFor } from "../lib/voices.ts";
 
@@ -74,4 +76,11 @@ test("in a mixed line the Uzbek words are read by the Uzbek voice and the Englis
   for (const t of ["Bugun havo juda yaxshi, sayr qilamiz.", "Menga bir piyola choy bering.", "U har kuni maktabga piyoda boradi."]) assert.ok(cut(t).split("|").every((x) => x.startsWith("uz")), cut(t));
   for (const t of ["She wanted to speak English all the time.", "Could you repeat that, please?", "I have been learning for a year."]) assert.ok(cut(t).split("|").every((x) => x.startsWith("en")), cut(t));
   assert.match(cut("Yosh have bilan emas, am bilan aytiladi."), /en:have\|.*en:am\|/);
+});
+test("in a text the site did not write, the dictionary tells the English words, and nothing is guessed", () => {
+  const cut = (t: string) => breaths(spoken({ parts: [{ kind: "text", text: t, heard: heard(t) }] }, "uz")).map((s) => `${s.lang}:${s.text}`).join("|");
+  for (const uz of ["Mevalar tarkibida **vitaminlar**, **minerallar** va **tolalar** mavjud.", "Mevalarni **iste'mol** qilish foydali.", "**Antiglitsidlar**: Terini yosh saqlaydi.", "Internet, sport va film hayotimizni osonlashtiradi.", "Isaac Newton butun olam tortishish qonunini kashf etdi."]) assert.equal(cut(uz), `uz:${uz.replaceAll("**", "")}`);
+  assert.equal(cut("Uning bo'yi 5 sm va eni 3 km."), "uz:Uning bo'yi besh santimetr va eni uch kilometr.");
+  assert.equal(cut("To'g'ri shakli: **I have a dog**. Yaxshi."), "uz:To'g'ri shakli:|en:I have a dog.|uz:Yaxshi.");
+  assert.equal(cut("Masalan: I want to improve my English."), "uz:Masalan:|en:I want to improve my English."); assert.equal(cut("**Went** bu go fe'lining shakli."), "en:Went|uz:bu|en:go|uz:fe'lining shakli.");
 });

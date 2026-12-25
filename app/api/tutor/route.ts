@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { ask, close, connected, open, Stopped, sweep, type Line } from "@/lib/agent";
-import { brief, exact } from "@/lib/dictionary";
+import { brief, exact, heard } from "@/lib/dictionary";
 import { easy, quick, wiki } from "@/lib/facts";
 import { answer, googleReady, type Turn } from "@/lib/google";
 import { daily, visitor } from "@/lib/limit";
@@ -12,7 +12,6 @@ export type Answer = Line | { type: "engine"; engine: "claude" | "google" | "own
 const PER_PERSON = 40, PER_DAY = Number(process.env.TUTOR_DAILY) || 400;
 // The visitor's cookie holds only a random number; the conversation behind it is known to this server alone.
 const talks = new Map<string, { session: string; busy: boolean }>(); let swept = 0;
-const pasts = new Map<string, Turn[]>(); // what was said to Gemini, kept in memory only
 /** Translations of the English words in a message, so that Gemini uses those of the site. */
 const known = (message: string) => [...new Set(message.match(/[A-Za-z][A-Za-z'-]{2,}/g) ?? [])].map((w) => exact(w, 1)[0]).filter((h) => h?.lang === "en" && (h.uz.length || h.ru.length)).slice(0, 6).map((h) => `${h.word}: ${h.uz.slice(0, 3).join(", ")} | ${h.ru.slice(0, 3).join(", ")}`);
 const cookie = { httpOnly: true, sameSite: "strict", path: "/api/tutor", maxAge: 86_400, secure: process.env.NODE_ENV === "production" && (process.env.WONDERS_HTTPS === "1" || !!process.env.VERCEL) } as const;
@@ -26,33 +25,34 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null), message = body?.message;
   if (typeof message !== "string" || message.length > MAX_MESSAGE) return Response.json({ error: "message" }, { status: 400 });
   const jar = await cookies(), lang = jar.get("lang")?.value, locale: Locale = lang === "ru" || lang === "en" ? lang : "uz";
-  const before = (Array.isArray(body.before) ? body.before : []).filter((x: unknown): x is string => typeof x === "string" && !!x.trim()).slice(-4).map((x: string) => x.slice(0, 300)); // the learner's earlier questions: "nega?" is about them
+  // The page sends what was said before, because the next request may reach another copy of the server: "nega?" is about it.
+  const past: Turn[] = (Array.isArray(body.past) ? body.past : []).filter((x: Turn | null) => typeof x?.me === "string" && !!x.me.trim() && typeof x.you === "string").slice(-6).map((x: Turn) => ({ me: x.me.slice(0, 600), you: x.you.slice(0, 900) })), before = past.slice(-4).map((x) => x.me.slice(0, 300));
   const recent: Saved[] = (Array.isArray(body.recent) ? body.recent : []).filter((w: unknown): w is string => typeof w === "string" && !!w && w.length <= 60).slice(0, 20).map(brief);
 
   const claude = message.trim() ? connected() : null; let id = jar.get("talk")?.value ?? "", talk = talks.get(id);
   if (talk?.busy) return Response.json({ error: "busy" }, { status: 409 });
   const google = !claude && googleReady("answer"), may = (claude || google) && allowed(visitor(request));
-  if (may && !talk && !(google && pasts.has(id))) { id = crypto.randomUUID(); jar.set("talk", id, cookie); }
+  if (claude && may && !talk) { id = crypto.randomUUID(); jar.set("talk", id, cookie); }
 
   const text = new TextEncoder(), stop = new AbortController();
   return new Response(new ReadableStream({
     async start(out) {
-      let spoke = false; const send = (line: Answer) => { try { out.enqueue(text.encode(`${JSON.stringify(line)}\n`)); } catch { /* the visitor has left */ } };
+      let spoke = false; const send = (line: Answer) => { if (line.type === "text" && locale !== "ru") line = { ...line, heard: heard(line.text) }; try { out.enqueue(text.encode(`${JSON.stringify(line)}\n`)); } catch { /* the visitor has left */ } };
       const mine = reply(message, locale, Math.random, recent, before);
       const own = async (why?: Stopped["why"] | "day") => {
         send({ type: "engine", engine: "own", why }); let away = false;
         const soon = AbortSignal.any([stop.signal, AbortSignal.timeout(7000)]), search = mine.lost && message.trim().split(/\s+/).length > 1;
         const fact = quick(message, locale) ?? (search ? await wiki(message, locale, soon).catch(() => { away = true; return null; }) : null) ?? (search && !away && locale !== "en" && mine.keys?.length ? await easy(mine.keys, locale, soon).catch(() => null) : null);
         const other = fact || !mine.lost ? mine : unanswered(message, locale, mine, away);
-        if (fact) { send({ type: "block", block: { kind: "text", text: fact.text } }); if (fact.link) send({ type: "block", block: { kind: "link", ...fact.link } }); } else other.blocks.forEach((block) => send({ type: "block", block }));
+        if (fact) { send({ type: "block", block: { kind: "text", text: fact.text, ...(locale === "ru" ? {} : { heard: heard(fact.text) }) } }); if (fact.link) send({ type: "block", block: { kind: "link", ...fact.link } }); } else other.blocks.forEach((block) => send({ type: "block", block }));
         send({ type: "next", items: fact ? onwards(locale) : other.next });
       };
       if (google && may && !mine.sure) {
-        const past = pasts.get(id) ?? []; let all = "";
+        const site = mine.lost ? "" : mine.blocks.flatMap((b) => (b.kind === "text" ? [b.text] : [])).join("\n").slice(0, 900); let all = "";
         try {
           send({ type: "engine", engine: "google" });
-          for await (const part of answer(message, past, known(message), locale, AbortSignal.any([stop.signal, AbortSignal.timeout(60_000)]))) { all += part; spoke = true; send({ type: "delta", id: "g", text: part }); }
-          send({ type: "text", id: "g", text: all }); pasts.delete(id); pasts.set(id, [...past, { me: message, you: all }].slice(-8)); if (pasts.size > 500) pasts.delete(pasts.keys().next().value!);
+          for await (const part of answer(message, past, { words: known(message), site }, locale, AbortSignal.any([stop.signal, AbortSignal.timeout(60_000)]))) { all += part; spoke = true; send({ type: "delta", id: "g", text: part }); }
+          send({ type: "text", id: "g", text: all });
           if (!mine.lost) mine.blocks.filter((b) => b.kind === "cards" || b.kind === "link").forEach((block) => send({ type: "block", block }));
           send({ type: "next", items: onwards(locale) });
         } catch (e) { console.error("tutor:", (e as Error).message); if (spoke) send({ type: "engine", engine: "google", why: "failed" }); else await own("failed"); }
@@ -81,6 +81,6 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   if (foreign(request)) return Response.json({ error: "origin" }, { status: 403 });
   const jar = await cookies(), id = jar.get("talk")?.value ?? "", talk = talks.get(id);
-  pasts.delete(id); if (talk) { talks.delete(id); await close(talk.session); }
+  if (talk) { talks.delete(id); await close(talk.session); }
   jar.delete({ name: "talk", path: "/api/tutor" }); return new Response(null, { status: 204 });
 }

@@ -22,11 +22,16 @@ export function tongue(word: string): number {
   return Math.max(-5, Math.min(5, sum / 12));
 }
 
-/** The language of every word, chosen for the whole line at once: changing the voice costs something, less so at a comma or a bracket. `fixed` holds the words whose language is known. */
-export function tongues(words: string[], locale: "uz" | "en", fixed: (Lang | undefined)[] = [], lean = 0): ("uz" | "en")[] {
+const bare = (word: string) => word.replace(/^[^\p{L}]+|[^\p{L}']+$/gu, "");
+/** What a dictionary knows about the words of a text: `en` are English only, `both` may be either, all others are not English. */
+export type Heard = { en: string[]; both: string[] };
+export const sureness = (word: string, { en, both }: Heard): number => { const w = norm(bare(word)); return en.includes(w) ? 4 : both.includes(w) ? -1 : -2.5; }; // less than a change of the voice costs, so "I like sport." stays with one
+
+/** The language of every word, chosen for the whole line at once: changing the voice costs something, less so at a comma or a bracket. `fixed` holds the words whose language is known, or how surely it is (see tongue). */
+export function tongues(words: string[], locale: "uz" | "en", fixed: (Lang | number | undefined)[] = [], lean = 0): ("uz" | "en")[] {
   const paths: { uz: ("uz" | "en")[]; en: ("uz" | "en")[] } = { uz: [], en: [] }; let uz = locale === "uz" ? 0 : 1, en = locale === "uz" ? 1 : 0; en -= lean;
   words.forEach((word, i) => {
-    const known = fixed[i], x = known === "uz" ? -99 : known === "en" ? 99 : tongue(word.replace(/^[^\p{L}]+|[^\p{L}']+$/gu, "")), near = i > 0 && !/[,;:.!?)»"]$/.test(words[i - 1]) && !/^[(«"]/.test(word) ? 1 : 0.4;
+    const known = fixed[i], x = known === "uz" ? -99 : known === "en" ? 99 : typeof known === "number" ? known : tongue(bare(word)), near = i > 0 && !/[,;:.!?)»"]$/.test(words[i - 1]) && !/^[(«"]/.test(word) ? 1 : 0.4;
     const toEn = uz + 2 * near, toUz = en + 1.2 * near, a = toUz < uz, b = toEn < en, wasUz = paths.uz, wasEn = paths.en;
     if (i > 0) { paths.uz = [...(a ? wasEn : wasUz), "uz"]; paths.en = [...(b ? wasUz : wasEn), "en"]; [uz, en] = [Math.min(uz, toUz), Math.min(en, toEn)]; } else { paths.uz = ["uz"]; paths.en = ["en"]; }
     if (x > 0) uz += x; else en -= x;
