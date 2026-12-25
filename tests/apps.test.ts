@@ -23,7 +23,7 @@ test("both apps open this site and nothing else inside, and tell it who they are
   assert.ok(readFileSync("apps/android/AndroidManifest.xml", "utf8").includes(`android:host="${HOST}"`)); assert.match(readFileSync("lib/phone.ts", "utf8"), / WondersApp\\\//);
 });
 test("the page and the Android app agree on what the page may ask of the phone", () => {
-  const asked = [.../(\w+)\([^)]*\): void/g[Symbol.matchAll](/type Phone = \{([^}]+)\}/.exec(readFileSync("lib/phone.ts", "utf8"))![1])].map((m) => m[1]).sort(), given = [...java.matchAll(/@JavascriptInterface public void (\w+)\(/g)].map((m) => m[1]).sort();
+  const asked = [.../(\w+)\??\([^)]*\): (?:void|string)/g[Symbol.matchAll](/type Phone = \{([^}]+)\}/.exec(readFileSync("lib/phone.ts", "utf8"))![1])].map((m) => m[1]).sort(), given = [...java.matchAll(/@JavascriptInterface public (?:void|String) (\w+)\(/g)].map((m) => m[1]).sort();
   assert.deepEqual(asked, given); assert.match(java, /addJavascriptInterface\(new Phone\(\), "WondersPhone"\)/);
 });
 test("the site trusts exactly the app that is signed with the project's key", () => {

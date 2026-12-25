@@ -5,23 +5,30 @@ import { createContext, runInContext } from "node:vm";
 
 /** public/sw.js on a phone made of a few maps, and a site that can publish a new version, change its language or be out of reach. */
 function phone() {
-  const site = { build: "A".repeat(21), lang: "uz", online: true, whole: [] as string[], asked: [] as string[] }, boxes = new Map<string, Map<string, { request: Request; response: Response }>>(), told: string[] = [], hears = new Map<string, (e: unknown) => void>();
+  const site = { build: "A".repeat(21), lang: "uz", online: true, whole: [] as string[], asked: [] as string[], /** requests that still work before the connection breaks */ left: Infinity, words: "one" }, boxes = new Map<string, Map<string, { request: Request; response: Response }>>(), told: unknown[] = [], hears = new Map<string, (e: unknown) => void>();
   const full = (x: string | Request) => new URL(typeof x === "string" ? x : x.url, "https://w.app").href, req = (x: string | Request) => (typeof x === "string" ? new Request(full(x)) : x);
   const fetch = async (x: string | Request, o: RequestInit = {}) => {
+    const file = new URL(full(x)).pathname;
+    if (/^\/(_next|3d|offline|ocr)\//.test(file)) {
+      site.asked.push(file); if (!site.online || site.left-- <= 0) throw new TypeError("no net");
+      if (file === "/offline/list.json") return Response.json({ version: site.words, pages: ["/", "/library", "/grammar"], files: [["/3d/robot.webp", 5, "r1"], ...Array.from({ length: 10 }, (_, i) => [`/emoji/${i}.webp`, 2, `e${i}`])], parcels: [["p-1.bin", 25, 11]], camera: [["/ocr/eng.gz", 3, "e1"]], words: { size: 6, pieces: [[`${site.words}-1.bin`, 3], [`${site.words}-2.bin`, 3]], it: {} } });
+      const body = file.endsWith("p-1.bin") ? "robotE0E1E2E3E4E5E6E7E8E9" : file.startsWith("/_next") ? `code ${file} "static/chunks/deep-${site.build[0]}.js"` : file.startsWith("/3d") ? "robot" : "abc"; return new Response(body);
+    }
     if (o.cache !== "no-cache" && !/^\/app\//.test(new URL(full(x)).pathname)) return new Response(`<html lang="old">kept by the browser`); // its own store may still hold the page in another language
     const { pathname: p, searchParams } = new URL(full(x)); site.asked.push(p + (searchParams.has("_rsc") ? " part" : "")); if (o.redirect === "manual") site.whole.push(p); if (!site.online) throw new TypeError("no net");
     if (p === "/word/book") return new Response(`${site.build} word`, { headers: { "x-nextjs-prerender": "1" } });
     if (p === "/none") return new Response("404", { status: 404 });
-    return new Response(searchParams.has("_rsc") ? `{"buildId":"${site.build}","of":"${p}"}` : `<html lang="${site.lang}"><script>[1,"{\\"b\\":\\"${site.build}\\"}"]</script>${p}`, { headers: { "x-nextjs-prerender": "1" } });
+    return new Response(searchParams.has("_rsc") ? `{"buildId":"${site.build}","of":"${p}"}` : `<html lang="${site.lang}"><script src="/_next/static/chunks/page-${site.build[0]}.js"></script><script>[1,"{\\"b\\":\\"${site.build}\\"}"]</script>${p}`, { headers: { "x-nextjs-prerender": "1" } });
   };
   const box = (name: string) => { const all = boxes.get(name) ?? boxes.set(name, new Map()).get(name)!; const put = async (x: string | Request, response: Response) => void all.set(full(x), { request: req(x), response }); return { put, match: async (x: string | Request) => all.get(full(x))?.response.clone(), delete: async (x: string) => all.delete(full(x)), keys: async () => [...all.values()].map((v) => v.request), addAll: async (list: string[]) => { for (const f of list) await put(f, await fetch(f)); } }; };
   const caches = { open: async (n: string) => box(n), keys: async () => [...boxes.keys()], delete: async (n: string) => boxes.delete(n), has: async (n: string) => boxes.has(n), match: async (x: string) => { for (const n of boxes.keys()) { const r = await box(n).match(x); if (r) return r; } } };
-  const self = { addEventListener: (name: string, f: (e: unknown) => void) => hears.set(name, f), skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [{ postMessage: (m: string) => told.push(m) }] }, location: new URL("https://w.app/sw.js") };
-  runInContext(readFileSync("public/sw.js", "utf8"), createContext({ self, caches, fetch, location: self.location, URL, Request: class extends Request { constructor(x: string | Request, o?: RequestInit) { super(typeof x === "string" ? full(x) : x, o); } }, Response, setTimeout: (f: () => void) => setTimeout(f, 0), console }));
+  const self = { addEventListener: (name: string, f: (e: unknown) => void) => hears.set(name, f), skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [{ postMessage: (m: unknown) => told.push(m) }] }, location: new URL("https://w.app/sw.js") };
+  runInContext(readFileSync("public/sw.js", "utf8"), createContext({ self, caches, fetch, location: self.location, URL, Request: class extends Request { constructor(x: string | Request, o?: RequestInit) { super(typeof x === "string" ? full(x) : x, o); } }, Response, setTimeout: (f: () => void) => setTimeout(f, 0), console: { ...console, warn() {} }, AbortController, DOMException }));
   const send = async (name: string, extra: object = {}) => { let answer: Promise<Response> | undefined; const waits: Promise<unknown>[] = []; hears.get(name)!({ ...extra, respondWith: (r: Promise<Response>) => (answer = Promise.resolve(r)), waitUntil: (w: Promise<unknown>) => waits.push(w) }); const r = await answer; for (let i = 0; i < waits.length; i++) await waits[i]; return r; };
   const open = async (path: string) => (await send("fetch", { request: Object.defineProperty(new Request(full(path)), "mode", { value: "navigate" }) }))!.text();
   const part = async (path: string) => { const r = await send("fetch", { request: new Request(full(`${path}?_rsc=x1`), { headers: { "next-router-segment-prefetch": "/_tree", "next-router-prefetch": "1" } }) }); return r ? r.text() : null; };
-  return { site, boxes, caches, told, send, open, part, fresh: () => send("message", { data: "fresh" }), start: async () => { await send("install"); await send("activate"); } };
+  const keep = (x: string) => send("message", { data: { keep: x } }), file = async (path: string) => { const r = await send("fetch", { request: new Request(full(path)) }); return r && r.text(); }, state = () => (told.filter((x) => typeof x === "object").at(-1) as { keep: { state: string; done: number; all: number; camera: boolean } } | undefined)?.keep;
+  return { site, boxes, caches, told, send, open, part, keep, file, state, fresh: () => send("message", { data: "fresh" }), start: async () => { await send("install"); await send("activate"); } };
 }
 const asks = async (p: ReturnType<typeof phone>, act: () => Promise<unknown>) => { p.site.asked.length = 0; await act(); return p.site.asked.slice(); };
 
@@ -53,4 +60,25 @@ test("the app leaves everything else to the browser", async () => {
   const p = phone(); await p.start(); await p.fresh(); for (const x of ["/api/search?q=a", "/3d/robot.webp", "/_next/static/chunks/a.js"]) assert.equal(await p.send("fetch", { request: new Request(`https://w.app${x}`) }), undefined, x);
   assert.equal(await p.send("fetch", { request: new Request("https://w.app/api/tutor", { method: "POST", body: "x" }) }), undefined);
   for (const [, page] of readFileSync("public/sw.js", "utf8").match(/MAIN = \[([^\]]+)/)![1].matchAll(/"([^"]+)"/g)) assert.ok(existsSync(`app/[lang]${page === "/" ? "" : page}/page.tsx`), page);
+});
+test("everything for the time without internet: pages, pictures, scripts and the scripts behind them", async () => {
+  const p = phone(); await p.start(); await p.keep("all"); assert.deepEqual([p.state()?.state, p.state()?.camera], ["ready", false]); assert.equal(p.state()!.done, p.state()!.all); p.site.online = false;
+  assert.match(await p.open("/grammar"), /\/grammar$/); assert.equal(await p.file("/3d/robot.webp"), "robot"); assert.equal(await p.file("/emoji/7.webp"), "E7", "taken out of a parcel"); assert.ok(!p.site.asked.includes("/emoji/7.webp")); assert.match((await p.file("/_next/static/chunks/page-A.js"))!, /code/); assert.match((await p.file("/_next/static/chunks/deep-A.js"))!, /code/);
+  const box = p.boxes.get("pocket-1")!; for (const x of ["/offline/one-1.bin", "/offline/one-2.bin", "/-/list"]) assert.ok(box.has(`https://w.app${x}`), x); assert.ok(!box.has("https://w.app/ocr/eng.gz"));
+  const word = await p.send("fetch", { request: Object.defineProperty(new Request("https://w.app/word/go%20on"), "mode", { value: "navigate" }) }); assert.equal(word!.headers.get("location"), "https://w.app/search?q=go%20on");
+  p.site.online = true; await p.keep("camera"); assert.deepEqual([p.state()?.state, p.state()?.camera], ["ready", true]); assert.ok(box.has("https://w.app/ocr/eng.gz"));
+});
+test("a download that breaks off goes on from where it was", async () => {
+  const p = phone(); await p.start(); p.site.left = 4; await p.keep("all"); assert.equal(p.state()!.state, "waiting"); assert.ok(!p.boxes.get("pocket-1")!.has("https://w.app/-/ready"));
+  p.site.left = Infinity; const had = [...p.boxes.get("pocket-1")!.keys()].map((x) => new URL(x).pathname).filter((x) => /^\/(3d|offline|_next)/.test(x)), asked = await asks(p, () => p.keep("on")); assert.equal(p.state()!.state, "ready"); for (const x of had) assert.ok(!asked.includes(x), `${x} was there already`);
+});
+test("a new version of an app that is kept whole is taken only when all of it is here", async () => {
+  const p = phone(); await p.start(); await p.keep("all"); p.site.build = "B".repeat(21); p.site.words = "two"; p.site.left = 1; await p.fresh(); // the connection breaks after the list
+  p.site.online = false; assert.match(await p.open("/grammar"), /AAA/); assert.match((await p.file("/_next/static/chunks/page-A.js"))!, /code/);
+  p.site.online = true; p.site.left = Infinity; await p.fresh(); assert.equal(p.state()!.state, "ready"); p.site.online = false;
+  assert.match(await p.open("/"), /BBB/); assert.match(await p.open("/grammar"), /BBB/); assert.match((await p.file("/_next/static/chunks/page-B.js"))!, /code/);
+  const box = p.boxes.get("pocket-1")!; assert.ok(box.has("https://w.app/offline/two-1.bin")); assert.ok(!box.has("https://w.app/offline/one-1.bin"), "the old dictionary is thrown away");
+});
+test("what was kept can be thrown away", async () => {
+  const p = phone(); await p.start(); await p.keep("all"); await p.keep("off"); assert.equal(p.state()!.state, "off"); assert.ok(!p.boxes.has("pocket-1")); assert.equal(await p.file("/3d/robot.webp"), undefined, "the browser fetches it by itself again"); assert.ok(!p.boxes.has("pocket-1"));
 });

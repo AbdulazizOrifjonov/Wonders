@@ -1,10 +1,10 @@
 import { ESSAY_WORDS } from "@/content/readings";
-import { MAX_ESSAY, sentences, wordCount } from "@/lib/essay";
+import { check } from "@/lib/check";
+import { MAX_ESSAY, wordCount } from "@/lib/essay";
 import { assess, googleReady } from "@/lib/google";
 import { daily, foreign, visitor } from "@/lib/limit";
 import { END } from "@/lib/target";
 import { LANGS } from "@/lib/text";
-import { correct } from "@/lib/tutor";
 
 /** Essays are counted apart from translations and from messages to the teacher. */
 const allowed = daily(12, 150), HEAD = { "Cache-Control": "no-store" };
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null), text = typeof body?.text === "string" ? body.text.trim().slice(0, MAX_ESSAY) : "", level = (Object.keys(ESSAY_WORDS) as (keyof typeof ESSAY_WORDS)[]).find((l) => l === body?.level), l = LANGS.find((x) => x === body?.locale), topic = typeof body?.topic === "string" ? body.topic.slice(0, 200) : "";
   const words = (Array.isArray(body?.words) ? body.words : []).filter((w: unknown): w is string => typeof w === "string" && /^[A-Za-z' -]{1,40}$/.test(w)).slice(0, 25);
   if (!level || !l || wordCount(text) < 5) return no(400, "text");
-  const own = () => { const at = { uz: 0, ru: 1, en: 2 }[l]; return Response.json({ own: sentences(text).slice(0, 40).flatMap((was) => { const { right, notes } = correct(was); return notes.length ? [{ was, now: right, note: notes[0][at] }] : []; }).slice(0, 6) }, { headers: HEAD }); };
+  const own = () => Response.json({ own: check(text, l) }, { headers: HEAD });
   if (!googleReady("answer") || !allowed(visitor(request))) return own();
   const stop = new AbortController(), parts = assess(text, { level, topic, words }, l, AbortSignal.any([stop.signal, request.signal, AbortSignal.timeout(60_000)])), bytes = new TextEncoder();
   let first: IteratorResult<string>;

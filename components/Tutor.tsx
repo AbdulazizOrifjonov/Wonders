@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/net";
 import { moodOf, type Mood } from "@/lib/mood";
 import { cry, spoken } from "@/lib/speech";
 import { LANGS, type Lang } from "@/lib/text";
@@ -52,7 +53,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
     const put = (next: Answered) => { if (stop.current !== mine) return; turn = next; setTurns((all) => [...(all ?? []).slice(0, -1), next]); };
     setBusy(true); setTurns((all) => [...(all ?? []), { me: message }, turn]);
     try {
-      const got = await fetch("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, past: sofar(before), recent: [...new Set([...progress.missed, ...progress.saved.map((w) => w.word)])].slice(0, 20) }), signal: mine.signal });
+      const got = await api("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, past: sofar(before), recent: [...new Set([...progress.missed, ...progress.saved.map((w) => w.word)])].slice(0, 20) }), signal: mine.signal });
       if (!got.ok || !got.body) put({ ...turn, bad: got.status === 409 ? "busy" : "error" });
       else { const reader = got.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = "";
         for (;;) { const { value, done } = await reader.read(); if (done) break; const lines = (rest + value).split("\n"); rest = lines.pop()!; for (const line of lines) if (line) put(grow(turn, JSON.parse(line))); } }

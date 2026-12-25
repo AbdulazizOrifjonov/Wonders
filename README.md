@@ -68,6 +68,21 @@ saytdagi yangilik ularda ham darrov ko'rinadi, faylni qayta o'rnatish shart emas
 - Ilova va brauzer so'zlarni alohida saqlaydi. Ko'chirish uchun: Yordam sahifasi, «Nusxa olish», keyin ilovada shu faylni tiklash.
 - `Telefon.cmd` bergan mahalliy havoladan ilova o'rnatilmaydi, brauzer uning sertifikatiga ishonmaydi.
 
+## Internetsiz ishlash
+
+Sozlamalardagi «Internetsiz ishlash» oynasi hamma sahifa, rasm va ixcham lug'atni (354 000 so'z, tarjimasi bor hammasi) qurilmaga yuklaydi: 37 MB atrofida, rasmdan o'qish bilan yana 17 MB. O'rnatilgan ilova Wi-Fi yoki kompyuterda buni o'zi boshlaydi, mobil internetda va iPhone'da avval so'raydi. Ilova kamida bir marta internet bilan ochilishi kerak.
+
+| Internetsiz | Qanday ishlaydi |
+|---|---|
+| Qidiruv, so'z sahifasi, darslar, mashqlar, grammatika, bot bilan Word Battle | to'liq |
+| Tarjimon | inglizcha-o'zbekcha sodda gaplar qoida bilan (`lib/into-uz.ts`, `lib/into-en.ts`), taxminiy; ruscha faqat tayyor gaplar va so'zma-so'z |
+| Ustoz, insho | o'z qoidalari bilan, AI'siz |
+| Talaffuz | qurilmaning o'z ovozi |
+| Odam bilan Word Battle, ovoz bilan yozish, AI | internet kerak |
+
+- `scripts/pocket.ts` ixcham lug'atni `public/offline` ga yig'adi. `npm run build` uni o'zi chaqiradi, papka GitHub'ga chiqmaydi.
+- `public/sw.js` yuklab oladi va saqlaydi, `lib/net.ts` internet bo'lmasa savolni `lib/offline.worker.ts` ga beradi, u esa `lib/offline.ts` orqali server bilan bir xil javob qaytaradi. Yangi `/api` manzili qo'shilsa, sahifa uni `fetch` bilan emas, `api()` bilan so'rasin.
+
 ## Jonli suhbat va ustoz ovozi
 
 `/tutor` sahifasida «Jonli suhbat»: ustoz tinglaydi, ovoz bilan javob beradi, his-tuyg'usini ko'rsatadi va yana tinglaydi. Ovoz «Ustoz ovozi» tugmasidan yoki sozlamalardan tanlanadi.

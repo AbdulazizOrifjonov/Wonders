@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { api, OWN } from "@/lib/net";
 import type { Answer, Hit } from "@/lib/dictionary";
 import { posName } from "@/lib/names";
 import { remember } from "@/lib/progress";
@@ -50,8 +51,8 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
     const stop = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(ask)}&ui=${locale}${picked ? `&lang=${picked}` : ""}`, { signal: stop.signal });
-        if (res.ok) { const answer: Answer = await res.json(); if (kept.size > 300) kept.clear(); kept.set(key, answer); take(answer); }
+        const res = await api(`/api/search?q=${encodeURIComponent(ask)}&ui=${locale}${picked ? `&lang=${picked}` : ""}`, { signal: stop.signal });
+        if (res.ok) { const answer: Answer = await res.json(); if (kept.size > 300) kept.clear(); if (!res.headers.has(OWN)) kept.set(key, answer); take(answer); }
       } catch (e) { if (!stop.signal.aborted) console.error(e); }
     }, 110);
     return () => { clearTimeout(timer); stop.abort(); };

@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { WordPage } from "./dictionary";
 import { wordPage } from "./names";
+import { api } from "./net";
 import type { Lang } from "./text";
 
 /** A word opened on top of the page that is there already; `sub` is the translation that the pressed row shows, so something stands there at once. */
@@ -28,7 +29,7 @@ const pages = new Map<string, WordPage | null>(), asked = new Map<string, Promis
 /** Asks for the page of a word; a press asks as soon as the finger touches the screen. */
 export function wantWord(word: string, of: Lang): Promise<void> {
   const k = key(word, of); if (pages.has(k)) return Promise.resolve();
-  if (!asked.has(k)) asked.set(k, fetch(`/api/word?w=${encodeURIComponent(word)}&of=${of}`).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); pages.set(k, await r.json()); }).finally(() => asked.delete(k)));
+  if (!asked.has(k)) asked.set(k, api(`/api/word?w=${encodeURIComponent(word)}&of=${of}`).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); pages.set(k, await r.json()); }).finally(() => asked.delete(k)));
   return asked.get(k)!;
 }
 /** `undefined` while it is on its way, null when there is no such word. */

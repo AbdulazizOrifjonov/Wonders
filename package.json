@@ -2,9 +2,15 @@
   "name": "wonders",
   "version": "0.1.0",
   "private": true,
+  "imports": {
+    "#shelf": {
+      "browser": "./lib/pocket.ts",
+      "default": "./lib/shelf.ts"
+    }
+  },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
-    "prebuild": "node scripts/pack.ts un",
+    "prebuild": "node scripts/pack.ts un && node scripts/pocket.ts",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "typecheck": "tsc --noEmit",
@@ -13,6 +19,7 @@
     "phone": "node scripts/phone.ts",
     "sounds": "node scripts/sounds.ts",
     "pack": "node scripts/pack.ts",
+    "pocket": "node scripts/pocket.ts",
     "unpack": "node scripts/pack.ts un",
     "key": "node scripts/key.ts",
     "ear": "node scripts/getear.ts",
@@ -22,6 +29,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@vercel/functions": "^4.0.8",
+    "fflate": "^0.8.4",
     "msedge-tts": "2.1.1",
     "next": "^16.5.3",
     "onnxruntime-node": "1.31.1",

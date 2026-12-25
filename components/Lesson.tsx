@@ -41,7 +41,7 @@ function Listening({ topic, t }: { topic: Topic; t: Ui }) {
   const [checked, setChecked] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [voice, setVoice] = useState(true);
-  useEffect(() => { setVoice(canSpeak()); return hush; }, []);
+  useEffect(() => { setVoice("AudioContext" in window || canSpeak()); return hush; }, []);
   const play = () => {
     if (playing) { hush(); return setPlaying(false); }
     setPlaying(true); void tell([{ text: script, lang: "en" }], { rate: 0.9 }).then(() => setPlaying(false));

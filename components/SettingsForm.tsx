@@ -2,15 +2,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { saveLook, speakIn, useLook } from "@/lib/look";
+import { useAway } from "@/lib/net";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { saveVoiceRate, voiceRate } from "@/lib/voice";
 import { Icon } from "./Icon";
+import { Pocket } from "./Pocket";
 import { Speak } from "./Speak";
 import { Voices } from "./Voices";
 
 export function SettingsForm({ t, locale }: { t: Ui; locale: string }) {
-  const { dark, size, snow } = useLook();
+  const { dark, size, snow } = useLook(), away = useAway();
   const [rate, setRate] = useState(1);
   const [moved, setBig] = useState<number | null>(null), big = moved ?? size;
   useEffect(() => setRate(voiceRate()), []);
@@ -19,7 +21,8 @@ export function SettingsForm({ t, locale }: { t: Ui; locale: string }) {
   return (
     <div className="mx-auto max-w-2xl space-y-3">
       <Link href="/install" className="tile rise flex items-center gap-4 p-4 sm:p-5"><img src="/app/icon-192.png?v=2" alt="" width={56} height={56} className="size-14 shrink-0 rounded-2xl" /><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{t.installApp}</b><span className="mt-0.5 block text-sm text-soft">Android, iPhone, Windows, Mac</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
-      {row("globe-hemisphere-west", t.language, 0, <div className="mt-4 grid grid-cols-3 gap-2">{[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([value, label]) => <button key={value} type="button" aria-pressed={locale === value} onClick={() => speakIn(value)} className="chip justify-center px-1">{label}</button>)}</div>)}
+      <Pocket t={t} />
+      {row("globe-hemisphere-west", t.language, 0, <>{away && <p className="mt-2 text-sm text-soft">{t.awayLang}</p>}<div className="mt-4 grid grid-cols-3 gap-2">{[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([value, label]) => <button key={value} type="button" aria-pressed={locale === value} disabled={away && locale !== value} onClick={() => speakIn(value)} className="chip justify-center px-1 disabled:opacity-50">{label}</button>)}</div></>)}
       {row("sun", `${t.theme}: ${dark ? t.dark : t.light}`, 1, null, toggle(dark, t.dark, () => saveLook("theme", dark ? "light" : "dark")))}
       {row("snowflake", t.snow, 2, null, toggle(snow, t.snow, () => saveLook("snow", snow ? "off" : "on")))}
       {row("text-aa", `${t.size}: ${big}%`, 3, <input type="range" aria-label={t.size} min={90} max={130} step={10} value={big} onChange={(e) => setBig(Number(e.target.value))} onPointerUp={() => saveLook("size", big)} onKeyUp={() => saveLook("size", big)} className="mt-5 block w-full accent-fill" />)}

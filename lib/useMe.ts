@@ -1,4 +1,5 @@
 "use client";
+import { api } from "./net";
 import { useSyncExternalStore } from "react";
 import { cardOf, parse } from "./progress";
 import type { Person, Ranking } from "./players";
@@ -21,7 +22,7 @@ const card = () => { let kept: string | null = null; try { kept = localStorage.g
 const fresh = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 /** An answer of the server, or the short name of what went wrong. */
 async function post<T>(path: string, body: object, most: number): Promise<T | string> { // after `most` milliseconds the connection counts as dead
-  try { const r = await fetch(path, { method: "POST", body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(most) }), x = await r.json().catch(() => null); return r.ok && x ? (x as T) : String(x?.error ?? "net"); } catch { return "net"; }
+  try { const r = await api(path, { method: "POST", body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(most) }), x = await r.json().catch(() => null); return r.ok && x ? (x as T) : String(x?.error ?? "net"); } catch { return "net"; }
 }
 
 /** Takes a username, or sends the card again under the one that is there. Null when it went well. */
@@ -37,7 +38,7 @@ export function setPhoto(photo: string | null) { put({ photo }); if (read().user
 
 /** Asks about battles. If the server has forgotten this learner (it keeps names for a long time, but promises nothing), the phone says once more who it is. */
 export async function battle<T>(what: string, more: object = {}): Promise<T | string> {
-  const go = () => { const { user, key } = read(); return post<T>("/api/battle", { do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 6_000 : 12_000); }, got = await go();
+  const go = () => { const { user, key } = read(); return post<T>(what === "bot" ? "/api/battle?bot" : "/api/battle", { do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 6_000 : 12_000); }, got = await go();
   if (got !== "who" || !read().user) return got;
   const lost = await claim(undefined, true); if (lost === "taken") { put({ user: null }); return "taken"; }
   return lost ?? go();

@@ -80,6 +80,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 
 /* A page that takes the whole window, like Premium: the menu steps aside. */
 body:has(.cover) { background: radial-gradient(95% 82% at 50% -8%, #2f7bf5 0%, #1450c4 34%, #0a2f86 66%, #061a4d 100%) #061a4d fixed; .pinned { display: none; } .snow { opacity: .5; } main { padding-left: 0; } } /* without the menu its place is free too, or the page stands off the middle */
+body:has(.cover) .away { margin-right: 3rem; } /* the button that closes a battle stands there */
 html:has(.cover) { scrollbar-color: #5c8ff0 #0a2f86; }
 /* Frames around a picture, bought with the stars of Word Battle (lib/stars.ts). Only the ring turns, so the phone has nothing to paint anew. */
 .frame { isolation: isolate; }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { gone } from "@/lib/net";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { far, type Far } from "@/lib/web";
@@ -9,9 +10,9 @@ import { Speak } from "./Speak";
 export function FarWords({ q, t, locale, none }: { q: string; t: Ui; locale: Lang; none?: React.ReactNode }) {
   const [found, setFound] = useState<{ q: string; list: Far[] } | null>(null);
   useEffect(() => {
-    let gone = false;
-    const timer = setTimeout(async () => { const list = await far(q, locale).catch(() => []); if (!gone) setFound({ q, list }); }, 700); // not at every letter
-    return () => { clearTimeout(timer); gone = true; };
+    let left = false;
+    const timer = setTimeout(async () => { const list = gone() ? [] : await far(q, locale).catch(() => []); if (!left) setFound({ q, list }); }, 700); // not at every letter
+    return () => { clearTimeout(timer); left = true; };
   }, [q, locale]);
   if (found?.q !== q) return <p role="status" className="py-6 text-center text-soft">{t.lookingWeb}</p>;
   if (!found.list.length) return none;

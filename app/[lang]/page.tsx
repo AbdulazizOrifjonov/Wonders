@@ -3,6 +3,7 @@ import { Art } from "@/components/Art";
 import { BattleTile } from "@/components/BattleTile";
 import { Hero } from "@/components/Hero";
 import { Install } from "@/components/Install";
+import { PocketCard } from "@/components/Pocket";
 import { PlanCard } from "@/components/PlanCard";
 import { Star } from "@/components/Star";
 import { Streak } from "@/components/Streak";
@@ -29,6 +30,7 @@ export default async function Home() {
     <>
       <div className="mb-4 flex items-center justify-between gap-2"><h1 className="flex items-center gap-1.5 text-lg font-bold lg:sr-only"><Star className="size-8 shrink-0 max-[23rem]:hidden" />Wonders</h1><div className="ml-auto flex items-center gap-2 sm:gap-3"><Link href="/premium" className="tile tap flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2 font-semibold sm:pr-5"><Art name="crown" className="size-8" />{t.premium}</Link><Streak label={t.streakDays} /></div></div>
       <Install t={t} />
+      <PocketCard t={t} />
       <Hero label={t.slides} prev={t.prev} next={t.next} slides={[
         { art: "star", ghost: "WORD", title: t.heroWord, text: t.heroWordText, button: t.heroWordGo, href: "/search" }, { art: "battle", ghost: "BATTLE", title: t.heroBattle, text: t.heroBattleText, button: t.heroBattleGo, href: "/battle" }, { art: "robot", ghost: "TUTOR", title: t.heroTutor, text: t.heroTutorText, button: t.askTutor, href: "/tutor" },
         { art: "calendar", ghost: "TENSE", title: t.heroGrammar, text: t.heroGrammarText, button: t.heroGrammarGo, href: "/grammar" },

@@ -16,6 +16,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.MediaStore;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
@@ -45,6 +48,11 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** The site in a window of its own: the whole screen, the microphone, the camera, files, sharing, the "back" key and a friendly page without internet.
     What is new on the site is new here at once; the app itself changes only when something in this file does. */
@@ -166,13 +174,42 @@ public final class MainActivity extends Activity {
   }
 
   private void awake(boolean on) { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
-  /** What the page may ask of the phone: only these three things (lib/phone.ts). */
+  // The phone's own voices, for the time without internet: a page inside an app has no speech of its own. The engine starts when the page asks for the list.
+  private TextToSpeech mouth; private volatile String voices = "";
+  private void listVoices() {
+    if (mouth != null) return;
+    mouth = new TextToSpeech(this, ok -> runOnUiThread(() -> {
+      if (mouth == null) return; if (ok != TextToSpeech.SUCCESS) { voices = "[]"; return; }
+      mouth.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+        @Override public void onStart(String id) { spoke(id, "start", 0); }
+        @Override public void onDone(String id) { spoke(id, "end", 0); }
+        @Override public void onError(String id) { spoke(id, "error", 0); }
+        @Override public void onRangeStart(String id, int from, int to, int frame) { spoke(id, "at", from); }
+      });
+      JSONArray list = new JSONArray(); Set<Voice> all = null; try { all = mouth.getVoices(); } catch (RuntimeException e) { /* some engines have no list */ }
+      if (all != null) for (Voice v : all) if (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) try { list.put(new JSONObject().put("name", v.getName()).put("lang", v.getLocale().toLanguageTag()).put("localService", !v.isNetworkConnectionRequired())); } catch (JSONException e) { /* a voice without a name */ }
+      voices = list.toString();
+    }));
+  }
+  private void spoke(String id, String what, int at) { if (id.matches("\\d+")) runOnUiThread(() -> web.evaluateJavascript("window.wondersSpoke&&wondersSpoke('" + id + "','" + what + "'," + at + ")", null)); }
+  private void say(String id, String text, String voice, String lang, float rate, float pitch) {
+    if (mouth == null) { spoke(id, "error", 0); return; } boolean found = false;
+    try { Set<Voice> all = mouth.getVoices(); if (all != null) for (Voice v : all) if (v.getName().equals(voice)) { found = mouth.setVoice(v) == TextToSpeech.SUCCESS; break; } } catch (RuntimeException e) { /* the language alone, then */ }
+    if (!found && mouth.setLanguage(Locale.forLanguageTag(lang)) < TextToSpeech.LANG_AVAILABLE) { spoke(id, "error", 0); return; }
+    mouth.setSpeechRate(rate); mouth.setPitch(pitch); if (mouth.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) spoke(id, "error", 0);
+  }
+
+  /** What the page may ask of the phone: only these things (lib/phone.ts). */
   private final class Phone {
     @JavascriptInterface public void share(String text, String url) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, (text + " " + url).trim()), null))); }
     /** A copy of the visitor's words and results, put where they choose. */
     @JavascriptInterface public void save(String name, String text) { runOnUiThread(() -> { saving = text; open(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE); }); }
     /** The screen does not go dark in the middle of a talk. */
     @JavascriptInterface public void awake(boolean on) { runOnUiThread(() -> MainActivity.this.awake(on)); }
+    /** The voices as a list, or nothing while the phone is still making them ready. */
+    @JavascriptInterface public String voices() { runOnUiThread(MainActivity.this::listVoices); return voices; }
+    @JavascriptInterface public void say(String id, String text, String voice, String lang, float rate, float pitch) { runOnUiThread(() -> MainActivity.this.say(id, text, voice, lang, rate, pitch)); }
+    @JavascriptInterface public void hush() { runOnUiThread(() -> { if (mouth != null) mouth.stop(); }); }
   }
 
   /** Android takes the version of the page's engine from a separate app, which some phones never update. */
@@ -186,5 +223,5 @@ public final class MainActivity extends Activity {
   @Override public void onBackPressed() { back(); }
   @Override protected void onPause() { web.onPause(); super.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); }
-  @Override protected void onDestroy() { later.removeCallbacksAndMessages(null); root.removeView(web); web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { if (mouth != null) { mouth.shutdown(); mouth = null; } later.removeCallbacksAndMessages(null); root.removeView(web); web.destroy(); super.onDestroy(); }
 }

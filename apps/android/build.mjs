@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { join, resolve } from "node:path";
 import sharp from "sharp";
 
-const VERSION = "1.0", CODE = 2; // a new APK needs a higher CODE
+const VERSION = "1.1", CODE = 3; // a new APK needs a higher CODE
 const here = import.meta.dirname, home = resolve(here, "../.."), out = join(home, ".next/apk"), keys = join(home, "data/android"), art = join(here, "res/drawable-nodpi"), exe = process.platform === "win32" ? ".exe" : "";
 const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT, jdk = process.env.JAVA_HOME; if (!sdk || !jdk) throw new Error("ANDROID_HOME va JAVA_HOME kerak");
 const newest = (dir) => join(dir, readdirSync(dir).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)), tools = newest(join(sdk, "build-tools")), android = join(newest(join(sdk, "platforms")), "android.jar");

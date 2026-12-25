@@ -1,6 +1,7 @@
 import { levelWords } from "@/lib/dictionary";
 import { cleanCount, cleanLevel } from "@/lib/arena";
-import { draw, duels } from "@/lib/duel";
+import { draw } from "@/lib/draw";
+import { duels } from "@/lib/duel";
 import { daily, visitor } from "@/lib/limit";
 import { open, players } from "@/lib/players";
 

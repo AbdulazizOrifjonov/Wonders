@@ -1,4 +1,5 @@
 // Reads the text in a picture on the learner's own device (Tesseract, served from public/ocr).
+import { api } from "./net.ts";
 import type { Worker } from "tesseract.js";
 import type { Scan } from "./scan";
 import type { Lang } from "./text";
@@ -37,7 +38,7 @@ export async function prepare(file: Blob): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-export const words = async (text: string): Promise<Scan> => { const res = await fetch("/api/scan", { method: "POST", body: JSON.stringify({ text: text.slice(0, 12_000) }) }); if (!res.ok) throw new Error("scan"); return res.json(); };
+export const words = async (text: string): Promise<Scan> => { const res = await api("/api/scan", { method: "POST", body: JSON.stringify({ text: text.slice(0, 12_000) }) }); if (!res.ok) throw new Error("scan"); return res.json(); };
 /** Reads one picture. Without a chosen language English comes first; if the dictionary knows few of its words, Russian and Uzbek are tried too. */
 export async function read(file: Blob, lang: Lang | null, progress: (share: number) => void): Promise<{ text: string; found: Scan }> {
   const canvas = await prepare(file), tries: Lang[] = lang ? [lang] : ["en", "ru", "uz"];

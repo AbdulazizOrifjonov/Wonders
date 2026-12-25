@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import Link from "next/link";
+import { Away } from "@/components/Away";
 import { Calls } from "@/components/Calls";
 import { Fresh } from "@/components/Fresh";
 import { Nav } from "@/components/Nav";
@@ -38,7 +39,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <Nav links={[{ href: "/home", label: t.home, icon: "house" }, { href: "/library", label: t.mine, icon: "books" }, { href: "/search", label: t.search, icon: "magnifying-glass" }, { href: "/battle", label: t.battle, icon: "swords" }, { href: "/journey", label: t.journey, icon: "map-trifold", wide: true }, { href: "/profile", label: t.profile, icon: "user-circle" }]} />
           <TutorLink title={t.tutor} text={t.tutorAsk} />
         </aside>
-        <main className="pt-[var(--up)] pb-[calc(6rem+var(--down))] lg:pb-10 lg:pl-68"><div className="mx-auto w-full max-w-[70rem] px-[max(1rem,var(--side))] pt-5 sm:px-[max(2rem,var(--side))] sm:pt-8"><WordHost t={wordTexts(t)} locale={locale}>{children}</WordHost></div></main>
+        <main className="pt-[var(--up)] pb-[calc(6rem+var(--down))] lg:pb-10 lg:pl-68"><div className="mx-auto w-full max-w-[70rem] px-[max(1rem,var(--side))] pt-5 sm:px-[max(2rem,var(--side))] sm:pt-8"><Away pocket={t.awayPocket} plain={t.awayPlain} /><WordHost t={wordTexts(t)} locale={locale}>{children}</WordHost></div></main>
         <Calls t={{ battle: t.battle, callsYou: t.callsYou, joinGo: t.joinGo, refuse: t.refuse, wordsCount: t.wordsCount, mixed: t.mixed, goBack: t.goBack, goBackGo: t.goBackGo }} />
         <Fresh text={t.freshReady} go={t.freshGo} />
       </body>
