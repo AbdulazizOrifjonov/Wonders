@@ -20,5 +20,6 @@ test("nothing makes a press of the menu wait", () => {
   for (const [file, text] of read("app/[lang]")) if (!file.includes("[...rest]")) assert.doesNotMatch(text, /next\/headers|force-dynamic|searchParams/, `${file} would be made anew for every visitor`); // [...rest]: addresses that do not exist
   for (const [file, text] of [...read("app/[lang]"), ...read("components")]) { assert.doesNotMatch(text, /ViewTransition/, `${file} holds the new page back`); assert.doesNotMatch(text, /from "three/, `${file} draws 3D on the page's own thread`); }
   assert.match(readFileSync("lib/useStage.ts", "utf8"), /stage\.worker/);
+  for (const [file, text] of [...read("app/[lang]"), ...read("components"), ...read("lib")]) assert.doesNotMatch(text, /href=(?:"\/"|\{"\/"\})|href: "\/"|(?:push|replace|prefetch)\("\/"\)/, `${file}: links to the home page lead to /home; a part of "/" comes from Vercel as a whole page, and the app would load anew`);
   for (const [file, text] of read("components")) assert.doesNotMatch(text, /\bnow = Date\.now\(\)/, `${file}: the page was made on another day, so React would draw all of it anew; lib/useNow.ts knows how`);
 });
