@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 // A stand-in for Google on this computer: it checks what is sent and answers in the documented form.
-const seen: { path: string; key?: string; body: any }[] = []; let mood: "well" | "used up" | "broken" | "slow" | "mute" | "day" = "well";
+const seen: { path: string; key?: string; body: any }[] = []; let echo: string[] = []; let mood: "well" | "used up" | "broken" | "slow" | "mute" | "day" = "well";
 const server = createServer((req, res) => { let all = ""; req.on("data", (d) => (all += d)).on("end", () => {
   const body = JSON.parse(all); seen.push({ path: req.url!, key: req.headers["x-goog-api-key"] as string, body });
   if (body.model.endsWith("-tts")) { if (mood === "used up" && body.model === "gemini-3.8-flash-tts") { res.statusCode = 429; return res.end("{}"); } if (mood === "broken") { res.statusCode = 500; return res.end("{}"); } return setTimeout(() => res.end(JSON.stringify({ steps: [{ type: "thought", content: [{ type: "text", text: "no" }] }, { type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: Buffer.alloc(4000, body.model.includes("lite") ? 2 : 1).toString("base64") }] }] })), mood === "slow" ? 400 : 0); }
@@ -15,7 +15,8 @@ const server = createServer((req, res) => { let all = ""; req.on("data", (d) => 
   if (mood === "day" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end(JSON.stringify({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } })); }
   if (mood === "used up" && body.model === "gemini-3.5-flash-lite") { res.statusCode = 429; return res.end("{}"); }
   if (mood === "broken") { res.statusCode = 500; return res.end("{}"); }
-  res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`, whole = line({ event_type: "step.delta", delta: { type: "thought", text: "hidden" } }) + line({ event_type: "step.delta", delta: { type: "text", text: "Toshkent — " } }) + line({ event_type: "step.delta", delta: { type: "text", text: `poytaxt (${body.model}).${body.input.includes("belgi") ? " Bo\u2018lim, ma\u02bcno" : ""}` } }) + "data: [DONE]\n\n", bytes = Buffer.from(whole);
+  res.setHeader("Content-Type", "text/event-stream"); const line = (x: object) => `event: x\ndata: ${JSON.stringify(x)}\n\n`; if (echo.length) return res.end(echo.map((text) => line({ event_type: "step.delta", delta: { type: "text", text } })).join(""));
+  const whole = line({ event_type: "step.delta", delta: { type: "thought", text: "hidden" } }) + line({ event_type: "step.delta", delta: { type: "text", text: "Toshkent — " } }) + line({ event_type: "step.delta", delta: { type: "text", text: `poytaxt (${body.model}).${JSON.stringify(body.input).includes("belgi") ? " Bo\u2018lim, ma\u02bcno" : ""}` } }) + "data: [DONE]\n\n", bytes = Buffer.from(whole);
   res.write(bytes.subarray(0, 95)); setTimeout(() => { res.write(bytes.subarray(95, 173)); setTimeout(() => res.end(bytes.subarray(173)), 5); }, 5); // cut in the middle of lines and letters
 }); });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -28,8 +29,19 @@ test.after(() => server.close());
 test("an answer comes piece by piece, without the hidden thoughts", async () => {
   assert.ok(googleReady("answer")); assert.equal(await all("poytaxt?", [{ me: "salom", you: "Salom!" }]), "Toshkent — poytaxt (gemini-3.5-flash-lite).");
   const { path, key, body } = seen.at(-1)!; assert.equal(path, "/v1beta/interactions?alt=sse"); assert.equal(key, "test-key-of-this-file"); assert.equal(body.store, false); assert.equal(body.stream, true);
-  assert.match(body.system_instruction, /Uzbek in Latin/); assert.match(body.input, /Learner: salom[\s\S]*book: kitob[\s\S]*<site>\nPoytaxt: Toshkent\n<\/site>[\s\S]*<message>\npoytaxt\?/);
+  assert.match(body.system_instruction, /Uzbek in Latin/); assert.match(body.system_instruction, /book: kitob[\s\S]*Poytaxt: Toshkent/);
+  assert.deepEqual(body.input, [["user_input", "salom"], ["model_output", "Salom!"], ["user_input", "poytaxt?"]].map(([type, text]) => ({ type, content: [{ type: "text", text }] })), "the talk goes as real turns");
+  assert.doesNotMatch(JSON.stringify(body), /<\/?[a-z]+>|Learner:|Teacher:/, "nothing that looks like a form to be filled in and sent back");
   assert.match(await all("belgi"), / Bo'lim, ma'no$/, "one kind of apostrophe");
+});
+test("inner marks never reach the learner, even when the model writes them itself", async () => {
+  const form = "<conversation>\nLearner: Men\n</conversation>\n<site>\n**Men** → I\n</site>\n<message>\nKimni nazarda tutyapsiz?\n</message>", clean = "Kimni nazarda tutyapsiz?";
+  try {
+    for (const size of [1, 3, 7, 1000]) { echo = form.match(new RegExp(`[\\s\\S]{1,${size}}`, "g"))!; const parts: string[] = []; for await (const x of answer("Men", [], {}, "uz", AbortSignal.timeout(5000))) parts.push(x); assert.equal(parts.join("").trim(), clean); let sofar = ""; for (const x of parts) { sofar += x; assert.doesNotMatch(sofar, /<|Learner|→/); } }
+    echo = ["Salom! 3 < 5, <b", "> va 7 <", " 9"]; assert.equal(await all("a"), "Salom! 3 < 5, <b> va 7 < 9", "other signs stay");
+    echo = ["<site>\nyopilmagan"]; assert.equal((await all("a")).trim(), "yopilmagan");
+    echo = []; await all("yana", [{ me: "Men", you: form }, { me: "javobsiz", you: "" }]); assert.deepEqual(seen.at(-1)!.body.input.map((x: any) => x.content[0].text), ["Men", clean, "yana"], "an answer spoilt earlier is not shown to the model again");
+  } finally { echo = []; }
 });
 test("when the free share of one model is used up, the next one answers", async () => {
   mood = "used up"; assert.match(await all("yana"), /gemini-3\.8-flash/); const before = seen.length; await all("yana bir"); assert.equal(seen.length, before + 1, "the used-up model is not asked again");

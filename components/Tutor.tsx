@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { moodOf, type Mood } from "@/lib/mood";
 import { cry, spoken } from "@/lib/speech";
 import { LANGS, type Lang } from "@/lib/text";
-import { grow, sofar, type Answered, type Turn } from "@/lib/turns";
+import { grow, sofar, unmarked, type Answered, type Turn } from "@/lib/turns";
 import type { Locale } from "@/lib/tutor";
 import type { Ui } from "@/lib/ui";
 import { useAsked } from "@/lib/useAsked";
@@ -34,7 +34,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
   const ear = useListen((heard, done) => { setText(heard.slice(0, MAX)); if (done) box.current?.focus(); });
 
   useEffect(() => {
-    let old: Turn[] = []; try { old = JSON.parse(sessionStorage.getItem(KEY) ?? "[]"); setAloud(localStorage.getItem(ALOUD) === "on"); } catch { /* start afresh */ } old = Array.isArray(old) ? old : []; past.current = old; setTurns(old);
+    let old: Turn[] = []; try { old = JSON.parse(sessionStorage.getItem(KEY) ?? "[]"); setAloud(localStorage.getItem(ALOUD) === "on"); } catch { /* start afresh */ } old = (Array.isArray(old) ? old : []).map((x) => ("parts" in x ? { ...x, parts: x.parts.map((p) => (p.kind === "text" ? { ...p, text: unmarked(p.text) } : p)) } : x)); past.current = old; setTurns(old);
     return () => { stop.current?.abort(); stop.current = null; clearTimeout(calm.current); hush(); };
   }, []);
   useEffect(() => { if (turns && !busy) try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-40))); } catch { /* full or private */ } }, [turns, busy]);
