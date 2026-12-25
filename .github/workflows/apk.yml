@@ -4,8 +4,8 @@ permissions: { contents: read }
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { api: [28, 36] } }
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { api: [28, 31, 36] } }
     steps:
       - uses: actions/checkout@v4
       - run: bash test.sh ${{ matrix.api }}

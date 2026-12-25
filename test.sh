@@ -9,14 +9,14 @@ up=; for i in $(seq 80); do kill -0 $EMU 2>/dev/null || { echo "EMULYATOR O'CHDI
 adb() { timeout 60 "$ANDROID_HOME/platform-tools/adb" "$@"; }
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell input keyevent 82; adb logcat -c
 shot() { adb exec-out screencap -p > shots/$1.png; echo "$SECONDS s: $1 $(stat -c %s shots/$1.png)"; }
-film() { adb shell screenrecord --size 540x1200 --time-limit $2 /sdcard/$1.mp4 & sleep 1.5; adb shell am start -W -n uz.wonders.app/.MainActivity | grep -E "Status|TotalTime"; wait %2 2>/dev/null || sleep $2; sleep 2; adb pull /sdcard/$1.mp4 shots/$1.mp4 | tail -1; }
-sum() { echo "yiqilish: $(adb logcat -d | grep -c 'FATAL EXCEPTION')"; adb logcat -d | grep -A12 'FATAL EXCEPTION' | head -30; }
-adb install Wonders.apk; adb shell dumpsys package uz.wonders.app | grep -E "versionName|versionCode" | head -2
-adb shell input keyevent 3; sleep 2; adb shell input swipe 540 1900 540 500 300; sleep 3; shot 01-ilovalar; adb shell input keyevent 3; sleep 1
-film 02-birinchi 14; shot 03-keyin; sum
-adb shell input keyevent 3; adb shell am force-stop uz.wonders.app; sleep 2; film 04-ikkinchi 10; shot 05-keyin; sum
-echo "SHOSHQALOQ"; for w in 0.2 0.6 1.0 1.5; do adb shell am force-stop uz.wonders.app; adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; sleep $w; adb shell input keyevent 4; sleep 1.5; adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; sleep $w; adb shell input keyevent 3; sleep 1; done; sum
-adb shell settings put system accelerometer_rotation 0; adb shell am force-stop uz.wonders.app; adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; sleep 0.7; adb shell settings put system user_rotation 1; sleep 7; shot 06-yonboshlab; adb shell settings put system user_rotation 0; sleep 2; sum
-adb shell settings put global animator_duration_scale 0; adb shell am force-stop uz.wonders.app; adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; sleep 8; shot 07-harakatsiz; adb shell settings put global animator_duration_scale 1; sum
-adb shell svc wifi disable; adb shell svc data disable; adb shell pm clear uz.wonders.app; sleep 2; film 08-internetsiz 7; shot 09-internetsiz; sum
-adb logcat -d | grep -E "AndroidRuntime|FATAL|uz.wonders" | tail -60 > shots/log.txt; kill $EMU
+film() { adb shell screenrecord --size 540x1200 --bit-rate 6000000 --time-limit $2 /sdcard/$1.mp4 & local r=$!; sleep 1.5; adb shell am start -W -n uz.wonders.app/.MainActivity | grep -E "Status|TotalTime"; wait $r; sleep 1; adb pull /sdcard/$1.mp4 shots/$1.mp4 | tail -1; }
+sum() { echo "yiqilish: $(adb logcat -d | grep -c 'FATAL EXCEPTION') $1"; adb logcat -d | grep -A12 'FATAL EXCEPTION' | head -30; }
+stop() { adb shell input keyevent 3; adb shell am force-stop uz.wonders.app; sleep 2; }
+drawn() { adb logcat -c; adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; for i in $(seq 40); do sleep 1; l=$(adb logcat -d | grep -m1 -oE "Fully drawn uz.wonders.*") && break; done; echo "$1: ${l:-ochilmadi} $(adb logcat -d | grep -oE 'Displayed uz.wonders.*' | head -1)"; stop; }
+adb install Wonders.apk | tail -1; adb shell dumpsys package uz.wonders.app | grep -m1 versionName
+film 02-birinchi 9; sum birinchi; for i in $(seq 15); do adb logcat -d | grep -q "Fully drawn" && break; sleep 1; done; adb logcat -d | grep -oE "(Fully drawn|Displayed) uz.wonders.*"; shot 03-keyin; stop
+film 04-ikkinchi 9; sum ikkinchi; stop
+for i in 1 2 3; do adb shell settings put global animator_duration_scale 1; drawn harakatli; adb shell settings put global animator_duration_scale 0; drawn harakatsiz; done; adb shell settings put global animator_duration_scale 1
+for w in 0.2 0.6 1.0 1.6; do adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; sleep $w; adb shell input keyevent 4; sleep 1.5; adb shell am start -n uz.wonders.app/.MainActivity >/dev/null; sleep $w; adb shell input keyevent 3; sleep 1; adb shell am force-stop uz.wonders.app; done; sum shoshqaloq
+adb shell am start -a android.intent.action.VIEW -d "https://wonders-sigma.vercel.app/install" -n uz.wonders.app/.MainActivity >/dev/null; sleep 0.4; adb shell am start -a android.intent.action.VIEW -d "https://wonders-sigma.vercel.app/tenses" -n uz.wonders.app/.MainActivity >/dev/null; sleep 14; shot 06-havola; sum havola
+adb logcat -d | grep -E "AndroidRuntime|FATAL|uz.wonders|chromium" | tail -80 > shots/log.txt; kill $EMU
