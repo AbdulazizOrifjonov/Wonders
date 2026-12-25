@@ -1,4 +1,4 @@
-// Turns text into natural speech on the server. Uzbek is read by Gemini when the owner has added a key of Google; its free share is
+// Turns text into natural speech on the server. Uzbek is read by Gemini when the owner has added a key of Google and wants it (GEMINI_VOICE=on); its free share is
 // small, and when it is used up the usual voices go on. The usual voices are the neural ones of Microsoft Edge's "Read aloud" (msedge-tts):
 // Uzbek has two native speakers there, and no key is needed. It is a free service without promises, so what was said once
 // is kept on the disk, and when it does not answer the browser reads with the voices of the device.
@@ -57,7 +57,8 @@ let poorUntil = 0; // a Russian voice that broke off is replaced for a while, so
 /** How Gemini should sound. Short and always in the same words, so that the voice stays the same person. */
 const STYLE: Partial<Record<Mood, string>> = { happy: "cheerful and delighted", proud: "warm and proud", wow: "amazed and excited", sorry: "gentle and reassuring", think: "calm and thoughtful", hello: "cheerful and welcoming", wink: "playful", love: "tender and touched" };
 const styleOf = ({ mood = "calm", rate }: Wish) => `${STYLE[mood] ?? "warm and friendly"}${rate < 0.85 ? ", speaking slowly and clearly" : rate > 1.2 ? ", speaking rapidly" : ""}`;
-const byGoogle = ({ who, lang }: Wish) => !!person(who).takes[lang].google && googleReady("say");
+/** Gemini's voice begins after 4 to 8 seconds and its free share is a few pieces a day; the usual one begins after a second and has no limit. So Gemini reads only when GEMINI_VOICE=on. */
+const byGoogle = ({ who, lang }: Wish) => process.env.GEMINI_VOICE === "on" && !!person(who).takes[lang].google && googleReady("say");
 async function speak(wish: Wish): Promise<Spoken> {
   if (byGoogle(wish)) try { return { audio: await say(wish.text, person(wish.who).takes[wish.lang].google!, styleOf(wish), AbortSignal.timeout(9000)), marks: [], google: true }; } catch (e) { console.error("voice of Google:", (e as Error).message); }
   const woman = person(wish.who).sex === "f", own = person(wish.who).takes.ru.voice, spare = (woman ? ["en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural"] : ["en-US-BrianMultilingualNeural", "en-US-AndrewMultilingualNeural"]).find((v) => v !== own)!, native = woman ? "ru-RU-SvetlanaNeural" : "ru-RU-DmitryNeural", ru = wish.lang === "ru";

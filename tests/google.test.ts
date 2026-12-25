@@ -47,7 +47,7 @@ test("speech is written down with free languages", async () => {
   const { body } = seen.at(-1)!; assert.deepEqual(body.input, [{ type: "audio", data: "AQID", mime_type: "audio/webm" }]); assert.deepEqual(body.generation_config.transcription_config, { language_codes: [], custom_vocabulary: ["IELTS"], mode: "smart" });
 });
 test("Uzbek is read by Gemini word for word, in the voice of the chosen person", async () => {
-  mood = "well"; const x = await aloud({ who: "madina", lang: "uz", text: "Salom <laugh> dunyo!", rate: 1, pitch: 0, mood: "happy" }); assert.ok(x.google && x.audio.length === 4000 && !x.marks.length);
+  process.env.GEMINI_VOICE = "on"; mood = "well"; const x = await aloud({ who: "madina", lang: "uz", text: "Salom <laugh> dunyo!", rate: 1, pitch: 0, mood: "happy" }); assert.ok(x.google && x.audio.length === 4000 && !x.marks.length);
   const { body } = seen.at(-1)!; assert.equal(body.model, "gemini-3.8-flash-tts"); assert.deepEqual(body.generation_config, { speech_config: [{ voice: "Sulafat" }] }); assert.deepEqual(body.response_format, { type: "audio" });
   assert.deepEqual(body.input, [{ type: "user_input", content: [{ type: "text", text: "Salom  laugh  dunyo!", annotations: [{ type: "speech_metadata", style: "cheerful and delighted" }] }] }]);
   const before = seen.length; assert.ok((await aloud({ who: "madina", lang: "uz", text: "Salom <laugh> dunyo!", rate: 1, pitch: 0, mood: "happy" })).google); assert.equal(seen.length, before, "what was said once is kept");
