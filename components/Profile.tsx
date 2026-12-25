@@ -7,7 +7,7 @@ import type { Ui } from "@/lib/ui";
 import { useMe } from "@/lib/useMe";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
-import { Art } from "./Art";
+import { Art, Turning } from "./Art";
 import { BotArt } from "./BotArt";
 import { Count } from "./Count";
 import { Icon } from "./Icon";
@@ -31,10 +31,10 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
   const rows: [string, string, string, string?][] = [["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
   return (
     <div className="mx-auto max-w-3xl">
-      <header className="text-center">
+      <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>
         <div className="relative mx-auto w-fit">
           <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]">{me.photo ? <img src={me.photo} alt="" className="pop size-full object-cover" /> : <Live key={p.look} name={p.look} className="size-full" size={1.12} />}</span></Ring>
-          {has(p.premium, now) && <Art name="crown" className="pop absolute -top-10 left-1/2 size-20 -translate-x-1/2 rotate-6" />}
+          {has(p.premium, now) && <Turning name="crown" className="absolute -top-13 left-1/2 w-24 -translate-x-1/2" />}
           <button type="button" onClick={() => setEdit(true)} aria-label={t.editLook} title={t.editLook} className="round absolute right-1 bottom-3 bg-fill text-white shadow-[0_10px_20px_-8px_#0b2f83cc]"><Icon name="pencil-simple" className="size-5" /></button>
         </div>
         <h1 className="rise mt-4 text-2xl font-bold break-words sm:text-3xl">{name ? t.hello.replace("{n}", name) : t.yourProfile}</h1>

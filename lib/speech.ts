@@ -2,35 +2,35 @@
 // language can read Uzbek, and which shape the mouth takes at every sound. No browser is needed here, so tests can read it.
 import type { T3 } from "../content/grammar.ts";
 import { COLOUR, moodOf, type Mood } from "./mood.ts";
+import { isTense, sayUzbek } from "./say-uz.ts";
 import { norm, type Lang } from "./text.ts";
+import { tongues } from "./tongue.ts";
 import type { Block, Locale } from "./tutor.ts";
 
-export type Say = { text: string; lang: Lang; mood?: Mood };
+export type Say = { text: string; lang: Lang; mood?: Mood; /** the same for a voice, when it differs from what the screen shows: "birinchi tur" for "1-tur" */ said?: string };
 const at = { uz: 0, ru: 1, en: 2 } as const;
 const pick = (t: T3, l: Locale) => t[at[l]];
 
-// English and Uzbek share an alphabet, so the letters and the commonest words tell them apart.
-const EN = new Set("the a an is are was were be been am i you he she it we they my your his her its our their do does did have has had to of at for and or but not this that what who how why when where which go goes went gone see saw say said tell told with from by as if will would can could should must may might than then there here yes no good bad well very much more most some any all every present past future simple perfect continuous passive active articles article verb noun plural singular since already yet just ever never ago yesterday tomorrow every day home into onto about after before".split(" "));
-const UZ = new Set("va bu u men sen siz biz ular bilan uchun emas kerak yoki ham deb nima qanday bir ikki uch har gap agar lekin chunki bor esa edi ega shakl fakt odam narsa hozir keyin oldin endi faqat ko'p oz son ot sifat zamon mana misol degani masalan ruscha inglizcha o'zbekcha daraja test savol javob salom rahmat yaxshi yangi".split(" "));
-function guess(word: string): number { // above zero English, below zero Uzbek
-  const w = norm(word); if (UZ.has(w)) return -3; if (EN.has(w)) return 3;
-  if (w.length < 2) return 0;
-  return (/w|c(?!h)|th|ph|ee|oo|ea|ou|ght|[st]ion|x[aeiou]?mple/.test(w) ? 3 : 0) + (/(ing|ed|ly|ness|ment|ful)$/.test(w) && w.length > 4 ? 1 : 0) + (/[a-z]e$/.test(w) ? 1 : 0) - (/[og]'|q(?!u)|aa/.test(w) ? 4 : 0) - (/(lar|lari|larni|ning|moq|adi|ydi|ladi|gan|idan|iga|ini|siz|miz|ngiz|dir|yapti|lik|chi)$/.test(w) && w.length > 4 ? 3 : 0);
-}
 /** Splits a line into runs of one language. `strong` marks a piece that stood in bold: a short one of unknown kind is an English word. */
 function runs(line: string, locale: Locale, strong: boolean): Say[] {
-  const words = line.split(/(\s+)/), kinds: (Lang | undefined)[] = words.map((w) => {
-    if (/[\u0400-\u04ff]/.test(w)) return /[ўқғҳ]/i.test(w) ? "uz" : locale === "uz" ? "uz" : "ru";
-    if (!/[a-z]/i.test(w)) return undefined;
-    if (locale === "ru") return "en"; // a Russian answer has Latin letters only in English words
-    const score = guess(w.replace(/^[^\p{L}]+|[^\p{L}']+$/gu, "")); return score >= 2 ? "en" : score <= -2 ? "uz" : undefined;
-  });
-  const first = kinds.find(Boolean) ?? (strong && locale !== "en" && /[a-z]/i.test(line) && line.trim().split(/\s+/).length < 4 ? "en" : locale), out: Say[] = []; let now = first;
-  words.forEach((w, i) => { now = kinds[i] ?? now; const last = out.at(-1); if (last && (last.lang === now || !/[\p{L}\d]/u.test(w))) last.text += w; else out.push({ text: w, lang: now }); });
-  return out.map((s) => ({ ...s, text: s.text.trim() })).filter((s) => /[\p{L}\d]/u.test(s.text));
+  const words = line.split(/\s+/).filter(Boolean), said = words.filter((w) => /[\p{L}]/u.test(w)), known = (w: string, i: number): Lang | undefined => {
+    if (/[\u0400-\u04ff]/.test(w)) return /[ўқғҳ]/i.test(w) || locale === "uz" ? "uz" : "ru";
+    if (SIGNS.test(w) || (/^[(\d]*[a-z]{1,3}[)\d]*[.,;:]?$/i.test(w) && [words[i - 1], words[i + 1]].some((x) => x && MATH.test(x)))) return locale; // a letter of a formula
+    if (locale === "uz" && isTense(w)) return "uz";
+    return locale === "ru" ? "en" : undefined; // a Russian answer has Latin letters only in English words
+  };
+  // Only Uzbek and English have to be told apart; a short bold piece is more likely to be an English word.
+  const fixed = words.map(known), kinds = locale === "ru" ? fixed : tongues(words, locale, fixed, strong && locale === "uz" && said.length < 4 ? 1.5 : 0), out: Say[] = [];
+  let now: Lang = (locale === "ru" ? kinds.find(Boolean) : kinds[words.indexOf(said[0])]) ?? locale;
+  words.forEach((w, i) => { const spoken = /\p{L}/u.test(w); if (spoken) now = kinds[i] ?? now; const last = out.at(-1); if (last && (last.lang === now || !/[\p{L}\d]/u.test(w))) last.text += ` ${w}`; else out.push({ text: w, lang: now }); });
+  return out.filter((s) => /[\p{L}\d]/u.test(s.text));
 }
+const SIGNS = /[²³√π]/, MATH = /^[+=×÷−±/]$/;
+/** A sign between two numbers or letters of a formula is said, one between words is a pause. */
+const SUM = /(?<=[\d²³)]|(?<!\p{L})\p{L}) [+=/] (?=[\d(√−π]|[a-z]{1,2}[²³)]?(?![\p{L}']))/giu;
 /** Leaves out what cannot be said: marks, arrows and the signs of a transcription. */
-const clean = (text: string) => text.replace(/\/[^/\n]*[^\x00-\x7f/\n][^/\n]*\//g, " ").replace(/(\*\*[^*\n]+\*\*) \/[^/\n]+\//g, "$1").replace(/[•→·|]|\s\+\s|\s=\s/g, ", ").replace(/([\p{L}'])\s*\/\s*(?=[\p{L}'])/gu, "$1, ").replace(/(^|\n)[\s,]+/g, "$1").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/[ \t]+/g, " ");
+const clean = (text: string) => plain(text.replace(SUM, (x) => ` ${{ "+": "\ue001", "=": "\ue002", "/": "\ue003" }[x.trim()]} `)).replace(/[\ue001-\ue003]/g, (c) => ({ "\ue001": "+", "\ue002": "=", "\ue003": "/" })[c]!);
+const plain = (text: string) => text.replace(/\/[^/\n]*[^\x00-\x7f/\n][^/\n]*\//g, " ").replace(/(\*\*[^*\n]+\*\*) \/[^/\n]+\//g, "$1").replace(/[•→·|]|\s\+\s|\s=\s/g, ", ").replace(/([\p{L}'])\s*\/\s*(?=[\p{L}'])/gu, "$1, ").replace(/(^|\n)[\s,]+/g, "$1").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/[ \t]+/g, " ");
 /** A comma goes to the piece before it, and every line ends with a full stop: the voice pauses there and the screen begins a new line. */
 function tidy(items: Say[]): Say[] {
   const out: Say[] = [];
@@ -42,6 +42,9 @@ const read = (text: string, locale: Locale): Say[] => clean(text).split("\n").fi
 
 /** Long pieces are cut at a sentence or a comma: some browsers fall silent in the middle of a long one. */
 export function short(items: Say[], most = 170): Say[] {
+  return cutUp(items, most).map(({ said: _, ...s }) => { const said = s.lang === "uz" ? sayUzbek(s.text) : s.text; return said === s.text ? s : { ...s, said }; });
+}
+function cutUp(items: Say[], most: number): Say[] {
   return items.flatMap((s) => { const out: Say[] = []; let rest = s.text; while (rest.length > most) { const part = rest.slice(0, most), cut = Math.max(part.lastIndexOf(". "), part.lastIndexOf("? "), part.lastIndexOf("! ")) + 1 || part.lastIndexOf(", ") + 1 || part.lastIndexOf(" ") || most; out.push({ ...s, text: rest.slice(0, cut).trim() }); rest = rest.slice(cut).trim(); } return rest ? [...out, { ...s, text: rest }] : out; });
 }
 
@@ -57,13 +60,13 @@ export function captions(items: Say[], most = 90): { line: string; before: numbe
 }
 
 const OWN = { cards: ["Mana so'zlar.", "Вот слова.", "Here are the words."], more: ["Qolganlari ekranda.", "Остальные на экране.", "The rest are on the screen."], instead: ["Bunday deng:", "Скажите так:", "Say it like this:"], or: ["yoki", "или", "or"], what: ["Qaysi javob to'g'ri?", "Какой ответ верный?", "Which answer is right?"], right: ["To'g'ri javob:", "Верный ответ:", "The right answer is"], score: ["Natija: {m} tadan {n} ta to'g'ri.", "Результат: {n} из {m}.", "You got {n} out of {m}."] } satisfies Record<string, T3>;
-/** What is said aloud from an answer: whole texts, a few examples and words; the rest stays on the screen. */
-export function spoken(turn: { parts: Block[]; bad?: string }, locale: Locale, most = 700): Say[] {
+/** What is said aloud from an answer: whole texts, a few examples and words; the rest stays on the screen. A lesson carries its own shorter wording and may be read to its end. */
+export function spoken(turn: { parts: Block[]; bad?: string }, locale: Locale, most = turn.parts.some((p) => (p.kind === "text" && p.say) || (p.kind === "examples" && p.whole)) ? 1500 : 700): Say[] {
   const mood = moodOf(turn), out: Say[] = [], own = (en: string, uz: string, ru: string): Say[] => [{ text: en, lang: "en", mood: "explain" }, ...(locale === "ru" && ru ? [{ text: ru, lang: "ru" } as Say] : uz && locale !== "en" ? [{ text: uz, lang: "uz" } as Say] : [])];
   let used = 0;
   for (const p of turn.parts) {
     if (used > most) break;
-    const add: Say[] = p.kind === "text" ? read(p.text, locale) : p.kind === "examples" ? p.items.slice(0, 3).flatMap(([en, mine]) => own(en, locale === "uz" ? mine : "", locale === "ru" ? mine : ""))
+    const add: Say[] = p.kind === "text" ? read(p.say ?? p.text, locale) : p.kind === "examples" ? p.items.slice(0, p.whole ? 20 : 3).flatMap(([en, mine]) => own(en, locale === "uz" ? mine : "", locale === "ru" ? mine : ""))
       : p.kind === "fix" ? [{ text: pick(OWN.instead, locale), lang: locale, mood: "wink" }, { text: p.right, lang: "en", mood: "wink" }]
       : p.kind === "cards" && p.words.length > 1 ? [{ text: pick(OWN.cards, locale), lang: locale, mood: "happy" }, ...p.words.slice(0, 4).flatMap((w) => own(`${w.word},`, w.uz && `${w.uz}.`, w.ru && `${w.ru}.`)), ...(p.words.length > 4 ? [{ text: pick(OWN.more, locale), lang: locale } as Say] : [])] : [];
     for (const s of add) { if (used > most) break; used += s.text.length; out.push({ mood, ...s }); }
@@ -86,7 +89,7 @@ const CRY: Partial<Record<Mood | "right" | "wrong" | "hello" | "bye" | "wait", T
   wrong: [["Eh, ozgina qoldi.", "Эх, почти.", "Oh, so close."], ["Hechqisi yo'q.", "Ничего страшного.", "Never mind."], ["Xafa bo'lmang.", "Не расстраивайтесь.", "Do not worry."]],
   hello: [["Salom! Sizni ko'rganimdan xursandman. Nimani o'rganamiz?", "Привет! Рад вас видеть. Что будем учить?", "Hello! I am so happy to see you. What shall we learn?"], ["Assalomu alaykum! Eshityapman, savolingizni ayting.", "Здравствуйте! Слушаю вас, задайте вопрос.", "Hi there! I am listening, ask me anything."]],
   bye: [["Xayr! Yana keling, kutib qolaman.", "Пока! Приходите ещё, буду ждать.", "Goodbye! Come back soon, I will be waiting."]],
-  wait: [["Hmm, o'ylab ko'ray.", "Хм, дайте подумать.", "Hmm, let me think."]], sorry: [["Voy, kechirasiz.", "Ой, извините.", "Oh, sorry."]], happy: [["Ajoyib!", "Отлично!", "Lovely!"], ["Juda yaxshi savol!", "Хороший вопрос!", "Good question!"]], proud: [["Barakalla!", "Молодец!", "Well done!"]], wink: [["Qani, tayyormisiz?", "Ну что, готовы?", "Ready?"]],
+  wait: [["Hmm, o'ylab ko'ray.", "Хм, дайте подумать.", "Hmm, let me think."]], sorry: [["Voy, kechirasiz.", "Ой, извините.", "Oh, sorry."]], happy: [["Ajoyib!", "Отлично!", "Lovely!"], ["Juda yaxshi savol!", "Хороший вопрос!", "Good question!"]], proud: [["Barakalla!", "Молодец!", "Well done!"]], love: [["Voy, rahmat!", "Ой, спасибо!", "Oh, thank you!"]], wink: [["Qani, tayyormisiz?", "Ну что, готовы?", "Ready?"]],
 };
 const FEEL: Partial<Record<string, Mood>> = { right: "proud", wrong: "sorry", hello: "happy", bye: "wink", wait: "think" };
 export function cry(kind: keyof typeof CRY, locale: Locale, random = Math.random): Say[] { const all = CRY[kind]; return all ? [{ text: pick(all[Math.floor(random() * all.length)], locale), lang: locale, mood: FEEL[kind] ?? (kind as Mood) }] : []; }

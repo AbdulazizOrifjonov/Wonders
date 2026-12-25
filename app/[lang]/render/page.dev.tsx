@@ -30,6 +30,12 @@ export default function Render() {
         for (let i = 0; i < 90; i++) { const from = performance.now(); set.forEach((m) => (m.rotation.y += 0.03)); paint.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); times.push(performance.now() - from); }
         times.sort((a, b) => a - b); setShots([[`bench ${times[45].toFixed(1)} ms, slow ones ${times[85].toFixed(1)} ms`, "/3d/star.webp"]]); return;
       }
+      if (asked.has("spin")) { // open /render?spin=crown: sixty pictures of a sixth of a turn to the right, then `python scripts/pictures.py turning .next/shots crown`
+        const name = asked.get("spin")!, model = build(name as ModelName), holder = new THREE.Group().add(model), lean = model.quaternion.clone(), by = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); scene.remove(sky); fill.intensity = 0.5; scene.environmentIntensity = 0.82; scene.add(holder); paint.setSize(400, 400, false);
+        const size = new THREE.Box3().setFromObject(holder), r = size.getSize(new THREE.Vector3()); holder.position.sub(size.getCenter(new THREE.Vector3())); camera.position.set(0, 0, (Math.max(r.x, r.y) / 2 / Math.tan((12 * Math.PI) / 180)) * 1.1 + r.z / 2);
+        for (let i = 0; i < 60; i++) { model.quaternion.copy(lean).multiply(by.setFromAxisAngle(up, ((i / 60) * Math.PI) / 3)); paint.render(scene, camera); paint.render(scene, camera); await fetch("/render/save", { method: "POST", body: JSON.stringify({ name: `${name}turn${String(i).padStart(2, "0")}`, data: canvas.current!.toDataURL("image/png") }) }); }
+        document.title = "ready"; return;
+      }
       const moods = asked.get("mood")?.split(","), list: [ModelName, string?][] = moods ? moods.map((m) => [asked.has("girl") ? "robotGirl" : "robot", m]) : (Object.keys(MODELS) as ModelName[]).filter((n) => !only || only.includes(n)).map((n) => [n]);
       for (const [name, mood] of list) { // open /render?look&shots=4&mood=happy,think:0.8 to see the feelings of the robot; the number opens its mouth
         if (gone) return;

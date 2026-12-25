@@ -67,3 +67,11 @@ test("without an Uzbek voice a Turkish or a Russian one reads it", () => {
   assert.equal(voicesFor(PC, "uz")[0].how, "ru"); assert.equal(pickVoice([...PC, voice("Yelda", "tr-TR")], "uz", "m")!.how, "tr", "the language matters more than the sex");
   assert.deepEqual(voicesFor([], "uz"), []); assert.deepEqual(voicesFor([voice("Anna", "de-DE")], "ru"), []);
 });
+
+test("in a mixed line the Uzbek words are read by the Uzbek voice and the English ones by the English voice", () => {
+  const cut = (t: string) => spoken({ parts: [{ kind: "text", text: t }] }, "uz").map((s) => `${s.lang}:${s.text.toLowerCase().replace(/[^a-z' ]/g, "").trim()}`).join("|");
+  for (const t of ["Yarimgacha past (o'tdi), yarimdan keyin to (qoldi)", "Yasalishi: have + fe'lning uchinchi shakli.", "have, has (hozirgacha), had (o'tmishdagi paytgacha)"]) for (const x of cut(t).split("|")) if (x.startsWith("en")) assert.doesNotMatch(x, /yarim|yasal|gacha|shakl|dagi|qoldi/, `${t} -> ${x}`);
+  for (const t of ["Bugun havo juda yaxshi, sayr qilamiz.", "Menga bir piyola choy bering.", "U har kuni maktabga piyoda boradi."]) assert.ok(cut(t).split("|").every((x) => x.startsWith("uz")), cut(t));
+  for (const t of ["She wanted to speak English all the time.", "Could you repeat that, please?", "I have been learning for a year."]) assert.ok(cut(t).split("|").every((x) => x.startsWith("en")), cut(t));
+  assert.match(cut("Yosh have bilan emas, am bilan aytiladi."), /en:have\|.*en:am\|/);
+});

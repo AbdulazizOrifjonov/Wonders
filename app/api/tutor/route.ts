@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { ask, close, connected, open, Stopped, sweep, type Line } from "@/lib/agent";
 import { brief, exact } from "@/lib/dictionary";
-import { quick, wiki } from "@/lib/facts";
+import { easy, quick, wiki } from "@/lib/facts";
 import { answer, googleReady, type Turn } from "@/lib/google";
 import { daily, visitor } from "@/lib/limit";
 import type { Saved } from "@/lib/progress";
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null), message = body?.message;
   if (typeof message !== "string" || message.length > MAX_MESSAGE) return Response.json({ error: "message" }, { status: 400 });
   const jar = await cookies(), lang = jar.get("lang")?.value, locale: Locale = lang === "ru" || lang === "en" ? lang : "uz";
+  const before = (Array.isArray(body.before) ? body.before : []).filter((x: unknown): x is string => typeof x === "string" && !!x.trim()).slice(-4).map((x: string) => x.slice(0, 300)); // the learner's earlier questions: "nega?" is about them
   const recent: Saved[] = (Array.isArray(body.recent) ? body.recent : []).filter((w: unknown): w is string => typeof w === "string" && !!w && w.length <= 60).slice(0, 20).map(brief);
 
   const claude = message.trim() ? connected() : null; let id = jar.get("talk")?.value ?? "", talk = talks.get(id);
@@ -37,10 +38,11 @@ export async function POST(request: Request) {
   return new Response(new ReadableStream({
     async start(out) {
       let spoke = false; const send = (line: Answer) => { try { out.enqueue(text.encode(`${JSON.stringify(line)}\n`)); } catch { /* the visitor has left */ } };
-      const mine = reply(message, locale, Math.random, recent);
+      const mine = reply(message, locale, Math.random, recent, before);
       const own = async (why?: Stopped["why"] | "day") => {
         send({ type: "engine", engine: "own", why }); let away = false;
-        const fact = quick(message, locale) ?? (mine.lost && message.trim().split(/\s+/).length > 1 ? await wiki(message, locale, AbortSignal.any([stop.signal, AbortSignal.timeout(7000)])).catch(() => { away = true; return null; }) : null);
+        const soon = AbortSignal.any([stop.signal, AbortSignal.timeout(7000)]), search = mine.lost && message.trim().split(/\s+/).length > 1;
+        const fact = quick(message, locale) ?? (search ? await wiki(message, locale, soon).catch(() => { away = true; return null; }) : null) ?? (search && !away && locale !== "en" && mine.keys?.length ? await easy(mine.keys, locale, soon).catch(() => null) : null);
         const other = fact || !mine.lost ? mine : unanswered(message, locale, mine, away);
         if (fact) { send({ type: "block", block: { kind: "text", text: fact.text } }); if (fact.link) send({ type: "block", block: { kind: "link", ...fact.link } }); } else other.blocks.forEach((block) => send({ type: "block", block }));
         send({ type: "next", items: fact ? onwards(locale) : other.next });

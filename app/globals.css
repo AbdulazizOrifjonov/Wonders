@@ -44,6 +44,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 @keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
 @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
 @keyframes sway { from { transform: rotate(-3.5deg); } to { transform: translateY(-5px) rotate(3.5deg); } }
+@keyframes bob { from { transform: translateY(1px); } to { transform: translateY(-1px); } }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 /* Short, and only the first few come one after another: a page is there at once and never makes anybody wait for its entrance. */
 .rise { animation: rise .3s var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 6) * 22ms); }
@@ -57,6 +58,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .grow-y { transform-origin: bottom; animation: grow-y .8s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 150ms); }
 .draw { stroke-dasharray: 1; animation: draw 1.2s var(--ease-out) .15s both; }
 .sway { animation: sway .55s ease-in-out infinite alternate; transform-origin: 50% 85%; }
+.bob { animation: bob 2.4s ease-in-out infinite alternate; }
 .float { animation: float 3.2s ease-in-out infinite alternate; }
 .twinkle { animation: twinkle 3.4s ease-in-out calc(var(--i) * -.7s) infinite; }
 .drift { animation: drift 9s ease-in-out calc(var(--i) * -1.3s) infinite alternate; }

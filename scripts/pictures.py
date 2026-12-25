@@ -1,5 +1,6 @@
 """Makes the sizes of the pictures in public/3d and public/emoji.
     python scripts/pictures.py 3d <folder with name.png>      the photographs saved by the /render page (.next/shots)
+    python scripts/pictures.py turning <that folder> crown   the picture that turns, from /render?spin=crown
     python scripts/pictures.py emoji <folder with code.png>   the 256 px originals of microsoft/fluentui-emoji (MIT)
 Every size is drawn from the largest picture and saved on its own, so the browser never has to shrink or stretch much
 and the outlines stay sharp. The word pictures only exist at 256 px: they are enlarged and their outline is drawn again."""
@@ -78,7 +79,20 @@ def make(job):
         save(resize(picture, width, redraw=kind == "emoji"), kind, path.stem, width)
 
 
+def turning(source, name):
+    """Sixty pictures of a sixth of a turn (the model looks the same again after it) become one small picture that never stops."""
+    frames = [Image.open(p).convert("RGBA") for p in sorted(source.glob(f"{name}turn*.png"))]
+    edges = [f.getbbox() for f in frames]
+    around = (min(e[0] for e in edges) - 3, min(e[1] for e in edges) - 3, max(e[2] for e in edges) + 3, max(e[3] for e in edges) + 3)
+    size = (200, round(200 * (around[3] - around[1]) / (around[2] - around[0])))
+    frames = [f.crop(around).resize(size, Image.LANCZOS) for f in frames]
+    frames[0].save(ROOT / "3d" / f"{name}Turning.avif", save_all=True, append_images=frames[1:], duration=66, loop=0, quality=45, speed=4)
+    return size
+
+
 if __name__ == "__main__":
     kind, source, only = sys.argv[1], pathlib.Path(sys.argv[2]), set(sys.argv[3:])
+    if kind == "turning":
+        sys.exit(print([turning(source, name) for name in only]))
     with multiprocessing.Pool(3) as pool:
         print(len(pool.map(make, [(kind, p) for p in sorted(source.glob("*.png")) if not only or p.stem in only])), "pictures")

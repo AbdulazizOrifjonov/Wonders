@@ -62,8 +62,26 @@ export function skin(across: number, down: number, spot: (u: number, v: number) 
   for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) { const a = j * row + i, b = j * row + ((i + 1) % row), c = a + row, d = b + row; faces.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3)); g.setIndex(faces); g.computeVertexNormals(); return g;
 }
+/** A tongue of fire: round at the foot, swaying to a tip. */
+export const tongue = (high: number, wide: number, sway: number, m: THREE.Material, p?: V, lean = 0) => mesh(skin(56, 60, (u, v) => { const a = u * PI * 2, y = v ** 1.15, r = wide * Math.sqrt(1 - (1 - Math.min(1, y / 0.3)) ** 2) * (y < 0.3 ? 1 : Math.max(0, 0.5 + 0.5 * Math.cos((PI * (y - 0.3)) / 0.7)) ** 0.82); return [Math.sin(a) * r + sway * (Math.sin(y * PI * 1.7) * 0.9 + y ** 3 * 1.9), y * high, Math.cos(a) * r * 0.78]; }), m, p, [0, 0, lean]);
+/** The continents in broad strokes: longitude and latitude, corner by corner. */
+const LAND: [number, number][][] = [
+  [[-166, 66], [-140, 70], [-108, 72], [-82, 72], [-64, 60], [-56, 51], [-70, 43], [-76, 35], [-81, 27], [-84, 30], [-97, 26], [-95, 18], [-87, 20], [-83, 9], [-92, 14], [-106, 21], [-114, 31], [-124, 41], [-128, 52], [-150, 60]],
+  [[-78, 8], [-62, 11], [-50, 1], [-35, -7], [-40, -22], [-52, -33], [-64, -42], [-68, -54], [-74, -50], [-71, -30], [-71, -18], [-81, -5]],
+  [[-16, 15], [-17, 22], [-6, 35], [10, 37], [20, 31], [32, 31], [38, 18], [44, 11], [51, 12], [40, -3], [40, -15], [33, -26], [26, -34], [18, -34], [12, -17], [9, 3], [-7, 5]],
+  [[-9, 37], [-9, 43], [-2, 47], [4, 52], [9, 57], [5, 61], [16, 69], [28, 71], [44, 67], [68, 70], [100, 77], [140, 73], [178, 68], [163, 59], [156, 52], [140, 54], [131, 43], [122, 38], [121, 29], [108, 20], [106, 10], [100, 3], [97, 17], [89, 22], [80, 14], [77, 8], [72, 20], [60, 25], [56, 19], [44, 13], [35, 29], [35, 36], [27, 38], [22, 38], [16, 40], [8, 44], [0, 38]],
+  [[114, -22], [122, -17], [131, -12], [137, -15], [142, -11], [147, -19], [153, -28], [149, -38], [138, -35], [130, -32], [116, -35]],
+  [[-54, 82], [-22, 82], [-22, 71], [-42, 60], [-54, 68]], [[-6, 50], [1, 51], [-2, 58], [-6, 57]], [[131, 32], [141, 36], [145, 44], [140, 42]], [[44, -25], [49, -14], [48, -24]], [[96, 5], [106, -5], [115, -8], [118, 3], [109, 4]], [[131, -1], [146, -6], [150, -10], [138, -8]], [[167, -46], [175, -41], [177, -38], [172, -44]], [[-179, -76], [-60, -70], [0, -70], [90, -67], [179, -76], [179, -90], [-179, -90]],
+];
+/** Land for a globe: a second ball that rises out of the sea only where there is a continent, so the coasts are smooth. */
+export function land(radius: number, high = 0.024) {
+  const shore = (x: number, y: number) => { let best = -99; const k = Math.max(0.25, Math.cos((y * PI) / 180));
+    for (const ring of LAND) { let inside = false, near = 99; ring.forEach(([ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length], vx = (bx - ax) * k, vy = by - ay, wx = (x - ax) * k, wy = y - ay, t = Math.max(0, Math.min(1, (wx * vx + wy * vy) / (vx * vx + vy * vy))); near = Math.min(near, Math.hypot(wx - vx * t, wy - vy * t)); if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside; }); best = Math.max(best, inside ? near : -near); }
+    return Math.max(-1, Math.min(1, best / 3.2)); };
+  return skin(150, 84, (u, v) => { const lon = u * 360 - 180, lat = 90 - v * 180, e = shore(lon, lat), r = radius + high * (e < 0 ? e : Math.sin((e * PI) / 2)), a = (lon * PI) / 180, b = (lat * PI) / 180; return [Math.sin(a) * Math.cos(b) * r, Math.sin(b) * r, Math.cos(a) * Math.cos(b) * r]; });
+}
 /** Between a ball (`p` = 2) and a box with round corners (`p` = 4 and more). */
-export const blob = (w: number, h: number, d: number, p: number, m: THREE.Material, place?: V) => mesh(skin(64, 44, (u, v) => { const a = u * PI * 2, b = v * PI, x = Math.sin(a) * Math.sin(b), y = Math.cos(b), z = Math.cos(a) * Math.sin(b), r = (Math.abs(x / w) ** p + Math.abs(y / h) ** p + Math.abs(z / d) ** p) ** (-1 / p); return [x * r, y * r, z * r]; }), m, place);
+export const blob = (w: number, h: number, d: number, p: number, m: THREE.Material, place?: V, fine = 1) => mesh(skin(64 * fine, 44 * fine, (u, v) => { const a = u * PI * 2, b = v * PI, x = Math.sin(a) * Math.sin(b), y = Math.cos(b), z = Math.cos(a) * Math.sin(b), r = (Math.abs(x / w) ** p + Math.abs(y / h) ** p + Math.abs(z / d) ** p) ** (-1 / p); return [x * r, y * r, z * r]; }), m, place);
 /** Cut crystal: a glass skin over its own mirrored inner faces, so it sparkles from every side. */
 export const crystal = (g: THREE.BufferGeometry, p?: V, r?: V, s?: number | V) => at(all(new THREE.Mesh(g, M.core), new THREE.Mesh(g, M.crystal)), p, r, s);
 /** Gives an object a life of its own in the live scenes; `t` is seconds. */
@@ -103,6 +121,11 @@ export function crownWall(tips: number, radius: number, low: number, high: numbe
     for (let i = 0; i < m; i++) { const p = a * m + i, q = a * m + ((i + 1) % m), n = ((a + 1) % round) * m + i, o = ((a + 1) % round) * m + ((i + 1) % m); faces.push(p, n, q, q, n, o); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3)); g.setIndex(faces); g.computeVertexNormals(); return g;
+}
+/** A thin band that follows the upper edge of that wall. */
+export function crownEdge(tips: number, radius: number, low: number, high: number, thick: number, flare: number, band: number, m: THREE.Material) {
+  const round = tips * 24, line = many(round, (i) => { const turn = (i / round) * PI * 2, x = Math.abs((((i / round) * tips + 0.5) % 1) - 0.5) * 2, y = low + (high - low) * (1 - x) ** 1.5 + thick / 2, r = radius * (1 + flare * (y / high) ** 2); return new THREE.Vector3(Math.sin(turn) * r, y, Math.cos(turn) * r); });
+  return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line, true), round * 2, band, 10, true), m);
 }
 export const dome = (r: number, m: THREE.Material, p: V) => all(turned([[r * 0.86, 0], [r * 1.06, r * 0.45], [r * 0.82, r * 1.05], [r * 0.3, r * 1.5], [0.001, r * 1.85]], m, p), ball(r * 0.1, M.metal, [p[0], p[1] + r * 1.95, p[2]]));
 export const ground = (m = M.white) => all(cyl(1.25, 1.25, 0.12, m, [0, -0.86, 0]), cyl(1.3, 1.22, 0.1, M.sky, [0, -0.95, 0]));

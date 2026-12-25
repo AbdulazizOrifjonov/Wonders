@@ -38,6 +38,6 @@ test("a short breakdown of Wikipedia is waited out, a long one is reported", asy
 test("a question without an answer is not answered with a word-for-word translation", () => {
   const q = "Amir Temur kim bo'lgan?", mine = reply(q, "uz", Math.random, []); assert.ok(mine.lost);
   const away = unanswered(q, "uz", mine, true); assert.equal(away.blocks.length, 1); assert.match(JSON.stringify(away.blocks), /Vikipediya.*hozir javob bermayapti/); assert.equal(away.next[0], q);
-  assert.match(JSON.stringify(unanswered(q, "uz", mine, false).blocks[0]), /topa olmadim/);
+  assert.match(JSON.stringify(unanswered(q, "uz", mine, false).blocks[0]), /tayyor javobim yo'q/);
   const said = "men maktabga boraman", plain = reply(said, "uz", Math.random, []); assert.equal(unanswered(said, "uz", plain, true), plain);
 });

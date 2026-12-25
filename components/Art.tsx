@@ -1,9 +1,20 @@
-import { picFile, sharp, shownAt } from "@/lib/art";
+import { picFile, sharp, SHOT, shownAt } from "@/lib/art";
 import type { ModelName } from "@/lib/models";
 
 /** A 3D object of Wonders. (It used to fly from the card to the page behind it. For that React held the new page back until its pictures had come, up to a second.) */
 export function Art({ name, className = "", late = false }: { name: ModelName; className?: string; /** loads only when it is seen */ late?: boolean }) {
   return <img {...sharp("3d", `${name}.webp`, shownAt(className))} width={320} height={320} loading={late ? "lazy" : undefined} className={`art select-none object-contain ${className}`} />;
+}
+
+/** A 3D object that turns to the right without end and gently rises and sinks. It is a small moving picture, so the phone has nothing to calculate;
+    whoever asked for less motion sees it stand still. */
+export function Turning({ name, className = "" }: { name: "crown"; className?: string }) {
+  return (
+    <span aria-hidden className={`pop block ${className}`}><picture className="bob block">
+      <source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcSet={`/3d/${name}Turning.avif${SHOT["3d"]}`} />
+      <img src={`/3d/160/${name}.webp${SHOT["3d"]}`} alt="" draggable={false} width={200} height={168} className="art h-auto w-full select-none object-contain" />
+    </picture></span>
+  );
 }
 
 /** The 3D picture of a word. */

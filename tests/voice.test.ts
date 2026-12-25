@@ -4,12 +4,16 @@ import test from "node:test";
 import { firstOf, placeWords, ssml } from "../lib/aloud.ts";
 import { guess, placeAt, shapeOf } from "../lib/clip.ts";
 import { botOf, isWho, PEOPLE, person, shiftOf } from "../lib/readers.ts";
+import { sayUzbek } from "../lib/say-uz.ts";
+import { spoken } from "../lib/speech.ts";
 import { LANGS } from "../lib/text.ts";
+import { breaths } from "../lib/breath.ts";
 
 test("six different people read in three languages", () => {
   const all = Object.keys(PEOPLE); assert.equal(all.length, 6); assert.ok(isWho("lola") && !isWho("toString") && !isWho(null));
   for (const l of LANGS) assert.equal(new Set(all.map((w) => JSON.stringify(person(w as never).takes[l]))).size, 6, l);
-  for (const w of all) { const p = person(w as never); assert.match(p.takes.uz.voice, /^uz-UZ-/); assert.match(p.takes.ru.voice, /^ru-RU-/); for (const l of LANGS) assert.ok(p.sample[l].length > 40); }
+  for (const w of all) { const p = person(w as never); assert.match(p.takes.uz.voice, /^uz-UZ-/); assert.match(p.takes.ru.voice, /Multilingual/); // they say the English words of a Russian answer too
+    for (const l of LANGS) assert.ok(p.sample[l].length > 40); }
   assert.deepEqual([...new Set(all.map((w) => person(w as never).sex))].sort(), ["f", "m"]);
 });
 test("three voices belong to each of the two robots, and every robot has its picture", () => {
@@ -42,4 +46,12 @@ test("a slow or broken try is overtaken by the next one", async () => {
   assert.deepEqual(await firstOf([{ after: 0, run: wait(500, "a") }, { after: 20, run: wait(5, "b") }]), { value: "b", which: 1 });
   const began = performance.now(); assert.equal((await firstOf([{ after: 0, run: wait(1, "a", true) }, { after: 5000, run: wait(1, "b") }])).value, "b"); assert.ok(performance.now() - began < 1000, "a failure does not wait for the delay");
   await assert.rejects(firstOf([{ after: 0, run: wait(1, "a", true) }, { after: 1, run: wait(5, "b", true) }]), /[ab]/);
+});
+test("Uzbek numbers, orders, units and formulas are put into words for the voice", () => {
+  for (const [written, aloud] of [["1-tur, 2-shakl va 12 ta zamon.", "birinchi tur, ikkinchi shakl va o'n ikki ta zamon."], ["1950-yilda 25% edi", "ming to'qqiz yuz ellikinchi yilda yigirma besh foiz edi"], ["300 000 km/s", "uch yuz ming kilometr sekundiga"], ["149,6 million km", "yuz qirq to'qqiz butun o'ndan olti million kilometr"], ["a² + b² = c². Masalan, 9 + 16 = 25.", "a kvadrat plyus be kvadrat teng se kvadrat. Masalan, to'qqiz plyus o'n olti teng yigirma besh."], ["F = ma", "ef teng em a"], ["2-3 kun, soat 14:30", "ikki uch kun, soat o'n to'rt o'ttiz"], ["20-asr", "yigirmanchi asr"], ["B1 daraja", "B bir daraja"], ["Bu Past Continuous", "Bu past kontinyus"], ["Oddiy gap, raqamsiz.", "Oddiy gap, raqamsiz."], ["1000", "ming"], ["2 001 000", "ikki million ming"], ["0", "nol"]]) assert.equal(sayUzbek(written), aloud, written);
+});
+test("a Russian answer with English words is one person's speech, an Uzbek one leaves English to an English voice", () => {
+  const ru = breaths(spoken({ parts: [{ kind: "text", text: "Слово have значит «у меня есть»." }] }, "ru")); assert.equal(ru.length, 1); assert.equal(ru[0].lang, "ru"); assert.match(ru[0].text, /Слово have значит/);
+  const whole = breaths(spoken({ parts: [{ kind: "examples", items: [["She has already finished her homework.", "Она уже сделала уроки."]] }] }, "ru")); assert.deepEqual(whole.map((b) => b.lang), ["ru", "ru"]);
+  const uz = breaths(spoken({ parts: [{ kind: "text", text: "Present Simple: 1-tur. Men har kuni ishlayman." }] }, "uz")); assert.deepEqual(uz.map((b) => b.lang), ["uz"]); assert.match(uz[0].text, /prezent simpl/); assert.match(uz[0].text, /birinchi tur/); assert.equal(uz[0].parts[0].say.text, "Present Simple:");
 });

@@ -43,7 +43,7 @@ test("each grammar topic is found by its own name and is complete", () => {
     for (const [en, uz, ru] of r.examples) { assert.match(en, /^[A-Z].*[.?!]$/); assert.ok(uz && /[а-яё]/i.test(ru), en); }
     for (const l of ["ru", "en"] as const) assert.doesNotMatch(said(ask(r.title[LANGS.indexOf(l)], l)), /fe'l|sifat|shakl|birlik|narsa|yordamchi|\bega\b/, `${l}: Uzbek left in ${r.id}`);
   }
-  for (const p of pairs) for (const w of p.words) assert.ok(entries(w).length || bases(w).length, w);
+  for (const p of pairs) if (!p.find) for (const w of p.words) assert.ok(entries(w).length || bases(w).length, w);
 });
 
 test("common mistakes are put right", () => {

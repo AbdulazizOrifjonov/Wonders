@@ -53,15 +53,15 @@ export function firstOf<T>(tries: { after: number; run: (over: AbortSignal) => P
     go();
   });
 }
-let poorUntil = 0; // the Russian voices break off now and then; two voices that know many languages stand in for them, and stay for a while so that one answer is not read by two people
+let poorUntil = 0; // a Russian voice that broke off is replaced for a while, so that one answer is not read by two people
 /** How Gemini should sound. Short and always in the same words, so that the voice stays the same person. */
-const STYLE: Partial<Record<Mood, string>> = { happy: "cheerful and delighted", proud: "warm and proud", wow: "amazed and excited", sorry: "gentle and reassuring", think: "calm and thoughtful", hello: "cheerful and welcoming", wink: "playful" };
+const STYLE: Partial<Record<Mood, string>> = { happy: "cheerful and delighted", proud: "warm and proud", wow: "amazed and excited", sorry: "gentle and reassuring", think: "calm and thoughtful", hello: "cheerful and welcoming", wink: "playful", love: "tender and touched" };
 const styleOf = ({ mood = "calm", rate }: Wish) => `${STYLE[mood] ?? "warm and friendly"}${rate < 0.85 ? ", speaking slowly and clearly" : rate > 1.2 ? ", speaking rapidly" : ""}`;
 const byGoogle = ({ who, lang }: Wish) => !!person(who).takes[lang].google && googleReady("say");
 async function speak(wish: Wish): Promise<Spoken> {
   if (byGoogle(wish)) try { return { audio: await say(wish.text, person(wish.who).takes[wish.lang].google!, styleOf(wish), AbortSignal.timeout(9000)), marks: [], google: true }; } catch (e) { console.error("voice of Google:", (e as Error).message); }
-  const woman = person(wish.who).sex === "f", spare = woman ? "en-US-EmmaMultilingualNeural" : "en-US-BrianMultilingualNeural", ru = wish.lang === "ru";
-  const voices = ru ? (Date.now() < poorUntil ? [spare, undefined, spare] : [undefined, spare, spare]) : [undefined, undefined, wish.lang === "en" ? (woman ? "en-US-EmmaNeural" : "en-US-GuyNeural") : undefined]; // some English voices break off at certain words every time
+  const woman = person(wish.who).sex === "f", own = person(wish.who).takes.ru.voice, spare = (woman ? ["en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural"] : ["en-US-BrianMultilingualNeural", "en-US-AndrewMultilingualNeural"]).find((v) => v !== own)!, native = woman ? "ru-RU-SvetlanaNeural" : "ru-RU-DmitryNeural", ru = wish.lang === "ru";
+  const voices = ru ? (Date.now() < poorUntil ? [spare, undefined, native] : [undefined, spare, native]) : [undefined, undefined, wish.lang === "en" ? (woman ? "en-US-EmmaNeural" : "en-US-GuyNeural") : undefined]; // some English voices break off at certain words every time
   const { value, which } = await firstOf(voices.map((voice, i) => ({ after: ru ? (i === 1 && voices[0] === undefined ? 900 : 2500) : wish.lang === "en" ? 2500 : 3500, run: (over: AbortSignal) => edge(wish, voice, `${wish.lang}${i}${voice ?? ""}`, over) })));
   if (ru && voices[0] === undefined && which > 0) poorUntil = Date.now() + 600_000; return value;
 }
