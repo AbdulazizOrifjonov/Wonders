@@ -2,8 +2,22 @@
 import { norm, type Lang } from "./text.ts";
 import { tongue } from "./tongue.ts";
 
-/** The longest text the translator takes. */
+/** The most that is sent at a time. A text may have any length: a longer one goes piece by piece. */
 export const MAX_TEXT = 3000;
+/** Cuts a long text where a paragraph, a line, a sentence or at least a word ends. Put together, the pieces are the text again. */
+export function slices(text: string, most = MAX_TEXT): string[] {
+  const out: string[] = []; let rest = text;
+  while (rest.length > most) {
+    const part = rest.slice(0, most), after = (end: RegExp) => { const at = [...part.matchAll(end)].at(-1), to = at ? at.index + at[0].length : 0; return to > most / 3 ? to : 0; };
+    const cut = after(/\n\s*\n/g) || after(/\n/g) || after(/[.!?…]["'»”)]*\s+/g) || after(/\s+/g) || (/[\ud800-\udbff]$/.test(part) ? most - 1 : most);
+    out.push(rest.slice(0, cut)); rest = rest.slice(cut);
+  }
+  return [...out, rest];
+}
+/** In the middle of a long text a busy service is waited out; a refusal for the day or for good is not. */
+export async function patient<T>(ask: () => Promise<T>, stop: AbortSignal, waits = [4_000, 20_000, 40_000]): Promise<T> {
+  for (let i = 0; ; i++) try { return await ask(); } catch (e) { if (stop.aborted || i >= waits.length || /^4\d\d$/.test((e as Error).message)) throw e; await new Promise((r) => setTimeout(r, waits[i])); }
+}
 /** A longer text that stands there twice in a row was put in twice by mistake: a keyboard and a paste do that. */
 export const once = (text: string) => { const m = /^(\S+(?:\s+\S+){3,}?)\s*\1$/u.exec(text); return m ? m[1] : text; };
 /** Stands after the last word of a translation. A broken line looks like a finished one to the browser, this sign does not come over it. */

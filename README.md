@@ -33,7 +33,7 @@ Bilib qo'ying:
 - Kompyuterdagi diktofon modeli (1,6 GB) Vercel'ning bepul tarifiga mos emas, shuning uchun u yerda ovozni brauzer yoki Gemini yozadi.
 - Baza GitHub'ga sig'ishi uchun `data/db/` da siqilgan bo'laklarda turadi (56 MB). Sayt yig'ilishidan oldin `npm run unpack` uni o'zi yig'adi. `data/wonders.db` ni qayta yasasangiz, `npm run pack` qiling va bo'laklarni ham yuklang.
 - Vercel'ning bepul (Hobby) tarifi shaxsiy, notijorat saytlar uchun. Oylik chegarasi bor (4 soat protsessor vaqti, 1 million so'rov); tugasa, sayt keyingi davrgacha to'xtashi mumkin.
-- Google'ga bir kishi kuniga 300 ta ovozli gap, 40 ta xabar va 80 ta tarjima yubora oladi (`lib/limit.ts`). Hisob har bir server nusxasida alohida yuradi, shuning uchun bu taxminiy chegara.
+- Google'ga bir kishi kuniga 300 ta ovozli gap, 40 ta xabar va tarjimonga 80 bo'lak matn (har biri 3000 belgigacha, uzun matn o'zi bo'linadi) yubora oladi (`lib/limit.ts`). Hisob har bir server nusxasida alohida yuradi, shuning uchun bu taxminiy chegara.
 
 ## Mikrofon va kamera
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { END, once, received, spoken, target } from "../lib/target.ts";
+import { END, MAX_TEXT, once, patient, received, slices, spoken, target } from "../lib/target.ts";
 
 test("the language of a text is recognised", () => {
   for (const s of ["Hello bro what can I help you", "Hello bro what can I help youHello bro what can I help you", "How are you?", "My friend lives in Tashkent", "I'm fine, thanks", "Good morning", "the weather is nice today", "Where is the nearest pharmacy?"]) assert.equal(spoken(s), "en", s);
@@ -30,4 +30,19 @@ test("the page asks again when a translation breaks off, and never shows half of
 test("the page shows the whole sentence first, and the translator does not carry the dictionary with it", () => {
   assert.doesNotMatch(readFileSync("app/api/translate/route.ts", "utf8"), /from ".*(dictionary|gloss)"/); // it starts at once and stays small
   const page = readFileSync("components/Translator.tsx", "utf8"); assert.match(page, /\/api\/translate/); assert.ok(page.indexOf("{whole}") > 0 && page.indexOf("{whole}") < page.indexOf("pieces.map"));
+});
+test("a text of any length is cut where a paragraph, a sentence or a word ends, and nothing of it is lost", () => {
+  const line = (n: number) => `${n}. Bugun havo yaxshi, do'stim bilan bog'ga bordik. `, long = Array.from({ length: 900 }, (_, i) => line(i) + (i % 12 === 11 ? "\n\n" : "")).join("");
+  for (const text of ["", "Salom", long, long.replace(/\n/g, ""), "so'z ".repeat(5000), "a".repeat(10_000), "😀".repeat(4000), " ".repeat(9000) + "oxiri"]) { const all = slices(text); assert.equal(all.join(""), text); assert.ok(all.every((p) => p.length <= MAX_TEXT), text.slice(0, 20)); }
+  assert.deepEqual(slices("Salom"), ["Salom"]); assert.ok(slices(long).slice(0, -1).every((p) => p.endsWith("\n\n")), "at the end of a paragraph"); assert.ok(slices(long.replace(/\n/g, "")).slice(0, -1).every((p) => /\. $/.test(p)), "at the end of a sentence");
+  assert.ok(slices("😀".repeat(4000)).every((p) => !/^[\udc00-\udfff]|[\ud800-\udbff]$/.test(p)), "no sign is cut in two"); assert.ok(slices(long).length < long.length / MAX_TEXT + 4);
+});
+test("in the middle of a long text a busy minute is waited out, a refusal for the day is not", async () => {
+  const run = async (...answers: string[]) => { let asked = 0; const got = await patient(async () => { const a = answers[asked++]; if (/^\d+$|cut/.test(a)) throw new Error(a); return a; }, new AbortController().signal, [1, 1, 1]).catch((e) => `xato: ${e.message}`); return [asked, got]; };
+  assert.deepEqual(await run("Salom"), [1, "Salom"]); assert.deepEqual(await run("503", "cut", "Salom"), [3, "Salom"]); assert.deepEqual(await run("429", "Salom"), [1, "xato: 429"]); assert.deepEqual(await run("503", "503", "503", "503", "Salom"), [4, "xato: 503"]);
+  const gone = new AbortController(); gone.abort(); await assert.rejects(patient(async () => { throw new Error("503"); }, gone.signal, [1]), /503/);
+});
+test("the page sets no limit, and no text of the site names the service behind it", () => {
+  const page = readFileSync("components/Translator.tsx", "utf8"); assert.doesNotMatch(page, /maxLength|translatorNote/); assert.match(page, /text\.length\} \/ <[^>]+>∞/);
+  for (const f of ["lib/ui.ts", ...readdirSync("content").map((x) => `content/${x}`)]) if (f.endsWith(".ts")) for (const [i, l] of readFileSync(f, "utf8").split("\n").entries()) assert.doesNotMatch(l.replace(/find: \/.*?\/,/g, ""), /gemini/i, `${f}:${i + 1}`);
 });

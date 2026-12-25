@@ -3,7 +3,7 @@ import { daily, foreign, visitor } from "@/lib/limit";
 import { END, MAX_TEXT } from "@/lib/target";
 import { LANGS } from "@/lib/text";
 
-/** Texts sent to Gemini are counted apart from the messages to the teacher. */
+/** Pieces of text sent to Gemini are counted apart from the messages to the teacher. */
 const allowed = daily(80, Number(process.env.TRANSLATE_DAILY) || 500);
 const no = (status: number, error: string) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 

@@ -38,7 +38,7 @@ test("questions about a word are answered in every language", () => {
   assert.match(said("improve so'zi bilan gap tuz"), /improve this house/); assert.match(said("schedule qanday o'qiladi"), /\/ˈʃɛd/); assert.match(said("go bilan went farqi nima?"), /bitta fe'lning shakllari/);
 });
 test("talk about learning, and small talk", () => {
-  for (const [q, l, find] of [["IELTS nima?", "uz", /Listening \(30/], ["Как подготовиться к IELTS?", "ru", /План подготовки/], ["How can I learn English fast?", "en", /A plan for learning/], ["ingliz tilini tez o'rganish uchun nima qilishim kerak?", "uz", /rejasi/], ["necha so'z bilishim kerak", "uz", /2000/], ["A1 dan B2 gacha qancha vaqt kerak", "uz", /soat/], ["Sen kimsan?", "uz", /dasturman/], ["Кто ты?", "ru", /программа/], ["How are you?", "en", /fine/], ["dollar kursi qancha", "uz", /cbu\.uz/]] as const) assert.match(said(q, l), find, q);
+  for (const [q, l, find] of [["IELTS nima?", "uz", /Listening \(30/], ["Как подготовиться к IELTS?", "ru", /План подготовки/], ["How can I learn English fast?", "en", /A plan for learning/], ["ingliz tilini tez o'rganish uchun nima qilishim kerak?", "uz", /rejasi/], ["necha so'z bilishim kerak", "uz", /2000/], ["A1 dan B2 gacha qancha vaqt kerak", "uz", /soat/], ["How are you?", "en", /fine/], ["dollar kursi qancha", "uz", /cbu\.uz/]] as const) assert.match(said(q, l), find, q);
   for (const a of advice) { assert.ok(a.title.every(Boolean) && a.text.every((x) => x.length > 80)); if (a.href) assert.ok(a.go && existsSync(`app/[lang]${a.href}/page.tsx`), a.href); }
   for (const s of smallTalk) for (const t of s.text) assert.ok(t.length === 3 && t.every(Boolean));
   assert.ok(reply("zerikdim", "uz", steady).blocks.some((b) => b.kind === "quiz"));

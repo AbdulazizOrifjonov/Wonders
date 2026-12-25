@@ -109,7 +109,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
           <Mic on={ear.on} busy={ear.busy || ear.opening} onClick={() => { hush(); ear.toggle(lang, { long: true, before: text }); }} t={t} />
           {busy ? <button type="button" aria-label={t.stopIt} title={t.stopIt} onClick={cancel} className="round bg-fill text-white"><Icon name="stop" className="size-5" /></button>
             : <button aria-label={t.send} title={t.send} disabled={!text.trim()} className="round bg-fill text-white transition-opacity disabled:opacity-45"><Icon name="paper-plane-tilt" className="size-5" /></button>}
-          </div><p className="px-3 pt-1.5 pb-0.5 text-center text-xs text-soft">{engine === "claude" ? t.tutorClaude : engine === "google" ? t.tutorGoogle : t.tutorOwn}</p>
+          </div><p className="px-3 pt-1.5 pb-0.5 text-center text-xs text-soft">{engine === "claude" ? t.tutorClaude : engine === "google" ? t.tutorNote : t.tutorOwn}</p>
         </form>
       </div>
       <Sheet open={voices} onClose={() => setVoices(false)} title={t.voiceAi} close={t.close}>{voices && <Voices t={t} locale={locale} />}</Sheet>

@@ -5,7 +5,7 @@ import { pictures } from "../content/pictures.ts";
 import { help } from "../content/support.ts";
 import { basics, chats, lists } from "../content/talk.ts";
 import { school } from "../content/school.ts";
-import { advice } from "../content/advice.ts";
+import { advice, myself } from "../content/advice.ts";
 import { kinds } from "../content/lessons.ts";
 import { topics } from "../content/topics.ts";
 import { bases, brief, entries, exact, levelWords, suggest } from "./dictionary.ts";
@@ -181,6 +181,8 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
   const left = raw.replace(NOISE, " ").replace(SHEET, " ").replace(/[?!.,:;«»"“”]/g, " ").replace(/\s+/g, " ").trim();
   const statement = english && !ABOUT.test(m) && !REQUEST.test(m) && (!ASKING.test(m) || (STORY.test(m) && !raw.includes("?"))), translating = TRANSLATE.test(m), wordy = WORDY.test(m.replace(/(говор|разговарив)\S* (по-английски|на английском)|inglizcha (gapir|gaplash)\S*|(gapir|gaplash)\S* inglizcha/g, " "));
   if (!checking) {
+    const me = !translating && !wordy && m.split(" ").length < 13 && myself.find((x) => x.find.test(m.replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim()));
+    if (me) return { blocks: [text(say(me.text, l))], next: next(ask.quiz, ask.forms, ask.word), sure: true };
     // The buttons send whole titles, so those are matched first and always open the right thing.
     const topic = norm(left).replace(/^(the|a|an) /, ""), title = rules.find((r) => r.title.some((x) => norm(x) === norm(raw) || norm(x) === topic)); // "What is Present Perfect?", too
     if (title) return { blocks: explain(title, l), next: further(title, l), sure: true };

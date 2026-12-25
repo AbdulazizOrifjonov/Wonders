@@ -42,7 +42,7 @@ function clipOf(b: Pick<Breath, "text" | "lang" | "mood">, who: Who, rate: numbe
   clips.set(url, made); if (clips.size > 60) clips.delete(clips.keys().next().value!); return made;
 }
 /** Fetches a word before the button is pressed, so that it sounds at once. */
-export function prepare(text: string, lang: Lang, rate = 1) { try { sound ??= new AudioContext(); void clipOf({ text, lang, mood: undefined }, voiceChoice(), rate * voiceRate(), sound); } catch { /* no sound card */ } }
+export function prepare(text: string, lang: Lang, rate = 1) { if (text.length > 400) return; /* read in pieces, app/api/voice takes no more */ try { sound ??= new AudioContext(); void clipOf({ text, lang, mood: undefined }, voiceChoice(), rate * voiceRate(), sound); } catch { /* no sound card */ } }
 
 /** Says the pieces one after another. Resolves with true at the end, with false when it was cut off or cannot speak. */
 export async function tell(items: Say[], telling: Telling = {}): Promise<boolean> {

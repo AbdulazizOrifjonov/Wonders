@@ -85,3 +85,13 @@ test("what was said before goes with the next question in plain words", () => {
   const got = sofar([{ me: "Bobur kim edi?" }, { parts: [{ kind: "text", text: "**Shoir** va shoh." }, { kind: "cards", title: "x", words: [{ word: "poet", uz: "shoir", ru: "поэт" }] }], next: [] }, { me: "stop" }]);
   assert.deepEqual(got, [{ me: "Bobur kim edi?", you: "**Shoir** va shoh.\npoet" }, { me: "stop", you: "" }]); assert.equal(sofar(Array.from({ length: 30 }, () => ({ me: "x".repeat(900) }))).length, 6);
 });
+test("asked who it is, the teacher speaks for Wonders and names no other service", () => {
+  const got = (q: string, l: Locale) => { const r = reply(q, l, () => 0.3), b = r.blocks[0]; return { sure: !!r.sure, text: b.kind === "text" ? b.text : b.kind }; };
+  const asked: Record<Locale, string[]> = {
+    uz: ["Sen kimsan?", "Isming nima?", "Sening isming nima", "isming kim", "Sen qanday yaralgansan?", "sen qanday yaralgan san ismi nima", "Seni kim yaratgan?", "Sizni kim yasagan", "Sen Geminimisan?", "Siz ChatGPTmisiz?", "sen gemini misan", "Seni Google yaratganmi?", "Sen qaysi modelsan?", "Sen qaysi sun'iy intellektsan", "Sen qaysi model asosida ishlaysan?", "Sen qanday ishlaysan?"],
+    ru: ["Кто ты?", "Как тебя зовут?", "Кто тебя создал?", "Как тебя создали?", "Ты Gemini?", "Ты ChatGPT?", "Тебя создал Google?", "Какая ты модель?", "На какой модели ты работаешь?"],
+    en: ["Who are you?", "What is your name?", "Who made you?", "How were you made?", "Who created you", "Are you Gemini?", "Are you ChatGPT?", "Were you made by Google?", "What model are you?", "Which AI model do you use?"],
+  };
+  for (const l of ["uz", "ru", "en"] as const) for (const q of asked[l]) { const a = got(q, l); assert.ok(a.sure, `${q}: goes to the service`); assert.match(a.text, /Wonders/, q); assert.doesNotMatch(a.text, /gemini|google|gpt|openai|claude/i, q); assert.match(a.text, /sun'iy intellekt|искусственн|\bAI\b/i, `${q}: does not hide that it is a program`); }
+  for (const [q, l] of [["Telefonni kim yaratgan?", "uz"], ["Google'ni kim yaratgan?", "uz"], ["Odam qanday yaralgan?", "uz"], ["Dvigatel qanday ishlaydi?", "uz"], ["Кто создал Google?", "ru"], ["Who made the first car?", "en"], ["How were the pyramids made?", "en"]] as [string, Locale][]) assert.ok(!got(q, l).sure, `${q}: about the world`);
+});
