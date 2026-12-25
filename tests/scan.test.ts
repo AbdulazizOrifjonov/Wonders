@@ -4,6 +4,7 @@ import test from "node:test";
 import { search } from "../lib/dictionary.ts";
 import { gloss, PAST, PHRASES } from "../lib/gloss.ts";
 import { answer, badges, empty, longest, LOOKS, makeGroup, MAX_NAME, parse, type Progress } from "../lib/progress.ts";
+import { fileOf } from "../lib/art.ts";
 import { MAX_SCAN, scan } from "../lib/scan.ts";
 
 const own = (text: string, word: string) => gloss(text).find((p) => p.text.toLowerCase() === word);
@@ -34,7 +35,7 @@ test("a group made from a picture gets a free name and each word once", () => {
 test("name and figure are kept, damaged ones are put right", () => {
   const back = parse(JSON.stringify({ ...empty, name: "Lola", look: "personScarf" })); assert.deepEqual([back.name, back.look], ["Lola", "personScarf"]);
   const bad = parse(JSON.stringify({ name: 5, look: "../x" })); assert.deepEqual([bad.name, bad.look], ["", "person"]); assert.equal(parse(JSON.stringify({ name: "x".repeat(99) })).name.length, MAX_NAME);
-  for (const l of LOOKS) for (const dir of ["", "160/", "640/", "960/"]) assert.ok(existsSync(`public/3d/${dir}${l}.webp`), l);
+  assert.equal(LOOKS.length, 18, "all the figures of the picture"); for (const l of LOOKS) for (const dir of ["", "160/", "640/", "960/"]) assert.ok(existsSync(`public/3d/${dir}${fileOf(l)}`), l);
 });
 test("awards follow the work and a missed day does not take one away", () => {
   const now = new Date(2026, 11, 23, 15).getTime(), days = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [`2026-11-0${d}`, 3])), p: Progress = { ...empty, days };

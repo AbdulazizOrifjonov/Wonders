@@ -113,22 +113,30 @@ const swap = (text: string, table: string[][]) => { const s = text.replace(/[\u2
 export const forRussian = (uz: string) => (/[\u0400-\u04ff]/.test(uz) ? uz.replace(/ў/g, "у").replace(/қ/g, "к").replace(/ғ/g, "г").replace(/ҳ/g, "х").replace(/Ў/g, "У").replace(/Қ/g, "К").replace(/Ғ/g, "Г").replace(/Ҳ/g, "Х") : swap(uz, RU));
 export const forTurkish = (uz: string) => swap(uz, TR);
 
-/** The mouth: how open and how round at every letter. Lips close at m, b and p. */
-const SOUND: Record<string, [number, number]> = {};
-for (const [letters, open, round] of [["aаяâ", 1, 0.1], ["oоё", 0.72, 0.85], ["eеэ", 0.55, 0], ["iиыyй", 0.34, 0], ["uуюўöü", 0.4, 1], ["mbpмбп", 0, 0.2], ["fvwфв", 0.1, 0.3], ["lrnлрн", 0.28, 0.1], ["szcсзцjждшщчşçx", 0.2, 0.35], ["tdkgqhткгқғхҳ", 0.24, 0.1]] as [string, number, number][]) for (const c of letters) SOUND[c] = [open, round];
+/** The mouth at every sound. `open`: how far; `round`: lips forward; `wide`: lips stretched; `bite`: the lower lip at the upper teeth; `shut`: both lips closed. */
+export type Sound = { open: number; round: number; wide: number; bite: number; shut: number };
+const sound = (open: number, round = 0, wide = 0, bite = 0, shut = 0): Sound => ({ open, round, wide, bite, shut }), QUIET = sound(0);
+const SOUND: Record<string, Sound> = {}, PAIR: Record<string, Sound> = {};
+for (const [letters, s] of [["aаяâ", sound(1, 0.05, 0.1)], ["oоё", sound(0.72, 0.8)], ["eеэ", sound(0.55, 0, 0.6)], ["iиыyй", sound(0.34, 0, 0.9)], ["uуюўöü", sound(0.4, 1)], ["mbpмбп", sound(0, 0.05, 0, 0, 1)], ["fvфв", sound(0.12, 0, 0.1, 1)], ["w", sound(0.2, 0.95)],
+  ["lrnлрн", sound(0.3, 0, 0.2)], ["szcсзцç", sound(0.2, 0, 0.6)], ["jжшщчş", sound(0.24, 0.6)], ["tdkgqhxткгқғхҳ", sound(0.26, 0.05, 0.15)]] as [string, Sound][]) for (const c of letters) SOUND[c] = s;
+for (const [pairs, s] of [["o'", sound(0.5, 0.95)], ["g' ng gh", SOUND.g], ["sh ch", SOUND.ш], ["ph", SOUND.f], ["oo ou", SOUND.u], ["ee ea ie", SOUND.i], ["wh", SOUND.w], ["th", sound(0.26, 0, 0.3)]] as [string, Sound][]) for (const p of pairs.split(" ")) PAIR[p] = s;
+/** How far the mouth is open at a sound that is `loud` (0 to 1). The lips stay closed for most of an m, b or p: a touch of a moment would not be seen. */
+export const opening = (s: Sound, loud: number) => Math.min(1, loud * (0.1 + 0.95 * s.open)) * (1 - Math.min(1, s.shut * 1.7));
+/** Two letters that are one sound have the same shape on both of them. */
+const soundAt = (s: string, i: number): Sound => PAIR[s.slice(i, i + 2)] ?? (i ? PAIR[s.slice(i - 1, i + 1)] : undefined) ?? SOUND[s[i]] ?? (/\d/.test(s[i] ?? "") ? sound(0.5, 0.3) : QUIET);
 /** Follows a text at `speed` letters a second; `sync` corrects it when the browser says which word is being read. */
 export function lips(text: string, speed: number) {
-  const s = text.toLowerCase(), when: number[] = []; let total = 0;
+  const s = text.toLowerCase().replace(/[\u2019\u2018\u02bb\u02bc`]/g, "'"), when: number[] = []; let total = 0;
   for (const c of s) { when.push(total); total += /[.!?]/.test(c) ? 5 : /[,;:]/.test(c) ? 3 : /\s/.test(c) ? 0.7 : /[\p{L}\d]/u.test(c) ? 1 : 0.2; }
   let shift = 0;
   return {
     seconds: total / speed,
     sync(index: number, now: number) { shift = (when[Math.min(index, s.length - 1)] ?? 0) - now * speed; },
-    at(now: number): { open: number; round: number; index: number } {
-      const p = now * speed + shift; if (p >= total || !s) return { open: 0, round: 0, index: s.length };
+    at(now: number): Sound & { index: number } {
+      const p = now * speed + shift; if (p >= total || !s) return { ...QUIET, index: s.length };
       let i = 0, j = when.length - 1; while (i < j) { const mid = (i + j + 1) >> 1; if (when[mid] <= p) i = mid; else j = mid - 1; }
-      const here = SOUND[s[i]] ?? (/\d/.test(s[i]) ? [0.5, 0.3] : [0, 0]), next = SOUND[s[i + 1]] ?? [0, 0], k = Math.min(1, (p - when[i]) / ((when[i + 1] ?? total) - when[i] || 1));
-      return { open: here[0] + (next[0] - here[0]) * k, round: here[1] + (next[1] - here[1]) * k, index: i };
+      const a = soundAt(s, i), b = soundAt(s, i + 1), k = Math.min(1, Math.max(0, (p - when[i]) / ((when[i + 1] ?? total) - when[i] || 1))), mix = (key: keyof Sound) => a[key] + (b[key] - a[key]) * k;
+      return { open: mix("open"), round: mix("round"), wide: mix("wide"), bite: mix("bite"), shut: mix("shut"), index: i };
     },
   };
 }

@@ -6,7 +6,7 @@ import { SETS } from "@/lib/progress";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { useAsked } from "@/lib/useAsked";
-import { Icon } from "./Icon";
+import { CardBones } from "./Bones";
 import { PageHead } from "./PageHead";
 import { Practice, type PracticeWord } from "./Practice";
 
@@ -25,5 +25,5 @@ export function PracticeHome({ t, back, locale, every }: { t: Ui; back: string; 
   const words = found?.slice(step ? (step - 1) * STEP : 0, step ? step * STEP : undefined).map(([word, uz, ru]) => ({ word, meaning: locale === "ru" ? ru || uz : uz || ru }));
   const title = set ? { new: t.setNew, today: t.setToday, missed: t.setMissed, learned: t.setLearned }[set] : (group ?? (level ? `${level}${step ? `, ${step}-${t.step}` : ""}` : t.practice));
   const to = set ? `/library?list=${set}` : group ? `/library?group=${encodeURIComponent(group)}` : step ? "/journey" : level ? `/frequent/${level}` : "/";
-  return <><PageHead title={title} art="cards" back={to} backLabel={back} />{level && !words && <Icon name="arrows-clockwise" className="mx-auto mt-20 block size-9 animate-spin text-soft" />}{asked && (!level || words) && <Practice key={title} pool={set || group ? null : (words ?? every)} set={set} group={group} mix={!level && !set && !group} others={every.map((w) => w.meaning)} locale={locale} t={t} play={(["cards", "quiz", "match"] as const).find((k) => k === asked.get("play"))} />}</>;
+  return <><PageHead title={title} art="cards" back={to} backLabel={back} />{level && !words && <CardBones />}{asked && (!level || words) && <Practice key={title} pool={set || group ? null : (words ?? every)} set={set} group={group} mix={!level && !set && !group} others={every.map((w) => w.meaning)} locale={locale} t={t} play={(["cards", "quiz", "match"] as const).find((k) => k === asked.get("play"))} />}</>;
 }

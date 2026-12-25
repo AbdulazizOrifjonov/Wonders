@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 /** The number makes a phone that has the app already take the new sign too. */
-const SIGN = "?v=2";
+const SIGN = "?v=3";
 /** What a phone needs to install the site as an app: a sign, a name, and the whole screen for itself. An iPhone has no "fullscreen" and takes the next one. */
 export default function manifest(): MetadataRoute.Manifest {
   const pic = (name: string, size: number, purpose: "any" | "maskable") => ({ src: `/app/${name}-${size}.png${SIGN}`, sizes: `${size}x${size}`, type: "image/png", purpose });

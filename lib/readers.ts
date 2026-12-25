@@ -1,4 +1,4 @@
-// The six voices that can read aloud, three of the girl robot and three of the boy robot. Each has a voice of a real speaker of every language; children and the deep voice are
+// The six voices that can read aloud, three for the girls among the teachers and three for the boys. Each has a voice of a real speaker of every language; children and the deep voice are
 // made from it by playing it a little faster or slower (`shift`), which moves the whole timbre and not only the note.
 // Russian is read by the newer voices that know many languages: measured with UTMOS they sound more natural (4.1 to 4.2 of 5) than the two
 // Russian ones (3.9), do not break off, and say the English words of a Russian answer themselves.
@@ -31,7 +31,14 @@ export const PEOPLE = {
     sample: SAY({ uz: "Botir", ru: "Батыр", en: "Botir" }, "Shoshilmang, hammasini tartib bilan ko'rib chiqamiz.", "Не спешите, разберём всё по порядку.", "Take your time, we will go through everything in order.") },
 } satisfies Record<string, Person>;
 export type Who = keyof typeof PEOPLE;
-/** The two robots: the girl speaks with the voices of women, the boy with those of men. */
+/** Who can be the teacher: two robots and two people with a face that speaks (lib/face.ts). Girls speak with the voices of women, boys with those of men. */
+export const FACES = ["personScarf", "personDoppi"] as const;
+export type Face = (typeof FACES)[number];
+export const isFace = (x: string): x is Face => (FACES as readonly string[]).includes(x);
+export const TEACHERS = { robotGirl: "f", robot: "m", personScarf: "f", personDoppi: "m" } as const;
+export type Teacher = keyof typeof TEACHERS;
+export const isTeacher = (x: unknown): x is Teacher => typeof x === "string" && Object.hasOwn(TEACHERS, x);
+/** The two robots in 3D. */
 export const BOTS = ["robot", "robotGirl"] as const;
 export type Bot = (typeof BOTS)[number];
 export const botOf = (who: Who): Bot => (PEOPLE[who].sex === "f" ? "robotGirl" : "robot");

@@ -1,6 +1,10 @@
 package uz.wonders.app;
 
 import android.Manifest;
+import android.animation.Keyframe;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -9,6 +13,8 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Animatable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,6 +31,7 @@ import android.view.ViewGroup.LayoutParams;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
@@ -39,7 +46,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
@@ -60,17 +66,22 @@ public final class MainActivity extends Activity {
   private static final String HOST = "wonders-sigma.vercel.app", HOME = "https://" + HOST + "/";
   private static final int FILES = 1, ALLOW = 2, PHOTO = 3, SAVE = 4, OLDEST = 111; // the site's styles need Chromium 111
   private final Handler later = new Handler(Looper.getMainLooper());
-  private FrameLayout root; private WebView web; private LinearLayout cover; private ProgressBar busy; private TextView title, more; private Button again;
-  private ValueCallback<Uri[]> files; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed; private long when;
+  private FrameLayout root; private WebView web; private LinearLayout cover; private ImageView sign; private TextView name, title, more; private ObjectAnimator breath; private Button again;
+  private ValueCallback<Uri[]> files; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed, begun; private long when, opened;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
     root = new FrameLayout(this); setContentView(root); root.setBackgroundColor(Color.TRANSPARENT);
-    Photo.clear(this); wide(); cover(); page(); tooOld();
+    Photo.clear(this); wide(); cover();
+    if (Build.VERSION.SDK_INT >= 31) { getSplashScreen().setOnExitAnimationListener(v -> { v.remove(); begin(); }); root.post(() -> later.postDelayed(this::begin, 900)); } else root.post(this::begin); // the star waits until the phone's own start screen is gone, or it would fly behind it; when there is none, nobody says so
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
-    web.loadUrl(wanted(getIntent()));
   }
-  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (i.getData() != null) web.loadUrl(wanted(i)); }
+  /** First the star, then the page. Making a page keeps this thread busy for a while; the star flies on by itself, on the thread that draws, once two pictures of it have been handed over. */
+  private void begin() {
+    if (begun || isDestroyed()) return; begun = true; open();
+    root.postOnAnimation(() -> root.postOnAnimation(() -> root.post(() -> { if (isDestroyed()) return; page(); tooOld(); web.loadUrl(wanted(getIntent())); })));
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (web != null && i.getData() != null) web.loadUrl(wanted(i)); }
   /** The address a link brought, but only one of this site. */
   private static String wanted(Intent i) { Uri u = i == null ? null : i.getData(); return ours(u) ? u.toString() : HOME; }
   private static boolean ours(Uri u) { return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()); }
@@ -96,15 +107,29 @@ public final class MainActivity extends Activity {
   /** What is seen until the page has been drawn, and when it cannot come. */
   private void cover() {
     cover = new LinearLayout(this); cover.setOrientation(LinearLayout.VERTICAL); cover.setGravity(Gravity.CENTER); cover.setBackgroundResource(R.drawable.sky); cover.setPadding(dp(28), dp(28), dp(28), dp(28)); cover.setClickable(true);
-    ImageView sign = new ImageView(this); sign.setImageResource(R.drawable.front); cover.addView(sign, new LinearLayout.LayoutParams(dp(200), dp(200)));
-    busy = new ProgressBar(this); cover.addView(busy, new LinearLayout.LayoutParams(dp(36), dp(36)));
+    sign = new ImageView(this); sign.setImageResource(R.drawable.opening); LinearLayout.LayoutParams s = new LinearLayout.LayoutParams(dp(320), dp(320)); s.bottomMargin = dp(-48); cover.addView(sign, s); // the star has room around it, where its facets come flying
+    name = text(40, 0xff0a1b40); name.setText(R.string.name); name.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL)); name.setAlpha(0);
     title = text(22, 0xff0a1b40); more = text(16, 0xff4d5f88);
     again = new Button(this); again.setText(R.string.again); again.setTextColor(Color.WHITE); again.setTextSize(17); again.setAllCaps(false); again.setBackgroundResource(R.drawable.button); again.setPadding(dp(28), 0, dp(28), 0); again.setOnClickListener(v -> retry());
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(54)); p.topMargin = dp(22); cover.addView(again, p);
     title.setText(R.string.offline); more.setText(R.string.offline_more); trouble(false); root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
   }
   private TextView text(int size, int colour) { TextView t = new TextView(this); t.setTextSize(size); t.setTextColor(colour); t.setGravity(Gravity.CENTER); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(8); cover.addView(t, p); return t; }
-  private void trouble(boolean on) { failed = on; int show = on ? View.VISIBLE : View.GONE; title.setVisibility(show); more.setVisibility(show); again.setVisibility(show); busy.setVisibility(on ? View.GONE : View.VISIBLE); if (on) { cover.animate().cancel(); cover.setAlpha(1); cover.setVisibility(View.VISIBLE); } }
+  private void trouble(boolean on) { failed = on; int show = on ? View.VISIBLE : View.GONE; name.setVisibility(on ? View.GONE : View.VISIBLE); title.setVisibility(show); more.setVisibility(show); again.setVisibility(show); if (on) uncover(false); }
+  /** The opening: the facets of the star fly together, the letter turns in and the name rises. Afterwards the star beats until the page is there. */
+  private void open() {
+    int long_ = getResources().getInteger(R.integer.opening); opened = SystemClock.uptimeMillis() + long_; if (sign.getDrawable() instanceof Animatable) ((Animatable) sign.getDrawable()).start();
+    name.setTranslationY(dp(26)); name.animate().alpha(1).translationY(0).setStartDelay(800).setDuration(420).setInterpolator(new DecelerateInterpolator(2));
+    breath = ObjectAnimator.ofPropertyValuesHolder(sign, beat(View.SCALE_X), beat(View.SCALE_Y)); breath.setDuration(2000); breath.setStartDelay(long_ + 300); breath.setRepeatCount(ValueAnimator.INFINITE); breath.start();
+  }
+  /** One beat, then rest: a star that moves all the time takes the strength of a weak phone away from the page that is being made (it came 3 seconds later on a phone without a graphics chip). */
+  private static PropertyValuesHolder beat(android.util.Property<View, Float> size) { return PropertyValuesHolder.ofKeyframe(size, Keyframe.ofFloat(0, 1), Keyframe.ofFloat(.16f, 1.06f), Keyframe.ofFloat(.36f, 1), Keyframe.ofFloat(1, 1)); }
+  /** Lays the cover over the page again, or takes it away once the opening has been seen: the star comes nearer and the page is behind it. */
+  private void uncover(boolean away) {
+    later.removeCallbacks(leave); if (away) { later.postDelayed(leave, Math.max(0, opened - SystemClock.uptimeMillis())); return; }
+    cover.animate().cancel(); sign.animate().cancel(); cover.setAlpha(1); sign.setScaleX(1); sign.setScaleY(1); cover.setVisibility(View.VISIBLE); if (breath != null && !breath.isStarted()) breath.start();
+  }
+  private final Runnable leave = () -> { if (failed) return; if (breath != null) breath.cancel(); sign.animate().scaleX(1.5f).scaleY(1.5f).setStartDelay(0).setDuration(300); cover.animate().alpha(0).setDuration(300).withEndAction(() -> { cover.setVisibility(View.GONE); reportFullyDrawn(); }); };
   private void retry() { trouble(false); String at = web.getUrl(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); }
 
   private void page() {
@@ -114,10 +139,10 @@ public final class MainActivity extends Activity {
     web.addJavascriptInterface(new Phone(), "WondersPhone");
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (ours(r.getUrl())) return false; if (r.isForMainFrame()) outside(r.getUrl()); return r.isForMainFrame(); }
-      @Override public void onPageCommitVisible(WebView v, String url) { awake(false); if (!failed) cover.animate().alpha(0).setDuration(260).withEndAction(() -> cover.setVisibility(View.GONE)); }
+      @Override public void onPageCommitVisible(WebView v, String url) { awake(false); if (!failed) uncover(true); }
       @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) trouble(true); }
       /** The phone ran out of memory and closed the page: it is opened again instead of the whole app falling. */
-      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { String at = v.getUrl(); root.removeView(v); v.destroy(); trouble(false); cover.setAlpha(1); cover.setVisibility(View.VISIBLE); page(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); return true; }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { String at = v.getUrl(); root.removeView(v); v.destroy(); trouble(false); uncover(false); page(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); return true; }
     });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public void onPermissionRequest(PermissionRequest r) { runOnUiThread(() -> allow(r)); }
@@ -219,9 +244,9 @@ public final class MainActivity extends Activity {
     new AlertDialog.Builder(this).setMessage(R.string.old).setPositiveButton(R.string.update, (d, w) -> outside(Uri.parse("https://play.google.com/store/apps/details?id=" + p.packageName))).setNegativeButton(R.string.later, null).show();
   }
 
-  private void back() { if (web.canGoBack() && !failed) web.goBack(); else moveTaskToBack(true); }
+  private void back() { if (web != null && web.canGoBack() && !failed) web.goBack(); else moveTaskToBack(true); }
   @Override public void onBackPressed() { back(); }
-  @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
-  @Override protected void onDestroy() { if (mouth != null) { mouth.shutdown(); mouth = null; } later.removeCallbacksAndMessages(null); root.removeView(web); web.destroy(); super.onDestroy(); }
+  @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
+  @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+  @Override protected void onDestroy() { if (mouth != null) { mouth.shutdown(); mouth = null; } later.removeCallbacksAndMessages(null); if (breath != null) breath.cancel(); if (web != null) { root.removeView(web); web.destroy(); } super.onDestroy(); }
 }

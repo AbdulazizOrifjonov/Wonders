@@ -24,7 +24,7 @@ export function WordArticle({ word, of = "en", sub, page, t, locale, onBack }: {
         {from.length > 0 && <p className="mt-2 text-white/85">{t.baseForm}: {from.map((b) => <WordLink key={b} word={b} className="mr-3 font-semibold text-white underline underline-offset-4">{b}</WordLink>)}</p>}
         <div className="mt-6 flex flex-wrap gap-2 text-ink [&_[aria-pressed=true]]:bg-tint [&_[aria-pressed=true]]:text-blue"><Speak wide text={name} lang={head} label={t.listen} /><Speak wide text={name} lang={head} label={t.slow} rate={0.6} icon="gauge" />{head === "en" && <><SaveWord wide word={saved} save={t.save} saved={t.saved} /><GroupWord word={saved} t={t} /></>}<Link href={`/tutor?ask=${encodeURIComponent(name)}`} className="chip"><Icon name="robot" className="size-5" />{t.askTutor}</Link></div>
       </header>
-      {!page && <section className="tile mt-4 p-5 sm:p-7" aria-busy>{sub && <p className="text-2xl leading-snug font-semibold break-words">{sub}</p>}{[88, 64, 76].map((w) => <span key={w} aria-hidden className="mt-4 block h-4 animate-pulse rounded-full bg-tint" style={{ width: `${w}%` }} />)}</section>}
+      {!page && <section className="tile mt-4 p-5 sm:p-7" aria-busy>{sub && <p className="text-2xl leading-snug font-semibold break-words">{sub}</p>}{[88, 64, 76].map((w) => <span key={w} aria-hidden className="bone mt-4 h-4" style={{ width: `${w}%` }} />)}</section>}
       {found.map((e, i) => (
         <section key={e.id} className="tile rise mt-4 p-5 sm:p-7" style={turn(i + 1)}>
           <p className="flex items-center gap-3"><span className="text-soft italic">{posName(e.pos, locale)}</span>{e.level && <b className="rounded-xl bg-tint px-2.5 py-1 text-sm font-semibold text-blue">{e.level}</b>}</p>

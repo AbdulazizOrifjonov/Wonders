@@ -1,6 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useGo } from "@/lib/going";
 import { isDay } from "@/lib/day";
 import type { ModelName } from "@/lib/models";
 import { above, AIMS, begin, goalOf, inMonths, load, MUCH, STAGES, wordsOf, type Aim, type Stage } from "@/lib/plan";
@@ -21,7 +21,7 @@ const choice = (on: boolean, tall = false) => `tap rise flex w-full items-center
 
 /** The first questions: what the learner knows, what for, and up to where by which day. The goal for a day comes out of the answers. */
 export function Start({ t, backLabel }: { t: Ui; backLabel: string }) {
-  const { plan } = useProgress(), now = useNow(), router = useRouter(), [step, setStep] = useState(1), [picked, setLevel] = useState<Stage | null>(null), [why, setWhy] = useState<Aim | null>(null), [far, setFar] = useState<Stage | null>(null), [day, setDay] = useState<string | null>(null);
+  const { plan } = useProgress(), now = useNow(), router = useGo(), [step, setStep] = useState(1), [picked, setLevel] = useState<Stage | null>(null), [why, setWhy] = useState<Aim | null>(null), [far, setFar] = useState<Stage | null>(null), [day, setDay] = useState<string | null>(null);
   const level = picked ?? plan?.level ?? null, aim = why ?? plan?.aim ?? null, goals = level ? above(level) : [], goal = [far, plan?.goal, goals[Math.min(1, goals.length - 1)]].find((g) => g && goals.includes(g)) ?? null;
   const least = inMonths(now, 0), until = [day, plan?.until].find((d) => d && d > least) ?? inMonths(now, 6), sum = level && goal ? load({ level, goal, until }, now) : null, ready = [level, aim, sum][step - 1];
   const next = () => { scrollTo(0, 0); if (step < 3) return setStep(step + 1); if (!level || !aim || !goal || !sum) return; update((p) => ({ ...p, plan: { level, aim, goal, until, made: least }, goal: goalOf(sum.daily) })); setStep(4); };

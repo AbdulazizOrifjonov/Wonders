@@ -70,6 +70,11 @@ test("everybody can go to every page without internet, without asking for anythi
 test("the sections come before what lies inside them, for the net may go at any moment", async () => {
   const p = phone(); await p.start(); await p.fresh(); const at = (x: string) => p.site.asked.indexOf(x); assert.ok(at("/grammar") >= 0 && at("/grammar") < at("/grammar/plurals"), p.site.asked.join(" "));
 });
+test("a picture drawn anew is never hidden by the one a device kept before; without internet the kept one still shows", async () => {
+  const p = phone(); await p.start(); const box = p.caches.open ? await p.caches.open("pocket-1") : null; assert.ok(box); await box.put("/3d/robot.webp", new Response("older robot"));
+  assert.equal(await p.file("/3d/robot.webp?v=9"), "robot", "the page asks for a newer one"); assert.equal(await p.file("/3d/robot.webp?v=9"), "robot"); const asked = await asks(p, () => p.file("/3d/robot.webp?v=9")); assert.deepEqual(asked, [], "once is enough");
+  await box.put("/3d/robot.webp", new Response("older robot")); p.site.online = false; assert.equal(await p.file("/3d/robot.webp?v=9"), "older robot");
+});
 test("the core goes on after a lost connection, and a new version waits until all of it is here", async () => {
   const p = phone(); await p.start(); p.site.left = 2; await p.fresh(); p.site.online = false; assert.match(await p.open("/library"), /\/library$/); assert.match(await p.open("/grammar"), /offline\.html$/);
   p.site.online = true; p.site.left = Infinity; await p.fresh(); p.site.online = false; assert.match(await p.open("/grammar"), /AAA/);

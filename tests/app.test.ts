@@ -14,7 +14,7 @@ test("a phone gets everything it needs to install the app, and the app takes the
 });
 test("what the offline page needs is really there", () => {
   const worker = readFileSync("public/sw.js", "utf8"), files = [...worker.matchAll(/"(\/app\/[^"]+)"/g)].map((x) => x[1]);
-  assert.equal(files.length, 2); for (const f of files) assert.ok(existsSync(`public${f}`), f); // one missing file and the browser refuses the whole worker
+  assert.equal(files.length, 2); for (const f of files) assert.ok(existsSync(`public${f.split("?")[0]}`), f); // one missing file and the browser refuses the whole worker
   const page = readFileSync("public/app/offline.html", "utf8"); for (const [, src] of page.matchAll(/src="([^"]+)"/g)) assert.ok(files.includes(src), src);
 });
 test("every icon the install steps use is in the set", () => {

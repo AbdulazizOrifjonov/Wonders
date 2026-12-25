@@ -1,6 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useGo } from "@/lib/going";
 import { makeGroup } from "@/lib/progress";
 import { pictures, read, rest, waiting, warm, words as find } from "@/lib/read";
 import type { Found } from "@/lib/scan";
@@ -18,7 +18,7 @@ let next = 1;
 
 /** Pictures in, flashcards out: the text is read on this device, the dictionary finds the words, the learner picks. */
 export function Scanner({ t, locale }: { t: Ui; locale: string }) {
-  const router = useRouter(), input = useRef<HTMLInputElement>(null), phone = useRef<HTMLInputElement>(null), step = useRef(false);
+  const router = useGo(), input = useRef<HTMLInputElement>(null), phone = useRef<HTMLInputElement>(null), step = useRef(false);
   const [shots, setShots] = useState<Shot[]>([]), [camera, setCamera] = useState(false), [over, setOver] = useState(false), [lang, setLang] = useState<Lang | null>(null), [off, setOff] = useState<Record<string, boolean>>({}), [text, setText] = useState<string | null>(null);
   const change = (id: number, part: Partial<Shot>) => setShots((all) => all.map((s) => (s.id === id ? { ...s, ...part } : s)));
   const take = (files: Iterable<File> | null | undefined) => { const fresh = pictures(files).slice(0, 12).map((file): Shot => ({ id: next++, file, url: URL.createObjectURL(file), share: 0, state: "wait", text: "", words: [], unknown: [] })); if (fresh.length) setShots((all) => [...all, ...fresh]); };

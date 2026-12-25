@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { readings } from "@/content/readings";
+import { useGo } from "@/lib/going";
 import { LEVELS, makeQuiz, shuffle, STEP } from "@/lib/practice";
 import { answer } from "@/lib/progress";
 import type { Lang } from "@/lib/text";
@@ -40,7 +40,7 @@ export function StepLesson({ t, back, locale }: { t: Ui; back: string; locale: L
 
 type Quiz = { prompt: string; options: string[]; correct: number };
 function Run({ level, step, way, essay, words, others, t, locale }: { level: (typeof LEVELS)[number]; step: number; way: Way; essay: boolean; words: PracticeWord[]; others: string[]; t: Ui; locale: Lang }) {
-  const router = useRouter(), text = readings[level][step - 1], [plan] = useState(() => { // two words of one screen never share a meaning
+  const router = useGo(), text = readings[level][step - 1], [plan] = useState(() => { // two words of one screen never share a meaning
     const mixed = shuffle(words), rounds: PracticeWord[][] = []; let rest = mixed;
     while (rounds.length < IN_PAIRS / PAIRS) { const round: PracticeWord[] = []; for (const w of rest) if (round.length < PAIRS && !round.some((r) => r.meaning === w.meaning)) round.push(w); if (round.length < PAIRS) break; rounds.push(round); rest = rest.filter((w) => !round.includes(w)); }
     return { rounds, quiz: makeQuiz(rest.map((w) => ({ prompt: w.word, answer: w.meaning })), rest.length, Math.random, others) as Quiz[] };

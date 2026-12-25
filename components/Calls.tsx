@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useGo } from "@/lib/going";
 import { listen } from "@/lib/ring";
 import type { Call } from "@/lib/players";
 import type { Ui } from "@/lib/ui";
@@ -20,7 +20,7 @@ const rung = new Map<string, number>(), done = new Set<string>();
 const USED = ["pointerdown", "keydown", "visibilitychange", "online", "pageshow"] as const;
 /** Somebody calls to a battle: the call comes down from above on every page while the app is open. Nobody without a username is asked about. */
 export function Calls({ t }: { t: Words }) {
-  const me = useMe(), path = usePlace(), router = useRouter(), [calls, setCalls] = useState<Call[]>([]), fight = path === "/battle";
+  const me = useMe(), path = usePlace(), router = useGo(), [calls, setCalls] = useState<Call[]>([]), fight = path === "/battle";
   useEffect(() => {
     if (!me.user) return setCalls([]);
     let gone = false;

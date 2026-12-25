@@ -8,10 +8,9 @@ export { dayKey };
 
 export type Saved = { word: string; uz: string; ru: string };
 export type Group = { name: string; words: Saved[] };
-/** The 3D figures a learner can choose from: pictures in public/3d. */
-export const LOOKS = ["person", "personDoppi", "personGlasses", "personCap", "personGirl", "personBun", "personScarf", "personCurly"] as const;
+/** The 3D figures a learner can choose from: public/3d/who-*.webp. Ten of them are also the faces of the AI players in lib/cast.ts. */
+export const LOOKS = ["person", "personDoppi", "personGlasses", "temur", "jasur", "bekzod", "sardor", "islom", "personCap", "personGirl", "personBun", "personScarf", "malika", "nilufar", "zilola", "shahnoza", "kamola", "personCurly"] as const;
 export type Look = (typeof LOOKS)[number];
-/** The teacher and the ten of lib/cast.ts are no learners: they play when nobody else is there. */
 export type Face = Look | CastId | "robot";
 /** One battle that is over: with whom, the points of each of the two, and what it brought. */
 export type Fight = { id: string; user: string; name: string; look: Face; photo: number; mine: number; theirs: number; won: boolean; at: number; how?: How; stars?: number; /** the size of vocabulary before and after */ from?: number; to?: number; /** words answered rightly, and all of them */ right?: number; count?: number };

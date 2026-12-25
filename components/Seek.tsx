@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useGo } from "@/lib/going";
 import { someone } from "@/lib/cast";
 import type { View } from "@/lib/duel";
 import type { Ui } from "@/lib/ui";
@@ -20,7 +20,7 @@ import { UserName, why } from "./UserName";
 const ASK = 1_500, PATIENCE = [8_000, 14_000], ALONE = 3_000;
 /** Looks for anybody who wants to play at this moment: a person first, and if there is none, an AI player, who is marked as one wherever it is seen. */
 export function Seek({ count, level, t }: { count: number; level: string; t: Ui }) {
-  const me = useMe(), p = useProgress(), router = useRouter(), [error, setError] = useState<string | null>(null), [seconds, setSeconds] = useState(0), [run, again] = useState(0), id = useRef<string | null>(null);
+  const me = useMe(), p = useProgress(), router = useGo(), [error, setError] = useState<string | null>(null), [seconds, setSeconds] = useState(0), [run, again] = useState(0), id = useRef<string | null>(null);
   const bot = `/battle?go=bot&n=${count}&l=${level}`, met = useRef<string[]>([]); met.current = p.fights.map((f) => f.user);
   useEffect(() => {
     if (!me.user) return; const began = Date.now(), most = PATIENCE[0] + Math.random() * (PATIENCE[1] - PATIENCE[0]); let gone = false, timer: ReturnType<typeof setTimeout>, memo: unknown, lost = 0; setError(null); setSeconds(0);

@@ -37,7 +37,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
   const rest = () => { setPhase("rest"); setMood("calm"); };
   const say = async (items: Say[], id: number) => {
     if (items.length) { const all = short(items), lines = captions(all); let now = lines[0], shown = -1; setPhase("speak");
-      const heard = await tell(all, { piece: (s, i) => { if (run.current !== id) return; now = lines[i]; shown = -1; setLine(now.line); setSaid(now.before); if (s.mood) setMood(s.mood); }, mouth: (open, round, share) => { if (run.current !== id) return; robot.current?.talk(open, round); const n = now.before + Math.min(now.words, Math.floor(share * now.words) + 1); if (n !== shown) { shown = n; setSaid(n); } } });
+      const heard = await tell(all, { piece: (s, i) => { if (run.current !== id) return; now = lines[i]; shown = -1; setLine(now.line); setSaid(now.before); if (s.mood) setMood(s.mood); }, mouth: (open, round, share, wide, bite) => { if (run.current !== id) return; robot.current?.talk(open, round, wide, bite); const n = now.before + Math.min(now.words, Math.floor(share * now.words) + 1); if (n !== shown) { shown = n; setSaid(n); } } });
       if (run.current === id) { setMute(!heard); await new Promise((r) => setTimeout(r, 220)); } // the last sound must not reach the microphone
     }
     return run.current === id;
@@ -70,7 +70,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
     const g = game.current;
     if (g) { const i = chosen(heard, g.items[g.at].options); if (i >= 0) return judge(i, id); if (heard.split(/\s+/).length < 4) { if (await say([{ text: t.liveAgain, lang: locale, mood: "explain" }], id)) hear(id); return; } put(null); } // more than a few words are a new question, not an answer
     setPhase("think"); setMood("think"); setLine(""); setTurn(null);
-    const slow = setTimeout(() => { if (run.current === id) void tell(cry("wait", locale), { mouth: (o, r) => robot.current?.talk(o, r) }); }, 2500);
+    const slow = setTimeout(() => { if (run.current === id) void tell(cry("wait", locale), { mouth: (o, r, _, wide, bite) => robot.current?.talk(o, r, wide, bite) }); }, 2500);
     const got = await ask(heard); clearTimeout(slow); if (run.current !== id || !got) return;
     setTurn(got); const feel = moodOf(got), quiz = got.parts.find((p) => p.kind === "quiz"), words = got.bad ? [{ text: got.bad === "busy" ? t.tutorBusy : t.tutorError, lang: locale, mood: "sorry" } as Say] : spoken(got, locale);
     if (!(await say([...(feel === "sorry" || (feel === "happy" && got.parts.some((p) => p.kind === "cards")) ? cry(feel, locale) : []), ...words], id))) return;
@@ -96,7 +96,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
 
         <button type="button" aria-label={phase === "speak" ? t.liveCut : t.voiceStart} onClick={press} className="relative isolate min-h-0 w-full flex-1 cursor-pointer outline-offset-[-3px]">
           <span aria-hidden className={`pointer-events-none absolute inset-0 -z-10 m-auto aspect-square h-[72%] max-w-full rounded-full bg-sky/10 transition-transform duration-500 ease-out ${phase === "listen" ? "halo scale-110 after:bg-white/15!" : phase === "speak" ? "scale-105" : "scale-90"}`} />
-          <Live name={bot} mood={mood} hold={robot} size={1.04} floor={-1.62} shade={0.4} className="size-full" />
+          <Live name={bot} mood={mood} hold={robot} size={1.04} bust={1.22} floor={-1.62} shade={0.4} className="size-full" />
         </button>
 
         <div className="flex min-h-28 flex-col items-center justify-end gap-2 text-center">

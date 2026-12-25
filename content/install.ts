@@ -7,7 +7,7 @@ export type Way = { name: string; file?: string; size?: T3; steps: { icon: strin
 const DOWNLOAD: T3 = ["«Yuklab olish» ni bosing.", "Нажмите «Скачать».", "Press Download."];
 export const ways: Record<Device, Way> = {
   android: {
-    name: "Android", file: "/app/Wonders.apk", size: ["61 KB", "61 КБ", "61 KB"],
+    name: "Android", file: "/app/Wonders.apk", size: ["85 KB", "85 КБ", "85 KB"],
     steps: [
       { icon: "download-simple", text: DOWNLOAD },
       { icon: "folder-simple", text: ["Yuklangan faylni oching. Telefon so'rasa, brauzerga yoki Telegram'ga ilova o'rnatishga ruxsat bering.", "Откройте скачанный файл. Если телефон спросит, разрешите браузеру или Telegram устанавливать приложения.", "Open the downloaded file. If the phone asks, allow the browser or Telegram to install apps."] },
@@ -26,7 +26,7 @@ export const ways: Record<Device, Way> = {
     note: ["Apple iPhone'ga ilova faylini to'g'ridan-to'g'ri o'rnatishga ruxsat bermaydi. Shu yo'l bilan Wonders o'z belgisi bilan, alohida ilova bo'lib ochiladi va o'zi yangilanib turadi. iPad uchun ham shunday.", "Apple не разрешает ставить на iPhone приложение из файла. Так Wonders получает свой значок, открывается отдельным приложением и обновляется сам. На iPad то же самое.", "Apple does not let an app be put on an iPhone from a file. This way Wonders gets its own icon, opens as an app of its own and keeps itself up to date. An iPad works the same way."],
   },
   windows: {
-    name: "Windows", file: "/app/Wonders-Setup.exe", size: ["1,3 MB", "1,3 МБ", "1.3 MB"],
+    name: "Windows", file: "/app/Wonders-Setup.exe", size: ["1,2 MB", "1,2 МБ", "1.2 MB"],
     steps: [
       { icon: "download-simple", text: DOWNLOAD },
       { icon: "folder-simple", text: ["Yuklangan faylni oching. Windows ogohlantirsa, «Подробнее» (More info), keyin «Выполнить в любом случае» (Run anyway) ni bosing.", "Откройте скачанный файл. Если Windows предупредит, нажмите «Подробнее», затем «Выполнить в любом случае».", "Open the downloaded file. If Windows warns you, press More info, then Run anyway."] },

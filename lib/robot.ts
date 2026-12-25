@@ -7,7 +7,7 @@ import { pose, type Mood, type Pose } from "./mood";
 import { alive, all, at, ball, blob, box, cut, cyl, gloss, joint, M, many, mesh, PI, ring, spike, tube, turned, type V } from "./parts";
 
 const { sin, cos, max, min, abs, sqrt, exp } = Math;
-export type Feelings = { mood(name: Mood): void; /** How far the mouth is open and how round it is, 0 to 1. */ talk(open: number, round: number): void; nod(): void; look(x: number, y: number): void };
+export type Feelings = { mood(name: Mood): void; /** How far the mouth is open and how round it is, 0 to 1; a human face also stretches the lips (`wide`) and lays the lower one to the teeth (`bite`). */ talk(open: number, round: number, wide?: number, bite?: number): void; nod(): void; look(x: number, y: number): void };
 
 const COLS = 20;
 type Strip = { x: number; y: number; w: number; h: number; /** middle higher than the ends */ bend?: number; tilt?: number; /** corners: 2 is an ellipse, 4 almost a box */ k?: number; /** the lower edge hangs down by this much */ sag?: number; /** the upper edge arches up by this much */ rise?: number; tint: THREE.Color; power?: number; halo?: number };

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { begins, press, state, username, type Side } from "../lib/arena.ts";
+import { fileOf } from "../lib/art.ts";
 import { CAST, CAST_IDS, castOf, castPerson, isCast, someone } from "../lib/cast.ts";
 import { existsSync } from "node:fs";
 import { mind, plan } from "../lib/rival.ts";
@@ -33,6 +34,6 @@ test("an AI player is about as good as the learner: both win, whoever the learne
 });
 test("ten players, five and five, whose names nobody can ever take", () => {
   assert.equal(CAST_IDS.length, 10); assert.equal(new Set(CAST_IDS.map((id) => CAST[id].user)).size, 10); assert.deepEqual([CAST_IDS.slice(0, 5), CAST_IDS.slice(5)], [["jasur", "sardor", "temur", "bekzod", "islom"], ["malika", "nilufar", "zilola", "shahnoza", "kamola"]]);
-  for (const id of CAST_IDS) { assert.equal(username(CAST[id].user), null, `${CAST[id].user} would keep a person from it`); assert.equal(castOf(CAST[id].user), id); assert.ok(existsSync(`public/3d/${id}.webp`), id); const p = castPerson(id, { words: 2_000, level: 3 }, 1); assert.ok(p.card.words > 1_600 && p.card.words < 2_400 && p.card.won < p.card.games, id); }
+  for (const id of CAST_IDS) { assert.equal(username(CAST[id].user), null, `${CAST[id].user} would keep a person from it`); assert.equal(castOf(CAST[id].user), id); assert.ok(existsSync(`public/3d/${fileOf(id)}`), id); const p = castPerson(id, { words: 2_000, level: 3 }, 1); assert.ok(p.card.words > 1_600 && p.card.words < 2_400 && p.card.won < p.card.games, id); }
   assert.ok(!isCast("toString") && !isCast("person") && castOf("jasur") === null); const met = CAST_IDS.slice(0, 5).map((id) => CAST[id].user); for (let i = 0; i < 40; i++) assert.ok(!met.includes(CAST[someone(met)].user));
 });

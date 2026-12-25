@@ -1,6 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useGo } from "@/lib/going";
 import { answer, makeGroup, type Saved } from "@/lib/progress";
 import type { Part } from "@/lib/turns";
 import type { Locale } from "@/lib/tutor";
@@ -19,7 +19,7 @@ export function Rich({ text }: { text: string }) {
 
 export const meaning = (w: Saved, locale: Locale) => (locale === "ru" ? w.ru || w.uz : w.uz || w.ru);
 function Cards({ title, words, t, locale }: { title: string; words: Saved[]; t: Ui; locale: Locale }) {
-  const router = useRouter();
+  const router = useGo();
   const make = () => { let name = ""; update((p) => { const made = makeGroup(p, title, words); name = made.name; return made.next; }); router.push(`/practice?group=${encodeURIComponent(name)}&play=cards`); };
   return (
     <div>

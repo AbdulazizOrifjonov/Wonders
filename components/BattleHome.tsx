@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useGo } from "@/lib/going";
 import { ahead, broken, daily, FIRST, mend, MEND, row, SURE, SURE_PRIZE, sure, tasks, thisWeek, type TaskId } from "@/lib/stars";
 import type { Ranking } from "@/lib/players";
 import type { Ui } from "@/lib/ui";
@@ -21,7 +21,7 @@ const TASK_ART: Record<TaskId, Picture> = { three: "battle", run: "flame", five:
 
 /** The front page of Word Battle: how many words the learner knows, what is left to do today, and one button that begins a game. */
 export function BattleHome({ t }: { t: Ui }) {
-  const me = useMe(), p = useProgress(), now = useNow(), a = p.arena, router = useRouter(), [sheet, setSheet] = useState<"play" | "size" | null>(null), [all, setAll] = useState(false), [rank, setRank] = useState<Ranking | null>(null);
+  const me = useMe(), p = useProgress(), now = useNow(), a = p.arena, router = useGo(), [sheet, setSheet] = useState<"play" | "size" | null>(null), [all, setAll] = useState(false), [rank, setRank] = useState<Ranking | null>(null);
   useEffect(() => { follow(true); let gone = false; void ranking().then((r) => { if (!gone && typeof r !== "string") setRank(r); }); return () => { gone = true; }; }, [me.user]);
   const next = ahead(a.words), prize = daily(a, now), test = sure(a, now), run = row(a, now), days = thisWeek(a, now), names = t.weekDays.split(","), list = tasks(a, now), lost = broken(a, now), name = p.name.trim() || (me.user ? `@${me.user}` : t.you);
   const go = (href: string) => { setSheet(null); router.push(href); };

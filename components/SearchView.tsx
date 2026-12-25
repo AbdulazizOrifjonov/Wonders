@@ -12,6 +12,7 @@ import { useAsked } from "@/lib/useAsked";
 import { useListen } from "@/lib/useListen";
 import { update, useProgress } from "@/lib/useProgress";
 import { Art } from "./Art";
+import { RowBones } from "./Bones";
 import { FarWords } from "./FarWords";
 import { Icon } from "./Icon";
 import { LangSwitch } from "./LangSwitch";
@@ -33,7 +34,7 @@ const meaning = (h: Hit, locale: Lang) => h.head === "en" ? (locale === "en" ? h
 
 export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
   const { recent } = useProgress(), asked = useAsked()?.get("q")?.trim().slice(0, 80) ?? "", field = useRef<HTMLInputElement>(null);
-  const [q, setQ] = useState(asked), [full, setFull] = useState(EMPTY), [ready, setReady] = useState(false);
+  const [q, setQ] = useState(asked), [full, setFull] = useState(EMPTY), [ready, setReady] = useState(false), [lost, setLost] = useState<string | null>(null);
   const [picked, setPicked] = useState<Lang | null>(null); // nobody chose yet: the language is worked out from the word
   const ear = useListen((text) => setQ(text));
   useEffect(() => { if (matchMedia("(pointer: fine)").matches) field.current?.focus(); }, []);
@@ -53,7 +54,7 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
       try {
         const res = await api(`/api/search?q=${encodeURIComponent(ask)}&ui=${locale}${picked ? `&lang=${picked}` : ""}`, { signal: stop.signal });
         if (res.ok) { const answer: Answer = await res.json(); if (kept.size > 300) kept.clear(); if (!res.headers.has(OWN)) kept.set(key, answer); take(answer); }
-      } catch (e) { if (!stop.signal.aborted) console.error(e); }
+      } catch (e) { if (!stop.signal.aborted) { console.error(e); setLost(ask); } }
     }, 110);
     return () => { clearTimeout(timer); stop.abort(); };
   }, [ask, picked, locale]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,7 +76,7 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
           <ul className="grid grid-cols-1 gap-3" onClickCapture={keep}>{found.hits.map((h) => (
             <WordRow key={h.id} word={h.word} of={h.head} note={posName(h.pos, locale)} badge={h.level ?? "–"} sub={meaning(h, locale) || t.noTranslation}><Speak text={h.word} lang={h.head} label={t.listen2} />{h.head === "en" && <span className="hidden sm:block"><SaveWord word={{ word: h.word, uz: h.uz[0] ?? "", ru: h.ru[0] ?? "" }} save={t.save} saved={t.saved} /></span>}</WordRow>))}</ul>
           {mine && found.far && <>{close}<FarWords q={found.q} t={t} locale={locale} /></>}
-        </> : mine && <>
+        </> : !mine ? lost !== ask && !ear.on && <RowBones n={5} /> : <>
           {close}
           <FarWords q={found.q} t={t} locale={locale} none={<div className="rise py-10 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 text-xl font-semibold">{t.none}</p>{!found.near.length && <p className="mt-2 text-soft">{t.noneHint}</p>}</div>} />
         </>}

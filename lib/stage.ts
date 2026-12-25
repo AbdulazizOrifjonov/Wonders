@@ -100,7 +100,7 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
     look(x: number, y: number) { aim.x = x; aim.y = y; items.forEach((item) => item?.feel?.look(x, y)); },
     /** Only the robot has a face: what it feels, the shape of its mouth while it speaks, and a nod. */
     mood(name: Mood) { feeling = name; items.forEach((item) => item?.feel?.mood(name)); },
-    talk(open: number, round: number) { items.forEach((item) => item?.feel?.talk(open, round)); },
+    talk(open: number, round: number, wide = 0, bite = 0) { items.forEach((item) => item?.feel?.talk(open, round, wide, bite)); },
     nod() { items.forEach((item) => item?.feel?.nod()); },
     /** The finger carries the objects along; letting go hands them back to the spring. */
     drag(share: number) { dragged = -share; },

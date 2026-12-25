@@ -11,6 +11,7 @@ import { update, useProgress } from "@/lib/useProgress";
 import { fill, turn } from "./Arena";
 import { Art } from "./Art";
 import { Avatar } from "./Avatar";
+import { RowBones } from "./Bones";
 import { Fights } from "./Fights";
 import { Icon } from "./Icon";
 import { PageHead } from "./PageHead";
@@ -33,7 +34,7 @@ const Empty = ({ art, text, children }: { art: "trophy" | "links" | "battle"; te
 function Top({ t }: { t: Ui }) {
   const me = useMe(), [got, setGot] = useState<Ranking | string | null>(null), [run, again] = useState(0);
   useEffect(() => { let gone = false; void ranking().then((r) => { if (!gone) setGot(r); }); return () => { gone = true; }; }, [me.user, run]);
-  if (!got) return <div className="grid min-h-60 place-items-center"><Art name="trophy" className="float size-32" /></div>;
+  if (!got) return <RowBones n={7} picture />;
   if (typeof got === "string") return <Empty art="trophy" text={why(got, t)}><button type="button" className="btn" onClick={() => { setGot(null); again(run + 1); }}>{t.again}</button></Empty>;
   if (!got.top.length) return <Empty art="trophy" text={t.rankEmpty}><Link href="/battle" className="btn">{t.playNow}</Link></Empty>;
   const medal = ["bg-[#f3c64b] text-[#4a3200]", "bg-[#c6d3ea] text-[#22304f]", "bg-[#dfa070] text-[#46210a]"];

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useGo } from "@/lib/going";
 import type { ModelName } from "@/lib/models";
 import { pictures, waiting } from "@/lib/read";
 import { dropGroup, SETS, sets, toggleInGroup, toggleSaved, type SetName } from "@/lib/progress";
@@ -30,7 +30,7 @@ export function MyWords({ t, locale, back }: { t: Ui; locale: string; back: stri
 }
 
 export function Library({ t, locale }: { t: Ui; locale: string }) {
-  const p = useProgress(), router = useRouter(), count = sets(p, Date.now()), { n, more, end } = useMore(p.saved.length);
+  const p = useProgress(), router = useGo(), count = sets(p, Date.now()), { n, more, end } = useMore(p.saved.length);
   const [making, setMaking] = useState(false), [over, setOver] = useState(false), scan = "/library/scan";
   const drop = (e: React.DragEvent) => { e.preventDefault(); setOver(false); const got = pictures(e.dataTransfer.files); if (got.length) { waiting.push(...got); router.push(scan); } };
   return (
@@ -62,7 +62,7 @@ export function Library({ t, locale }: { t: Ui; locale: string }) {
 
 /** One of the four lists, or one group. */
 export function WordList({ t, locale, back, list, group }: { t: Ui; locale: string; back: string; list?: SetName; group?: string }) {
-  const p = useProgress(), router = useRouter();
+  const p = useProgress(), router = useGo();
   const card = cards(t).find(([id]) => id === list), own = p.groups.find((g) => g.name === group);
   const names = card ? sets(p, Date.now())[card[0]] : (own?.words.map((w) => w.word) ?? []);
   const words = useWords(names, p), { n, more, end } = useMore(words?.length ?? 0);

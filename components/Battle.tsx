@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useGo } from "@/lib/going";
 import { cleanCount, cleanLevel, MAX_USER, plain, username } from "@/lib/arena";
 import { isCast, type CastId } from "@/lib/cast";
 import type { View } from "@/lib/duel";
@@ -33,7 +33,7 @@ export function Battle({ t, locale, back }: { t: Ui; locale: string; back: strin
 
 /** Calls somebody by username, or sends a link. */
 function Friend({ first, t, back }: { first: string | null; t: Ui; back: string }) {
-  const me = useMe(), p = useProgress(), router = useRouter();
+  const me = useMe(), p = useProgress(), router = useGo();
   const [text, setText] = useState(first ?? ""), [found, setFound] = useState<(Person & { now: number }) | null>(null), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), card = useRef<HTMLDivElement>(null);
   useEffect(() => { follow(true); }, []);
   useEffect(() => { if (found) card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [found?.user]); // eslint-disable-line react-hooks/exhaustive-deps

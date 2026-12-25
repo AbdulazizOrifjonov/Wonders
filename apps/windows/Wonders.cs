@@ -19,7 +19,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Wonders")]
 [assembly: AssemblyProduct("Wonders")]
 [assembly: AssemblyDescription("Lug'at, mashqlar va AI ustoz")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 static class Texts {
   static readonly int I = Pick();
@@ -37,7 +37,7 @@ static class Texts {
 }
 
 static class Program {
-  public const string Host = "wonders-sigma.vercel.app", Home = "https://" + Host + "/", Version = "1.0";
+  public const string Host = "wonders-sigma.vercel.app", Home = "https://" + Host + "/", Version = "1.2";
   static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
   public static readonly string Place = Path.Combine(Local, "Programs", "Wonders"), Data = Path.Combine(Local, "Wonders"), Installed = Path.Combine(Place, "Wonders.exe");
   static readonly string[] Links = { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Wonders.lnk"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Wonders.lnk") };
@@ -104,6 +104,28 @@ static class Program {
 static class Look {
   public static readonly Icon Sign = new Icon(Program.Part("wonders.ico"));
   public static readonly Image Star = Image.FromStream(Program.Part("sign.png"));
+  /** How far a movement has come after "at" seconds: the curves of the site, cubic-bezier(x1, y1, x2, y2). */
+  public static float Ease(float[] c, float at) {
+    if (at <= 0) return 0; if (at >= 1) return 1; float lo = 0, hi = 1, t = at;
+    for (int i = 0; i < 18; i++) { t = (lo + hi) / 2; float x = 3 * (1 - t) * (1 - t) * t * c[0] + 3 * (1 - t) * t * t * c[2] + t * t * t; if (x < at) lo = t; else hi = t; }
+    return 3 * (1 - t) * (1 - t) * t * c[1] + 3 * (1 - t) * t * t * c[3] + t * t * t;
+  }
+  static int Seen(float part) { return (int)(255 * Math.Max(0, Math.Min(1, part))); }
+  static void Fill(Graphics g, PointF[] p, Color c, int seen, Color edge, float line) { if (seen == 0) return; using (SolidBrush b = new SolidBrush(Color.FromArgb(seen, c))) g.FillPolygon(b, p); if (line > 0) using (Pen pen = new Pen(Color.FromArgb(seen, edge), line)) { pen.LineJoin = LineJoin.Round; g.DrawPolygon(pen, p); } }
+  /** The star "at" seconds after the opening began (lib/intro.ts), "n" pixels wide around the middle. */
+  public static void Opening(Graphics g, float x, float y, float n, float at) {
+    GraphicsState was = g.Save(); g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.TranslateTransform(x, y); g.ScaleTransform(n / 48, n / 48); GraphicsState mid = g.Save();
+    float t = (at - Gem.RingAt) / Gem.RingLong, k = Ease(Gem.RingCurve, t), s = 0.55f + 0.45f * k; g.RotateTransform(-22.5f * (1 - k)); g.ScaleTransform(s, s); g.TranslateTransform(-24, -24); Fill(g, Gem.Rim, Gem.RimIn, Seen(t * 2), Gem.Edge, 0.9f); g.Restore(mid);
+    for (int i = 0; i < Gem.Facets.Length; i++) {
+      mid = g.Save(); t = (at - Gem.Wait[i]) / Gem.Fly; k = Ease(Gem.FlyCurve, t); s = 0.35f + 0.65f * k; float way = Gem.Way[i];
+      g.RotateTransform(way - 110 * (1 - k)); g.TranslateTransform(0, -91 * (1 - k)); g.RotateTransform(40 * (1 - k) - way); g.ScaleTransform(s, s); g.TranslateTransform(-24, -24); Fill(g, Gem.Facets[i], Gem.Fill[i], Seen(t / 0.35f), Color.Empty, 0); g.Restore(mid);
+    }
+    t = (at - Gem.DiscAt) / Gem.DiscLong; k = Ease(Gem.TurnCurve, t); int seen = Seen(t / 0.4f); if (seen > 0) {
+      s = 0.1f + 0.9f * k; g.RotateTransform(-200 * (1 - k)); g.ScaleTransform(s, s); g.TranslateTransform(-24, -24); RectangleF r = new RectangleF(24 - Gem.Radius, 24 - Gem.Radius, 2 * Gem.Radius, 2 * Gem.Radius);
+      using (SolidBrush b = new SolidBrush(Color.FromArgb(seen, Gem.Disc))) g.FillEllipse(b, r); using (Pen p = new Pen(Color.FromArgb(seen, Gem.Ring), Gem.Line)) g.DrawEllipse(p, r); Fill(g, Gem.Letter, Gem.White, seen, Color.Empty, 0);
+    }
+    g.Restore(was);
+  }
   public static void Sky(Graphics g, Rectangle r) { if (r.Width < 1 || r.Height < 1) return; using (LinearGradientBrush b = new LinearGradientBrush(r, Color.FromArgb(0xa4, 0xc3, 0xfb), Color.FromArgb(0xee, 0xf4, 0xff), 90f)) g.FillRectangle(b, r); }
 }
 class Blue : Button {
@@ -152,8 +174,8 @@ class Window : Form {
     core.PermissionRequested += delegate(object o, CoreWebView2PermissionRequestedEventArgs e) { bool sound = e.PermissionKind == CoreWebView2PermissionKind.Microphone || e.PermissionKind == CoreWebView2PermissionKind.Camera || e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead; if (Ours(e.Uri) && sound) e.State = CoreWebView2PermissionState.Allow; }; // the page opens them only after a press
     core.NewWindowRequested += delegate(object o, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; if (Ours(e.Uri)) core.Navigate(e.Uri); else Outside(e.Uri); };
     core.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs e) { if (Ours(e.Uri) || e.Uri.StartsWith("about:") || e.Uri.StartsWith("blob:" + Program.Home)) return; e.Cancel = true; Outside(e.Uri); };
-    core.NavigationCompleted += delegate(object o, CoreWebView2NavigationCompletedEventArgs e) { if (e.IsSuccess || e.HttpStatusCode >= 400) cover.Hide(); else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) cover.Trouble(true); };
-    core.ContentLoading += delegate(object o, CoreWebView2ContentLoadingEventArgs e) { if (!e.IsErrorPage) cover.Hide(); };
+    core.NavigationCompleted += delegate(object o, CoreWebView2NavigationCompletedEventArgs e) { if (e.IsSuccess || e.HttpStatusCode >= 400) cover.Finish(); else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) cover.Trouble(true); };
+    core.ContentLoading += delegate(object o, CoreWebView2ContentLoadingEventArgs e) { if (!e.IsErrorPage) cover.Finish(); };
     core.DocumentTitleChanged += delegate { Text = core.DocumentTitle.Contains("Wonders") ? core.DocumentTitle : "Wonders"; }; // the browser's own error page would show an address
     core.ContainsFullScreenElementChanged += delegate { Whole(core.ContainsFullScreenElement); };
     core.ProcessFailed += delegate(object o, CoreWebView2ProcessFailedEventArgs e) { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) core.Reload(); else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { Process.Start(Application.ExecutablePath, "--open"); Environment.Exit(0); } };
@@ -172,9 +194,17 @@ class Window : Form {
 
 /** What is seen until the page has come, and when it cannot come. */
 class Cover : Panel {
-  readonly Label text = new Label(); readonly Blue again = new Blue(Texts.Again); public event EventHandler Again; bool bad;
-  public Cover() { DoubleBuffered = true; ResizeRedraw = true; text.Text = Texts.Offline; text.Font = new Font("Segoe UI", 13f); text.ForeColor = Color.FromArgb(0x0a, 0x1b, 0x40); text.BackColor = Color.Transparent; text.TextAlign = ContentAlignment.MiddleCenter; again.Click += delegate { if (Again != null) Again(this, EventArgs.Empty); }; Controls.Add(text); Controls.Add(again); Trouble(false); }
-  public void Trouble(bool on) { bad = on; text.Visible = again.Visible = on; Show(); BringToFront(); PerformLayout(); Invalidate(); }
+  readonly Label text = new Label(); readonly Blue again = new Blue(Texts.Again); public event EventHandler Again; bool bad, ready;
+  /** The opening: the star flies together and the name rises; then it breathes until the page is there. */
+  readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 15 }; readonly Stopwatch since = new Stopwatch();
+  public Cover() { DoubleBuffered = true; ResizeRedraw = true; text.Text = Texts.Offline; text.Font = new Font("Segoe UI", 13f); text.ForeColor = Color.FromArgb(0x0a, 0x1b, 0x40); text.BackColor = Color.Transparent; text.TextAlign = ContentAlignment.MiddleCenter; again.Click += delegate { if (Again != null) Again(this, EventArgs.Empty); }; Controls.Add(text); Controls.Add(again); Trouble(false); tick.Tick += delegate { if (ready && !bad && since.Elapsed.TotalSeconds >= Gem.Done) { tick.Stop(); Hide(); } else { if (bad && since.Elapsed.TotalSeconds > Gem.Done) tick.Stop(); Invalidate(false); } }; }
+  /** Goes away as soon as the opening has been seen. */
+  public void Finish() { if (bad) return; ready = true; if (!tick.Enabled) Hide(); }
+  public void Trouble(bool on) { bad = on; ready = false; if (IsHandleCreated) tick.Start(); text.Visible = again.Visible = on; Show(); BringToFront(); PerformLayout(); Invalidate(); }
   protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); int u = Font.Height, mid = Height / 2; text.Bounds = new Rectangle(u, mid + u * 3, Math.Max(1, Width - 2 * u), u * 4); again.Bounds = new Rectangle((Width - u * 15) / 2, mid + u * 8, u * 15, (int)(u * 3.4)); }
-  protected override void OnPaintBackground(PaintEventArgs e) { Look.Sky(e.Graphics, ClientRectangle); int n = Font.Height * 10, y = Height / 2 - (bad ? n : n / 2); e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(Look.Star, (Width - n) / 2, y, n, n); }
+  protected override void OnPaintBackground(PaintEventArgs e) { Look.Sky(e.Graphics, ClientRectangle); int n = Font.Height * 10, y = Height / 2 - (bad ? n / 2 : n / 5); if (!since.IsRunning) { since.Start(); tick.Start(); }
+    float at = (float)since.Elapsed.TotalSeconds, breath = at > Gem.Done ? 1 + 0.025f * (1 - (float)Math.Cos((at - Gem.Done) * 3.5)) : 1; Look.Opening(e.Graphics, Width / 2f, y, n * breath, at); if (bad) return;
+    float rise = Look.Ease(Out, (at - 0.8f) / 0.42f); if (rise > 0) using (Font f = new Font("Segoe UI Black", Font.SizeInPoints * 3.2f)) using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(255 * Math.Min(1, rise)), 0x0a, 0x1b, 0x40))) using (StringFormat s = new StringFormat { Alignment = StringAlignment.Center }) { e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; e.Graphics.DrawString("Wonders", f, b, Width / 2f, y + n * 0.58f + n * 0.12f * (1 - rise), s); }
+  }
+  static readonly float[] Out = { 0.16f, 1f, 0.3f, 1f };
 }

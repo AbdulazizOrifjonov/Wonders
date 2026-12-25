@@ -4,6 +4,7 @@ import { useAway } from "@/lib/net";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { far, type Far } from "@/lib/web";
+import { RowBones } from "./Bones";
 import { Speak } from "./Speak";
 
 /** What open dictionaries on the web know about a word that this one does not have. `none` stands there when they do not know it either. */
@@ -15,7 +16,7 @@ export function FarWords({ q, t, locale, none }: { q: string; t: Ui; locale: Lan
     return () => { clearTimeout(timer); left = true; };
   }, [q, locale, away]);
   if (away && found?.q !== q) return none;
-  if (found?.q !== q) return <p role="status" className="py-6 text-center text-soft">{t.lookingWeb}</p>;
+  if (found?.q !== q) return <div role="status" className="pt-4"><p className="mb-4 text-center text-soft">{t.lookingWeb}</p><RowBones n={2} /></div>;
   if (!found.list.length) return none;
   const order: Lang[] = locale === "ru" ? ["ru", "en", "uz"] : locale === "en" ? ["en", "uz", "ru"] : ["uz", "en", "ru"], name = { uz: t.inUzbek, ru: t.inRussian, en: t.inEnglish };
   return (

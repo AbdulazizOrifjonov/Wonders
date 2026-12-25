@@ -7,6 +7,7 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { rules } from "../content/grammar.ts";
 import { pictures } from "../content/pictures.ts";
 import { topics } from "../content/topics.ts";
+import { SHOT } from "../lib/art.ts";
 import type { List } from "../lib/keep.ts";
 import { DOUBT, LATER, LEVELS, type Contents } from "../lib/pocket.ts";
 import { LEVELS as LEVEL } from "../lib/practice.ts";
@@ -81,7 +82,7 @@ if (import.meta.main) {
   const parcels = (all: [string, number, string][]) => { const out: [name: string, size: number, files: number][] = []; let now: Buffer[] = []; const shut = () => { if (!now.length) return; const b = Buffer.concat(now), name = `p-${hash(b)}.bin`; writeFileSync(`${OUT}/${name}`, b); out.push([name, b.length, now.length]); now = []; };
     for (const [path] of all) { now.push(readFileSync(`public${path}`)); if (now.reduce((n, b) => n + b.length, 0) > 1_200_000) shut(); } shut(); return out; };
   for (const f of existsSync(OUT) ? readdirSync(OUT) : []) if (f.startsWith("p-")) rmSync(`${OUT}/${f}`);
-  const list = { pages: pages(), files: files([...walk("public/3d"), ...walk("public/emoji"), "public/icons.svg", "public/pcm.js", "public/app/icon-48.png"]), camera: files(walk("public/ocr").filter((f) => !f.endsWith("core-lstm.wasm.js"))) /* the plain reader is for browsers too old for this site */, words, parcels: [] as [string, number, number][] }; list.parcels = parcels(list.files);
+  const list = { shot: SHOT["3d"], pages: pages(), files: files([...walk("public/3d"), ...walk("public/emoji"), "public/icons.svg", "public/pcm.js", "public/app/icon-48.png"]), camera: files(walk("public/ocr").filter((f) => !f.endsWith("core-lstm.wasm.js"))) /* the plain reader is for browsers too old for this site */, words, parcels: [] as [string, number, number][] }; list.parcels = parcels(list.files);
   writeFileSync(NOTE, JSON.stringify({ made, version: hash(JSON.stringify(list)), ...list } satisfies List));
   const sum = (x: [string, number, string][]) => x.reduce((n, f) => n + f[1], 0); console.log(`Internetsiz nusxa tayyor: ${words.it.entries} so'z (${mb(words.size)}), ${list.pages.length} sahifa, ${list.files.length} rasm (${mb(sum(list.files))}), kamera ${mb(sum(list.camera))} (${((performance.now() - began) / 1000).toFixed(0)} s).`);
 }

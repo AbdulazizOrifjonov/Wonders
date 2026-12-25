@@ -22,6 +22,7 @@
     "pocket": "node scripts/pocket.ts",
     "unpack": "node scripts/pack.ts un",
     "key": "node scripts/key.ts",
+    "logo": "node scripts/logo.ts",
     "ear": "node scripts/getear.ts",
     "apk": "node apps/android/build.mjs",
     "exe": "node apps/windows/build.mjs"

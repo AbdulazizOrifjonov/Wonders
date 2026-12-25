@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { useGo } from "@/lib/going";
 import { LIMIT, READY, SAYS, worth, type State, type Who } from "@/lib/arena";
 import type { Said, View } from "@/lib/duel";
 import type { Person } from "@/lib/players";
@@ -15,6 +15,7 @@ import { meaning } from "@/lib/useWords";
 import { chime } from "@/lib/voice";
 import { Face, fill, seconds } from "./Arena";
 import { Art, Pic } from "./Art";
+import { Bone } from "./Bones";
 import { Icon } from "./Icon";
 import { isHere, nameOf, PersonCard } from "./PersonCard";
 import { Result } from "./Result";
@@ -31,9 +32,9 @@ export const Duel = ({ id, join, ...rest }: { id: string; join: boolean; t: Ui; 
 export const BotDuel = ({ who, count, level, ...rest }: { who: CastId | null; count: number; level: string; again: () => void; t: Ui; locale: string }) => <Match duel={useBotDuel(count, level, who, { teacher: rest.t.aiTeacher, you: rest.t.you })} {...rest} />;
 
 function Match({ duel, again, t, locale }: { duel: Live; again?: () => void; t: Ui; locale: string }) {
-  const { view, s, error, act } = duel, me = useMe(), router = useRouter(), [busy, setBusy] = useState(false);
+  const { view, s, error, act } = duel, me = useMe(), router = useGo(), [busy, setBusy] = useState(false);
   const shell = (inside: React.ReactNode) => <Shell>{inside}</Shell>;
-  if (!view || !s) return shell(error ? <Sorry text={why(error, t)} t={t} old={error === "old"} /> : <div className="m-auto"><Art name="battle" className="float size-40" /></div>);
+  if (!view || !s) return shell(error ? <Sorry text={why(error, t)} t={t} old={error === "old"} /> : <div aria-busy className="bones my-auto w-full"><div className="mb-8 flex items-center justify-between gap-4">{[0, 1].map((i) => <span key={i} className={`flex flex-1 flex-col items-center gap-3 ${i ? "order-3" : ""}`}><Bone className="size-20 rounded-full opacity-40" /><Bone className="h-4 w-24 opacity-40" /></span>)}<Art name="battle" className="float order-2 size-24" /></div><Bone className="h-36 rounded-3xl opacity-40" /><div className="mt-4 grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <Bone key={i} className="h-15 rounded-2xl opacity-40" />)}</div></div>);
   const host = view.people[0], guest = view.people[1];
   if (view.me === null || (view.me === 1 && !view.sides[1])) { // called, or come by a link
     if (s.phase === "refused" || s.phase === "over") return shell(<Sorry text={t.battleGone} t={t} />);

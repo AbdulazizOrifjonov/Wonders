@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useGo } from "@/lib/going";
 import { FAST, POINT, worth, type Pick, type State, type Who } from "@/lib/arena";
 import type { View } from "@/lib/duel";
 import { addGroup, battled, befriend, toggleInGroup } from "@/lib/progress";
@@ -23,7 +23,7 @@ import { why } from "./UserName";
 const SPARK = "M10 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10", FEW = 10;
 /** A battle that is over: who won and by what, how both of them answered every question, what it brought, and which words are worth another look. `done`: nothing can change any more. */
 export function Result({ view, s, again, done, t, locale }: { view: View; s: State; again?: () => void; done: boolean; t: Ui; locale: string }) {
-  const me = view.me as Who, rival = (1 - me) as Who, them = view.people[rival]!, ai = isAi(them.user), won = s.winner === me, even = s.winner === null, router = useRouter(), p = useProgress(), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [all, setAll] = useState(false), [card, setCard] = useState(false);
+  const me = view.me as Who, rival = (1 - me) as Who, them = view.people[rival]!, ai = isAi(them.user), won = s.winner === me, even = s.winner === null, router = useGo(), p = useProgress(), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [all, setAll] = useState(false), [card, setCard] = useState(false);
   const played = view.asks?.slice(0, s.firsts.length) ?? [], known = !!view.asks && played.every((_, i) => view.right[i] >= 0), group = t.battle, by = Math.abs(s.score[me] - s.score[rival]), cut = s.gone === me && !view.sides[me]!.left; // the connection was lost, nobody has left
   const picks = ([me, rival] as const).map((who) => new Map(view.sides[who]!.picks.map((x) => [x[0], x])));
   const words = known ? played.map((a, i) => ({ word: a.word, ...a.options[view.right[i]], i, mine: picks[0].get(i), theirs: picks[1].get(i), right: !!picks[0].get(i)?.[2] })) : [], missed = words.filter((w) => !w.right), good = words.filter((w) => w.right), kept = new Set(p.groups.find((g) => g.name === group)?.words.map((w) => w.word)), left = missed.filter((w) => !kept.has(w.word));

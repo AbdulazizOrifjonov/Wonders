@@ -6,7 +6,7 @@ import { guess, placeAt, shapeOf, STEP, type Shape } from "./clip";
 import { gone } from "./net";
 import { phone } from "./phone";
 import { person, shiftOf, type Who } from "./readers";
-import { COLOUR, forRussian, forTurkish, lips, short, type Say } from "./speech";
+import { COLOUR, forRussian, forTurkish, lips, short, opening, type Say } from "./speech";
 import type { Lang } from "./text";
 import { pickVoice, type Voice } from "./voices";
 
@@ -17,7 +17,7 @@ export function voiceRate(): number {
 }
 export function saveVoiceRate(rate: number) { try { localStorage.setItem(RATE, String(rate)); } catch { /* private mode: applies to this page only */ } }
 
-export type Telling = { /** a new piece begins */ piece?: (say: Say, i: number) => void; /** called every frame: the shape of the mouth and the share of the piece already said */ mouth?: (open: number, round: number, share: number) => void; rate?: number; /** someone else than the chosen person */ who?: Who };
+export type Telling = { /** a new piece begins */ piece?: (say: Say, i: number) => void; /** called every frame: the shape of the mouth and the share of the piece already said */ mouth?: (open: number, round: number, share: number, /** lips stretched, and the lower one at the teeth */ wide: number, bite: number) => void; rate?: number; /** someone else than the chosen person */ who?: Who };
 type Clip = { buffer: AudioBuffer; marks: [number, number][]; shape: Shape; /** how much faster it is played */ shift: number };
 let turn = 0, cut: (() => void) | undefined, sound: AudioContext | undefined, kept: SpeechSynthesisUtterance[] = []; // browsers drop an utterance nobody holds on to, and its "end" never comes
 const waiting = new Set<AbortController>(), clips = new Map<string, Promise<Clip | null>>(), down: Partial<Record<Lang, number>> = {};
@@ -53,27 +53,30 @@ export async function tell(items: Say[], telling: Telling = {}): Promise<boolean
   const ctx = await card(), pace = rate * voiceRate(), stale = () => mine !== turn, get = (n: number) => (ctx && list[n] ? clipOf(list[n], who, pace, ctx) : null); if (stale()) return false;
   let spoke = false, mute = false, all: SpeechSynthesisVoice[] | undefined;
   for (const [n, b] of list.entries()) {
-    const first = get(n); void get(n + 1); const clip = await first; if (stale()) { mouth?.(0, 0, 1); return false; } void get(n + 2);
+    const first = get(n); void get(n + 1); const clip = await first; if (stale()) { mouth?.(0, 0, 1, 0, 0); return false; } void get(n + 2);
     if (clip && ctx) { spoke = (await play(b, clip, ctx, { piece, mouth })) || spoke; if (!stale()) await new Promise((r) => setTimeout(r, /[.!?]$/.test(b.text) ? 230 : 30)); }
     else {
       if (!all) { all = await allVoices(); mute = !all.length; }
       const voice = pickVoice(all, b.lang, person(who).sex);
       for (const { say, i } of b.parts) { if (stale()) break; piece?.(say, i); const good = await utter(say, voice, { pitch: { lola: 1.45, ali: 1.3, nilufar: 1.12, botir: 0.75 }[who as string] ?? 1, rate: pace, mouth, mute, stale }); if (!good) mute = true; spoke ||= good; } // without any voice the words still go by on the screen at the pace of speech
     }
-    if (stale()) { mouth?.(0, 0, 1); return false; }
+    if (stale()) { mouth?.(0, 0, 1, 0, 0); return false; }
   }
   kept = []; return spoke;
 }
 
+const AHEAD = 0.065;
 function play(b: Breath, { buffer, marks, shape, shift }: Clip, ctx: AudioContext, { piece, mouth }: Telling): Promise<boolean> {
   return new Promise((done) => {
     const source = ctx.createBufferSource(), long = shape.to - shape.from, began = ctx.currentTime + 0.01, move = lips(b.text, 14); let frame = 0, over = false, now = -1;
-    const end = (good: boolean) => { if (over) return; over = true; clearTimeout(guard); cancelAnimationFrame(frame); source.onended = null; if (!good) try { source.stop(); } catch { /* it had not begun */ } cut = undefined; mouth?.(0, 0, 1); done(good); };
+    const end = (good: boolean) => { if (over) return; over = true; clearTimeout(guard); cancelAnimationFrame(frame); source.onended = null; if (!good) try { source.stop(); } catch { /* it had not begun */ } cut = undefined; mouth?.(0, 0, 1, 0, 0); done(good); };
     const guard = setTimeout(() => end(true), (long / shift) * 1000 + 2500); // the end is not reported when a call takes the sound away
     const draw = () => {
       if (over) return; const at = shape.from + Math.max(0, ctx.currentTime - began) * shift, index = placeAt(marks, at * 1000, shape.to * 1000, b.text.length), k = b.parts.findLastIndex((p) => p.from <= index + 0.5), part = b.parts[Math.max(0, k)];
       if (k !== now) { now = k; piece?.(part.say, part.i); }
-      if (mouth) { move.sync(Math.floor(index), 0); const m = move.at(0), loud = shape.loud[Math.floor(at / STEP)] ?? 0; mouth(Math.min(1, loud * (0.3 + 0.8 * m.open)), m.round, Math.min(1, (index - part.from) / (part.say.said ?? part.say.text).length)); }
+      if (mouth) { // the lips form a sound a moment before it is heard
+        move.sync(Math.floor(index), 0); const m = move.at((index % 1) / 14 + AHEAD), loud = shape.loud[Math.floor((at + AHEAD / 2) / STEP)] ?? 0, on = Math.min(1, loud * 4); mouth(opening(m, loud), m.round * on, Math.min(1, (index - part.from) / (part.say.said ?? part.say.text).length), m.wide * on, m.bite * on);
+      }
       frame = requestAnimationFrame(draw);
     };
     source.buffer = buffer; source.playbackRate.value = shift; source.connect(ctx.destination); source.onended = () => end(true); cut = () => end(false); source.start(began, shape.from, long); draw();
@@ -97,10 +100,10 @@ function utter(say: Say, voice: Voice | undefined, { pitch, rate, mouth, mute, s
   return new Promise((done) => {
     const text = spell(say.said ? { ...say, text: say.said } : say, voice), own = canSpeak() ? undefined : phone(); if (!canSpeak() && !own?.say) mute = true;
     const [high, fast] = COLOUR[say.mood ?? "calm"], speed = Math.max(0.4, Math.min(2, rate * fast)), move = lips(text, 14.5 * speed); let began = 0, frame = 0, over = false;
-    const end = (good: boolean) => { if (over) return; over = true; clearTimeout(guard); cancelAnimationFrame(frame); cut = undefined; mouth?.(0, 0, 1); done(good); };
+    const end = (good: boolean) => { if (over) return; over = true; clearTimeout(guard); cancelAnimationFrame(frame); cut = undefined; mouth?.(0, 0, 1, 0, 0); done(good); };
     // A device without voices reports nothing at all, and some never report the end: the talk must not wait for ever.
     let guard = setTimeout(() => end(false), mute ? move.seconds * 1000 + 300 : 4000); cut = () => end(false);
-    const draw = () => { if (over || stale()) return; const m = move.at((performance.now() - began) / 1000); mouth?.(m.open, m.round, text ? m.index / text.length : 1); frame = requestAnimationFrame(draw); };
+    const draw = () => { if (over || stale()) return; const m = move.at((performance.now() - began) / 1000); mouth?.(opening(m, 1), m.round, text ? m.index / text.length : 1, m.wide, m.bite); frame = requestAnimationFrame(draw); };
     if (mute) { began = performance.now(); return draw(); }
     const lang = voice?.raw.lang ?? { en: "en-US", uz: "uz-UZ", ru: "ru-RU" }[say.lang], started = () => { began = performance.now(); clearTimeout(guard); guard = setTimeout(() => { if (!over) hold(); end(true); }, move.seconds * 2600 + 5000); if (mouth) draw(); }, hold = () => (own ? own.hush?.() : speechSynthesis.cancel());
     if (own) {

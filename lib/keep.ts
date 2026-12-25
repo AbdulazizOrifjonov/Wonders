@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Contents } from "./pocket.ts";
 
 /** What scripts/pocket.ts has made: each file with its size and its contents as a short number. */
-export type List = { made: string; version: string; pages: string[]; files: [path: string, size: number, hash: string][]; camera: [path: string, size: number, hash: string][]; words: { size: number; pieces: [name: string, size: number][]; it: Contents }; /** all of `files` once more, one after another in a few large ones */ parcels: [name: string, size: number, files: number][] };
+export type List = { made: string; version: string; /** the drawing the pictures of public/3d belong to (SHOT in lib/art.ts) */ shot: string; pages: string[]; files: [path: string, size: number, hash: string][]; camera: [path: string, size: number, hash: string][]; words: { size: number; pieces: [name: string, size: number][]; it: Contents }; /** all of `files` once more, one after another in a few large ones */ parcels: [name: string, size: number, files: number][] };
 /** The same names as in public/sw.js. */
 export const BOX = "pocket-1", LIST = "/-/list";
 /** "waiting": the connection was lost, it goes on by itself; "full": there is no room on the device. */

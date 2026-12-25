@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useGo } from "@/lib/going";
 import { dated } from "@/lib/day";
 import type { ModelName } from "@/lib/models";
+import type { Face } from "@/lib/readers";
 import { active, cost, ends, money, OPEN, PLANS, type PlanId } from "@/lib/plans";
 import type { Ui } from "@/lib/ui";
 import { useBot } from "@/lib/useBot";
@@ -20,12 +21,12 @@ export const day = dated;
 type Gain = "offline" | "noAds" | "words" | "groups" | "topics" | "ai" | "scan" | "system" | "play" | "tutor";
 
 export function Premium({ t, back, close }: { t: Ui; back: string; close: string }) {
-  const { premium } = useProgress(), router = useRouter(), now = useNow(), on = active(premium, now) ? premium : null;
+  const { premium } = useProgress(), router = useGo(), now = useNow(), on = active(premium, now) ? premium : null;
   const [picked, setPicked] = useState<PlanId | null>(null), [open, setOpen] = useState(false), [done, setDone] = useState(false);
   const layers = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const names = { month: t.planMonth, half: t.planHalf, year: t.planYear }, plan = picked ?? on?.plan ?? "year", at = PLANS.findIndex((p) => p.id === plan), chosen = PLANS[at], until = ends(now, chosen.months);
   const bot = useBot();
-  const gains: [ModelName, Gain, string | null][] = [[bot, "tutor", "/tutor"], ["battle", "play", "/battle"], ["book", "words", "/search"], ["talk", "ai", "/translate"], ["camera", "scan", "/library/scan"], ["cards", "topics", "/topics"], ["folder", "groups", "/library"], ["rocket", "offline", "/settings"], ["star", "noAds", null], ["gear", "system", "/settings"]], [seen, setSeen] = useState<Gain | null>(null), [more, setMore] = useState(false), shown = gains.find((g) => g[1] === seen);
+  const gains: [ModelName | Face, Gain, string | null][] = [[bot, "tutor", "/tutor"], ["battle", "play", "/battle"], ["book", "words", "/search"], ["talk", "ai", "/translate"], ["camera", "scan", "/library/scan"], ["cards", "topics", "/topics"], ["folder", "groups", "/library"], ["rocket", "offline", "/settings"], ["star", "noAds", null], ["gear", "system", "/settings"]], [seen, setSeen] = useState<Gain | null>(null), [more, setMore] = useState(false), shown = gains.find((g) => g[1] === seen);
   const row = "flex items-baseline justify-between gap-4 py-3";
   return (
     <div className="cover absolute inset-x-0 top-0 z-40 min-h-dvh overflow-x-clip text-white"

@@ -4,7 +4,7 @@
 // Everybody gets the core by himself: every page, and in the box FILES its scripts and the pictures of the sections, so that one can go everywhere
 // without internet. Whoever wishes to have everything (lib/keep.ts) gets the dictionary and all other pictures too.
 // Whatever goes wrong here ends in an ordinary request to the net.
-const KEEP = "wonders-2", PAGE = "/app/offline.html", OWN = [PAGE, "/app/icon-192.png"];
+const KEEP = "wonders-2", PAGE = "/app/offline.html", OWN = [PAGE, "/app/icon-192.png?v=3"];
 const MAIN = ["/", "/home", "/search", "/library", "/battle", "/journey", "/profile", "/tutor"], REST = 3000; // the phone first finishes opening the app
 const NEVER = /^\/(word|api)(\/|$)/; // there are half a million words
 const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, CORE = /^\/(3d\/[\w-]+\.(webp|avif)|icons\.svg|app\/icon-48\.png)$/, PICTURE = /^\/(3d|emoji)\/(?:\d+\/)?([\w-]+\.webp)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g, PLACE = /\/_next\/static\/(?:[\w-]+\/)*?(?=(?:chunks|media)\/)/; // Vercel has them in a folder more: /_next/static/immutable/
@@ -41,15 +41,16 @@ async function part(e) {
 }
 const wish = () => noted("wish");
 /** A script or a picture: from the device when it is there. What was not foreseen is kept as it comes. A picture that is not here in the size
-    asked for is shown in another one while there is no net. */
+    asked for is shown in another one while there is no net. A page names the drawing it wants ("?v=5", lib/art.ts): an older one that lies here gives way to it. */
+const drawn = (r, v) => (v ? new Response(r.body, { headers: { "Content-Type": r.headers.get("Content-Type") ?? "", "X-V": v } }) : r);
 async function file(e, path) {
   const plain = (r) => (e.request.destination === "worker" ? new Response(r.body, { status: r.status, headers: r.headers }) : r); // a worker takes its address from the answer, and what stands behind the # in it, which Next.js needs, would be lost
-  const box = await files(), own = await box.match(path); if (own) return plain(own);
+  const box = await files(), own = await box.match(path), v = new URL(e.request.url).search; if (own && (!v || own.headers.get("X-V") === v)) return plain(own);
   const [, kind, name] = PICTURE.exec(path) ?? [];
   try {
-    const got = await fetch(e.request); if (got.status === 200 && (kind || path.startsWith("/_next/static/"))) e.waitUntil(box.put(path, got.clone()).catch(() => {}));
+    const got = await fetch(e.request); if (got.status === 200 && (kind || path.startsWith("/_next/static/"))) e.waitUntil(box.put(path, drawn(got.clone(), v)).catch(() => {}));
     return plain(got);
-  } catch (lost) { if (kind) for (const size of ["", "160/", "640/", "960/"]) { const other = await box.match(`/${kind}/${size}${name}`); if (other) return other; } throw lost; }
+  } catch (lost) { if (own) return plain(own); if (kind) for (const size of ["", "160/", "640/", "960/"]) { const other = await box.match(`/${kind}/${size}${name}`); if (other) return other; } throw lost; }
 }
 
 /** Does `act` for every item, `width` of them at a time. */
@@ -77,7 +78,7 @@ async function core(name) {
   const list = await wanted(), near = list.pages.filter((p) => p.split("/").length < 3); // the sections, then what lies inside them: the net may go at any moment
   for (const some of [near, list.pages]) { if (!(await pages(name, some))) return false; await scripts(name); }
   const box = await files(), was = JSON.parse((await noted("hashes")) ?? "{}"), have = new Set((await box.keys()).map(pathOf)), some = list.files.filter(([path, , hash]) => CORE.test(path) && (!have.has(path) || was[path] !== hash));
-  await pool(some, 4, async ([path, size, hash]) => { await take(box, path, size); was[path] = hash; }); await note("hashes", JSON.stringify(was));
+  await pool(some, 4, async ([path, size, hash]) => { await take(box, path, size, list); was[path] = hash; }); await note("hashes", JSON.stringify(was));
   if (!(await wish())) await slim(was); // the pictures that came by themselves may be of the version before
   await (await caches.open(name)).put(mark, new Response(String(WAY))); return true;
 }
@@ -112,7 +113,7 @@ async function load(path, size) {
   for (let i = 0; ; i++) try { const r = await fetch(path, { cache: "no-store", signal: halt.signal }); if (r.status !== 200) throw new Error(`${path} ${r.status}`); const body = await r.arrayBuffer(); if (size && body.byteLength !== size) throw new Error(`${path} is cut`); return [body, r.headers.get("Content-Type") ?? ""]; }
   catch (e) { if (i >= 3 || halt.signal.aborted || e.name === "QuotaExceededError") throw e; await new Promise((r) => setTimeout(r, 1500 * 2 ** i)); }
 }
-const put = (box, path, body, type) => box.put(path, new Response(body, { headers: { "Content-Type": type } })), take = async (box, path, size) => put(box, path, ...(await load(path, size)));
+const put = (box, path, body, type, list) => box.put(path, new Response(body, { headers: { "Content-Type": type, ...(list?.shot && path.startsWith("/3d/") && { "X-V": list.shot }) } })), take = async (box, path, size, list) => put(box, path, ...(await load(path, size)), list);
 const TYPE = { webp: "image/webp", avif: "image/avif", png: "image/png", svg: "image/svg+xml", js: "text/javascript" };
 const WAY = 3; // raised when this file has gathered something wrong: every device then looks through its copy once more and brings what is missing
 let work, told, halt = new AbortController(); const LONG = 200_000; // one download at a time, and how far it is; a browser stops a worker that is busy for more than five minutes
@@ -129,8 +130,8 @@ async function bring(until) {
   await step(0); if (!(await pages(name, list.pages))) throw new Error("a new version"); await scripts(name); await step(first);
   const old = ([path, , hash]) => !have.has(path) || was[path] !== hash, mark = async ([path, , hash]) => { was[path] = hash; have.add(path); if (++n % 100 === 0) await note("hashes", JSON.stringify(was)); };
   let from = 0; const seen = new Set(), parcels = (list.parcels ?? []).map(([name, size, many]) => ({ name, size, items: list.files.slice(from, (from += many)) })); // the first time the pictures come in parcels, later only those that have changed
-  await pool(parcels.filter((x) => x.items.filter(old).length > 8), 2, async ({ name, size, items }) => { const [body] = await load(`/offline/${name}`, size); let at = 0; for (const x of items) { await put(box, x[0], body.slice(at, (at += x[1])), TYPE[x[0].split(".").pop()] ?? ""); await mark(x); seen.add(x); } await note("hashes", JSON.stringify(was)); await step(size); });
-  await pool(some.filter((x) => !seen.has(x)), 5, async (x) => { if (old(x)) { await take(box, x[0], x[1]); await mark(x); } await step(x[1]); });
+  await pool(parcels.filter((x) => x.items.filter(old).length > 8), 2, async ({ name, size, items }) => { const [body] = await load(`/offline/${name}`, size); let at = 0; for (const x of items) { await put(box, x[0], body.slice(at, (at += x[1])), TYPE[x[0].split(".").pop()] ?? "", list); await mark(x); seen.add(x); } await note("hashes", JSON.stringify(was)); await step(size); });
+  await pool(some.filter((x) => !seen.has(x)), 5, async (x) => { if (old(x)) { await take(box, x[0], x[1], list); await mark(x); } await step(x[1]); });
   await note("hashes", JSON.stringify(was));
   await pool(pieces, 2, async ([path, size]) => { if (!have.has(path)) await take(box, path, size); await step(size); });
   // Everything is here: the dictionary changes over to the new pieces, and what nobody needs any more goes.
@@ -153,6 +154,6 @@ self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== "GET" || u.origin !== self.location.origin) return;
   if (r.mode === "navigate" && !u.pathname.startsWith("/app/")) e.respondWith(open(e, u.pathname).catch(() => fetch(r)));
   else if (u.searchParams.has("_rsc") && r.headers.has("next-router-prefetch")) e.respondWith(part(e));
-  else if (OWN.includes(u.pathname)) e.respondWith(fetch(r).catch(async () => (await caches.match(u.pathname)) ?? Response.error()));
+  else if (OWN.includes(u.pathname + u.search)) e.respondWith(fetch(r).catch(async () => (await caches.match(u.pathname + u.search)) ?? Response.error()));
   else if (FILE.test(u.pathname)) e.respondWith(file(e, u.pathname));
 });

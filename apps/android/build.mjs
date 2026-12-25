@@ -6,8 +6,9 @@ import { createHash, randomBytes, X509Certificate } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import sharp from "sharp";
+import { android as opening } from "../opening.mjs";
 
-const VERSION = "1.1", CODE = 3; // a new APK needs a higher CODE
+const VERSION = "1.2", CODE = 4; // a new APK needs a higher CODE
 const here = import.meta.dirname, home = resolve(here, "../.."), out = join(home, ".next/apk"), keys = join(home, "data/android"), art = join(here, "res/drawable-nodpi"), exe = process.platform === "win32" ? ".exe" : "";
 const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT, jdk = process.env.JAVA_HOME; if (!sdk || !jdk) throw new Error("ANDROID_HOME va JAVA_HOME kerak");
 const newest = (dir) => join(dir, readdirSync(dir).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)), tools = newest(join(sdk, "build-tools")), android = join(newest(join(sdk, "platforms")), "android.jar");
@@ -17,11 +18,12 @@ const files = (dir, end) => readdirSync(dir, { recursive: true }).map((f) => joi
 rmSync(out, { recursive: true, force: true }); mkdirSync(join(out, "classes"), { recursive: true }); mkdirSync(art, { recursive: true });
 // The sign: the whole picture lies behind, wide enough for every shape a phone cuts out of it.
 await sharp(join(home, "public/app/full-512.png")).extend({ top: 72, bottom: 72, left: 72, right: 72, extendWith: "copy" }).resize(432).webp({ quality: 92 }).toFile(join(art, "deep.webp"));
-await sharp(join(home, "public/app/icon-512.png")).resize(400).webp({ quality: 92 }).toFile(join(art, "front.webp"));
+// The opening is drawn from the numbers of the site.
+for (const [name, text] of Object.entries(opening(320))) { const file = join(out, "res", name); mkdirSync(join(file, ".."), { recursive: true }); writeFileSync(file, text); }
 
-const res = join(out, "res.zip"), raw = join(out, "raw.apk"), even = join(out, "even.apk"), done = join(home, "public/app/Wonders.apk");
-tool("aapt2", "compile", "--dir", join(here, "res"), "-o", res);
-tool("aapt2", "link", "-o", raw, "-I", android, "--manifest", join(here, "AndroidManifest.xml"), "--java", join(out, "gen"), "--min-sdk-version", "26", "--target-sdk-version", "36", "--version-code", String(CODE), "--version-name", VERSION, res);
+const res = join(out, "res.zip"), more = join(out, "more.zip"), raw = join(out, "raw.apk"), even = join(out, "even.apk"), done = join(home, "public/app/Wonders.apk");
+tool("aapt2", "compile", "--dir", join(here, "res"), "-o", res); tool("aapt2", "compile", "--dir", join(out, "res"), "-o", more);
+tool("aapt2", "link", "-o", raw, "-I", android, "--manifest", join(here, "AndroidManifest.xml"), "--java", join(out, "gen"), "--min-sdk-version", "26", "--target-sdk-version", "36", "--version-code", String(CODE), "--version-name", VERSION, res, more);
 run(join(jdk, "bin/javac" + exe), "-encoding", "UTF-8", "-source", "17", "-target", "17", "-Xlint:-options", "-nowarn", "-cp", android, "-d", join(out, "classes"), ...files(join(here, "src"), ".java"), ...files(join(out, "gen"), ".java"));
 java("-cp", join(tools, "lib/d8.jar"), "com.android.tools.r8.D8", "--release", "--min-api", "26", "--lib", android, "--output", out, ...files(join(out, "classes"), ".class"));
 execFileSync(join(tools, "aapt" + exe), ["add", "raw.apk", "classes.dex"], { cwd: out, stdio: ["ignore", "ignore", "inherit"] });

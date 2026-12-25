@@ -6,5 +6,9 @@ declare global { interface Window { WondersPhone?: Phone; /** The phone tells ho
 export const phone = () => window.WondersPhone;
 /** The site is open in one of its own apps, for Android or for Windows. */
 export const inApp = () => / WondersApp\//.test(navigator.userAgent);
+/** An app from before 1.2. Its pages renew themselves, but its icon and the first moment of its opening come only with a new file. */
+export const oldApp = () => / WondersApp\/1\.[01]\b/.test(navigator.userAgent);
+/** Where an old app gets that file. The Android one cannot save files, but it hands every address that is not https to the browser, and there it comes down. */
+export const newApp = (file: string) => (/Android/.test(navigator.userAgent) ? `http://${location.host}${file}` : file);
 /** An iPhone or an iPad; the latter calls itself a Mac. */
 export const isApple = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
