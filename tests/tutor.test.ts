@@ -101,3 +101,8 @@ test("asked who it is, the teacher speaks for Wonders and names no other service
   for (const l of ["uz", "ru", "en"] as const) for (const q of asked[l]) { const a = got(q, l); assert.ok(a.sure, `${q}: goes to the service`); assert.match(a.text, /Wonders/, q); assert.doesNotMatch(a.text, /gemini|google|gpt|openai|claude/i, q); assert.match(a.text, /sun'iy intellekt|искусственн|\bAI\b/i, `${q}: does not hide that it is a program`); }
   for (const [q, l] of [["Telefonni kim yaratgan?", "uz"], ["Google'ni kim yaratgan?", "uz"], ["Odam qanday yaralgan?", "uz"], ["Dvigatel qanday ishlaydi?", "uz"], ["Кто создал Google?", "ru"], ["Who made the first car?", "en"], ["How were the pyramids made?", "en"]] as [string, Locale][]) assert.ok(!got(q, l).sure, `${q}: about the world`);
 });
+test("an exam that is told about is no request for a quiz", () => {
+  const kinds = (q: string, l: Locale = "uz") => reply(q, l, () => 0.3).blocks.map((b) => b.kind);
+  for (const [q, l] of [["ha, imtihondan yiqildim", "uz"], ["ertaga imtihonim bor, qo'rqyapman", "uz"], ["mashq qilishga vaqtim yo'q", "uz"], ["я провалил тест", "ru"], ["I failed my test", "en"]] as [string, Locale][]) assert.ok(!kinds(q, l).includes("quiz"), q);
+  for (const [q, l] of [["Meni sinab ko'r", "uz"], ["test ber", "uz"], ["imtihon qiling meni", "uz"], ["imtihonga tayyorlanish uchun test bering", "uz"], ["проверь меня", "ru"], ["quiz me", "en"]] as [string, Locale][]) assert.ok(kinds(q, l).includes("quiz"), q);
+});

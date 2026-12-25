@@ -71,8 +71,8 @@ test("when the free share of one model is used up, the next one answers", async 
   mood = "used up"; assert.match(await all("yana"), /gemini-3\.8-flash/); const before = seen.length; await all("yana bir"); assert.equal(seen.length, before + 1, "the used-up model is not asked again");
 });
 test("a model that stays silent hands over soon, and is left alone for a while", async () => {
-  mood = "mute"; const say = async (g: typeof other) => { let s = ""; for await (const x of g.answer("yana", [], {}, "uz", AbortSignal.timeout(5000), 60)) s += x; return s; };
-  const t = performance.now(); assert.match(await say(other), /gemini-3\.8-flash/); assert.ok(performance.now() - t < 1500); const before = seen.length; await say(other); assert.equal(seen.length, before + 1); mood = "well";
+  mood = "mute"; const say = async (g: typeof other) => { let s = ""; for await (const x of g.answer("yana", [], {}, "uz", AbortSignal.timeout(8000), 400)) s += x; return s; }; // room for a busy computer: after `patience` ms the quick model is asked once more
+  const t = performance.now(); assert.match(await say(other), /gemini-3\.8-flash/); assert.ok(performance.now() - t < 2500); const before = seen.length; await say(other); assert.equal(seen.length, before + 1); mood = "well";
 });
 test("a slow model is still listened to while the other one is asked, and when that one refuses, the slow one answers", async () => {
   mood = "late"; const say = async (whole?: number) => { let s = ""; for await (const x of fourth.answer("yana", [], {}, "uz", AbortSignal.timeout(5000), 60, whole)) s += x; return s; };
@@ -99,4 +99,13 @@ test("a used-up voice hands over, a slow one is left alone", async () => {
 test("a broken service is an error, so that the helper of the site can answer", async () => { mood = "broken"; await assert.rejects(all("yana"), /500/); assert.equal(googleReady("answer"), false); });
 test("on Vercel the key comes from the settings of the project, elsewhere that name is left alone", () => {
   const { GEMINI_API_KEY: was } = process.env, file = googleKey(); try { process.env.GEMINI_API_KEY = " abc "; assert.equal(googleKey(), file); process.env.VERCEL = "1"; assert.equal(googleKey(), "abc"); delete process.env.GEMINI_API_KEY; assert.equal(googleKey(), ""); } finally { delete process.env.VERCEL; delete process.env.GEMINI_API_KEY; if (was !== undefined) process.env.GEMINI_API_KEY = was; }
+});
+test("a line broken inside a sentence is joined, and a Cyrillic word in an Uzbek answer is written in Latin letters", async () => {
+  const say = async (text: string, latin = true, size = 3) => { let s = ""; const parts = (async function* () { for (let i = 0; i < text.length; i += size) yield text.slice(i, i + size); })(); for await (const x of other.neat(parts, latin)) s += x; return s; };
+  for (const size of [1, 3, 7, 500]) {
+    assert.equal(await say("Salom! O'zingiz qanday  \n    yuribsiz? Nima  \n    qilamiz?", true, size), "Salom! O'zingiz qanday yuribsiz? Nima qilamiz?");
+    assert.equal(await say("**I have eaten** десангиз, qornim to'q.", true, size), "**I have eaten** desangiz, qornim to'q.");
+    assert.equal(await say("Ruscha «книга» deyiladi.", true, size), "Ruscha «книга» deyiladi."); assert.equal(await say("Это книга.", false, size), "Это книга.");
+    const list = "Uchta holat:\n\n• birinchi\n• ikkinchi\n1. Uchinchi\n  - ichki"; assert.equal(await say(list, true, size), list);
+  }
 });

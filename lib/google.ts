@@ -2,7 +2,7 @@
 // aistudio.google.com into data/google.json with Kalit.cmd (npm run key), or on Vercel into the environment variable GEMINI_API_KEY. Google may use what is sent on the free plan.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Lang } from "./text.ts";
+import { uzToLatin, type Lang } from "./text.ts";
 import { sieve, unmarked } from "./turns.ts";
 
 export const KEY_FILE = join(process.cwd(), "data", "google.json"), HOST = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.WONDERS_GOOGLE ?? "") ? process.env.WONDERS_GOOGLE! : "https://generativelanguage.googleapis.com"; // tests put a server of their own in its place
@@ -89,7 +89,15 @@ async function* speak(model: string, body: object, signal: AbortSignal): AsyncGe
     to speak answers. After `whole` ms without a word the site's own helper has to do it. `site`: what the site itself would have said. */
 export function answer(message: string, past: Turn[], { words = [], site = "", spoken = false }: { words?: string[]; site?: string; /** in the live voice talk */ spoken?: boolean }, l: Lang, signal: AbortSignal, patience = 3500, whole = 12_000): AsyncGenerator<string> {
   const talk = past.slice(-8).map((x) => ({ me: x.me.slice(0, 600).trim(), you: unmarked(x.you).slice(0, 900).trim() })).filter((x) => x.me && x.you), input = [...talk.flatMap((x) => [step("user_input", x.me), step("model_output", x.you)]), step("user_input", message)];
-  return race({ system_instruction: `${SYSTEM(l, spoken)}\n\n${NOTES(words, site)}`, input, generation_config: { max_output_tokens: spoken ? 500 : 1600, thinking_level: "low" } }, signal, patience, whole);
+  const all = [message, ...past.flatMap((x) => [x.me, x.you])].join(" ");
+  return neat(race({ system_instruction: `${SYSTEM(l, spoken)}\n\n${NOTES(words, site)}`, input, generation_config: { max_output_tokens: spoken ? 500 : 1600, thinking_level: "low" } }, signal, patience, whole), l === "uz" && !/[\u0400-\u04ff]|(?<!\p{L})rus/iu.test(all));
+}
+/** The light model sometimes breaks a line in the middle of a sentence, and in an Uzbek answer writes a word in Cyrillic letters. Mended word by word, on the way to the reader;
+    a word in quotation marks stays, and so does everything when Russian is what the talk is about. */
+export async function* neat(parts: AsyncIterable<string>, latin: boolean): AsyncGenerator<string> {
+  const mend = (s: string) => { const x = s.replace(/[ \t]*\n[ \t]+(?=\p{Ll})/gu, " "); return latin ? x.replace(/(?<![«"“\p{L}])[\u0400-\u04ff]+(?!\p{L})/gu, (w) => { const low = uzToLatin(w); return w[0] === w[0].toLowerCase() ? low : low[0].toUpperCase() + low.slice(1); }) : x; }; let left = "";
+  for await (const part of parts) { left += part; const cut = left.search(/\s+\S*$/); if (cut > 0) { yield mend(left.slice(0, cut)); left = left.slice(cut); } }
+  if (left) yield mend(left);
 }
 /** What people really say, where a model tends to put the words of the other language one by one. */
 const SAID: Record<Lang, string> = {
@@ -124,13 +132,13 @@ async function* race(body: object, signal: AbortSignal, patience: number, whole:
   type Run = { model: string; stop: AbortController; words: AsyncGenerator<string>; first: Promise<{ run: Run; text?: string; error?: unknown }> };
   const models = order.filter(free), all: Run[] = []; let asked: Run[] = [], last: unknown = new Refused(429), timer: ReturnType<typeof setTimeout> | undefined;
   const ask = () => { const model = models.shift(); if (!model) return; const stop = new AbortController(), words = speak(model, body, AbortSignal.any([signal, stop.signal])), run = { model, stop, words } as Run; run.first = words.next().then((x) => ({ run, text: x.value as string }), (error) => ({ run, error })); all.push(run); asked.push(run); };
-  const until = (ms: number) => new Promise<null>((r) => { clearTimeout(timer); timer = setTimeout(() => r(null), ms); });
+  let again = false; const until = (ms: number) => new Promise<null>((r) => { clearTimeout(timer); timer = setTimeout(() => r(null), ms); });
   try {
     for (ask(); asked.length; ) {
-      const got = await Promise.race([...asked.map((r) => r.first), until(models.length ? patience : whole)]);
-      if (!got) { if (models.length) { ask(); continue; } for (const r of asked) rest.set(r.model, Date.now() + 30_000); throw new Error("silent"); }
+      const got = await Promise.race([...asked.map((r) => r.first), until(models.length || !again ? patience : whole - patience)]);
+      if (!got) { if (!models.length && !again) { again = true; const one = all.find((r) => free(r.model)); if (one) models.push(one.model); } /* one request got lost, not the model: the quick one is asked once more */ if (models.length) { ask(); continue; } for (const r of asked) rest.set(r.model, Date.now() + 30_000); throw new Error("silent"); }
       if (got.text === undefined) { last = got.error; if (signal.aborted) throw last; asked = asked.filter((r) => r !== got.run); if (!asked.length) ask(); continue; }
-      for (const r of asked) if (r !== got.run) { if (all.indexOf(r) < all.indexOf(got.run)) rest.set(r.model, Date.now() + 120_000); r.stop.abort(); } // asked earlier and still silent: the next questions begin with the other one
+      for (const r of asked) if (r !== got.run) { if (r.model !== got.run.model && all.indexOf(r) < all.indexOf(got.run)) rest.set(r.model, Date.now() + 120_000); r.stop.abort(); } // asked earlier and still silent: the next questions begin with the other one
       const wait = () => { clearTimeout(timer); timer = setTimeout(() => got.run.stop.abort(), whole); };
       wait(); yield got.text; for await (const text of got.run.words) { wait(); yield text; } return;
     }

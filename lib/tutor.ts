@@ -137,7 +137,9 @@ export function correct(sentence: string): { right: string; notes: T3[] } {
 }
 
 const HELLO = /^(assalomu? ?alaykum|salom|hello|hi|hey|привет|здравствуй\S*|добрый (день|вечер|утро))(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))/u, THANKS = /^(rahmat|raxmat|tashakkur|спасибо|thanks?|thank you)/;
-const DIFF = /farq|разниц|отлича|difference|(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))vs(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|qaysi biri/u, QUIZ = /(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))test(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|quiz|sina(b|sh|ng)?(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|mashq|imtihon|проверь меня|тест|викторин|потрениру|exercise|practi[cs]e with/u;
+const DIFF = /farq|разниц|отлича|difference|(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))vs(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|qaysi biri/u, QUIZ = /(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))test(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|quiz|sina(b|sh|ng)?(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|mashq|imtihon (?:qil|ol)|проверь меня|тест|викторин|потрениру|exercise|practi[cs]e with/u;
+/** "I failed the test", "I have no time to practise": told, not asked for. */
+const TOLD = /yiqil(?:dim|ib)|o'tolmadim|o'ta olmadim|o'tdim|topshir(?:dim|aman|ib|moqchi)|qo'rq|hayajon|tayyorlan|yoqmay|vaqtim|charcha|zerik|провалил|завалил|сдал|сдаю|сдавать|боюсь|волнуюсь|устал|некогда|failed|passed|nervous|scared|afraid|no time|tired/u, BEG = /(?:test|mashq|quiz|savol|imtihon)\p{L}* (?:ber|tuz|qil|ol|o'tkaz)(?!di|ish|ma|olma)|sinab|sina(?:ng)?(?!\p{L})|проверь|дай|давай|потрениру|give|test me|quiz me|let's/u, quizzes = (m: string) => QUIZ.test(m) && (!TOLD.test(m) || BEG.test(m));
 const COUNT = /so'z|слов|words?(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))/u, CHECK = /^(tekshir(ing|ib ber)?|to'g'ri(mi|la)?|check|correct|fix|проверь|исправь)(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))[:\s,-]*/ui;
 const NOISE = /(nima degani|degani nima|nima deyiladi|nima deymiz|nimani anglatadi|ma'nosi(ni)?( nima)?|tarjimasi(ni)?( nima| ayt)?|qanday (bo'ladi|tarjima qilinadi|deyiladi|aytiladi)|(inglizcha|ruscha|o'zbekcha|(ingliz|rus|o'zbek) tili)(da|ga|si|siga|sini)?( (nima|qanday|qanaqa))?( (deyiladi|bo'ladi|aytiladi|aytamiz|deymiz|deydi))?|so'zi(ni|ning)?|degan(i)?|tarjima qil(ing)?|tushuntir(ing)?|menga|iltimos|что (значит|означает)( слово)?|как (будет|переводится|перевести|сказать)|(как )?(по-английски|по-русски|по-узбекски)( как)?( будет)?|переведи(те)?|перевод|на английск\S*|слово|what does|what is|what's|mean(ing)?( of)?|translat(e|ion)( of)?|how (?:do|would|can) (?:you|i) say|in (?:english|uzbek|russian)|the word|please)/gi;
 /** "I goed home, to'g'rimi?" asks for a check at the end. */
@@ -172,7 +174,7 @@ function follow(m: string, before: string[], l: Locale, random: () => number): R
     if (kind === "why") return { blocks: [...reason(rule, l), ...(two ? reason(two[1], l) : [])], next, sure, talk };
     if (kind === "examples") return { blocks: [...more(rule, l, page), ...(two ? more(two[1], l, page) : [])], next: [next[0], ...next.slice(2)], sure, talk };
     if (kind === "simpler") return { blocks: simpler(rule, l), next, sure, talk };
-    if (kind === "test") return { blocks: drill(rule, l, random), next: next.slice(1), sure, talk: !QUIZ.test(m) };
+    if (kind === "test") return { blocks: drill(rule, l, random), next: next.slice(1), sure, talk: !quizzes(m) };
     return { blocks: kind === "minus" || kind === "ask" ? formOf(rule, kind, l) : explain(rule, l), next, sure, talk };
   }
   if (notes.length) return { blocks: [text(notes.map((x) => `• ${say(x, l)}`).join("\n"))], next: onwards(l), sure: true, talk: true };
@@ -205,15 +207,15 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     const said = named(m), count = m.split(" ").length, why = statement ? undefined : whyOf(m), tense = statement ? undefined : (tensesIn(m)[0] ?? titled(said)), two = statement ? null : twoIn(m);
     const lesson = (r: Rule, blocks: Block[]): Reply => ({ blocks, next: further(r, l) });
     if (why) { const r = rules.find((x) => x.id === why.rule); return { blocks: answerWhy(why, l), next: r ? further(r, l) : next(ask.third, ask.simple, ask.quiz) }; }
-    if (two && !QUIZ.test(m) && (DIFF.test(m) || TELL.test(m) || count < 9)) return { blocks: compare(two, l), next: [...further(two[0], l).slice(0, 2), further(two[1], l)[0]] };
-    if (tense && (QUIZ.test(m) || EXAMPLES.test(m) || WHY.test(m) || ASKS.test(m) || count <= said.split(" ").length && count < 4) && !(/\S+ (fe'l|глагол|verb)/.test(m) && teach(raw, l, random))) {
-      if (QUIZ.test(m)) return { ...lesson(tense, drill(tense, l, random)), sure: true };
+    if (two && !quizzes(m) && (DIFF.test(m) || TELL.test(m) || count < 9)) return { blocks: compare(two, l), next: [...further(two[0], l).slice(0, 2), further(two[1], l)[0]] };
+    if (tense && (quizzes(m) || EXAMPLES.test(m) || WHY.test(m) || ASKS.test(m) || count <= said.split(" ").length && count < 4) && !(/\S+ (fe'l|глагол|verb)/.test(m) && teach(raw, l, random))) {
+      if (quizzes(m)) return { ...lesson(tense, drill(tense, l, random)), sure: true };
       if (EXAMPLES.test(m)) return lesson(tense, more(tense, l));
       if (WHY.test(m)) return lesson(tense, reason(tense, l));
       return lesson(tense, /inkor|отрица|negative/.test(m) ? formOf(tense, "minus", l) : /so'roq|savol|вопрос|question/.test(m) ? formOf(tense, "ask", l) : explain(tense, l));
     }
     // "Perfect zamonlar", "continuous nima": one kind of tenses, without its time.
-    const kind = !statement && !tense && !two && !why && !QUIZ.test(m) && count < 8 && /zamon|nima|tushuntir|haqida|qoida|qachon|врем|что|объясн|расскаж|правил|когда|tense|what|explain|about|rule|when/.test(m) && !/degan|so'z|слов|word|mean|значит|перев|tarjima|inglizcha/.test(m) ? kinds.find((k) => k.find.test(said)) : undefined;
+    const kind = !statement && !tense && !two && !why && !quizzes(m) && count < 8 && /zamon|nima|tushuntir|haqida|qoida|qachon|врем|что|объясн|расскаж|правил|когда|tense|what|explain|about|rule|when/.test(m) && !/degan|so'z|слов|word|mean|значит|перев|tarjima|inglizcha/.test(m) ? kinds.find((k) => k.find.test(said)) : undefined;
     if (kind) return { blocks: [text(`**${say(kind.title, l)}**\n${say(kind.text, l)}`), { kind: "examples", items: kind.examples.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) }], next: kind.next.map((id) => nameOf(rules.find((x) => x.id === id)!, l)), sure: true };
     const plain = m.replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
     const list = (!statement || count < 4) && (wordy || !DEEP.test(m) || NAMING.test(m)) ? lists.find((x) => x.find.test(m)) : undefined;
@@ -235,7 +237,7 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     if (chosen && (exactly || DIFF.test(m) || spoken.size <= 4)) { const pair = chosen, cardsOf = pair.find ? [] : [cards(pair.words.join(", "), pair.words.map(brief))]; return { blocks: [text(`**${say(S.diff, l).replace("{x}", pair.words.join(" / "))}**\n${say(pair.note, l)}`), { kind: "examples", items: pair.examples.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) }, ...cardsOf], next: next(ask.quiz, ask.topics, ask.perfect) }; }
     if (DIFF.test(m)) { const two = [...spoken].filter((w) => /^[a-z]{2,}$/.test(w) && !/^(difference|between|what|the|is|and|va|vs)$/.test(w) && exact(w, 1)[0]?.lang === "en").slice(0, 2); if (two.length === 2) return { blocks: two.flatMap((w) => (about(w, l) ?? []).filter((b) => b.kind !== "link")), next: next(ask.pair, ask.quiz) }; }
 
-    const rule = ruleIn(m), test = QUIZ.test(m);
+    const rule = ruleIn(m), test = quizzes(m);
     if (test) {
       if (rule) return { blocks: drill(rule, l, random), next: further(rule, l).slice(1), sure: true };
       const list = wordsAbout(m, 12, l, random)?.words ?? (recent.length >= 4 ? recent : wordsAbout("a1", 12, l, random)!.words), q = /grammat|граммат|grammar/.test(m) ? null : quiz(list, l, 4, random);
