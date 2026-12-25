@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { gone } from "@/lib/net";
+import { useAway } from "@/lib/net";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { far, type Far } from "@/lib/web";
@@ -8,12 +8,13 @@ import { Speak } from "./Speak";
 
 /** What open dictionaries on the web know about a word that this one does not have. `none` stands there when they do not know it either. */
 export function FarWords({ q, t, locale, none }: { q: string; t: Ui; locale: Lang; none?: React.ReactNode }) {
-  const [found, setFound] = useState<{ q: string; list: Far[] } | null>(null);
+  const [found, setFound] = useState<{ q: string; list: Far[] } | null>(null), away = useAway();
   useEffect(() => {
-    let left = false;
-    const timer = setTimeout(async () => { const list = gone() ? [] : await far(q, locale).catch(() => []); if (!left) setFound({ q, list }); }, 700); // not at every letter
+    if (away) return; let left = false;
+    const timer = setTimeout(async () => { const list = await far(q, locale).catch(() => []); if (!left) setFound({ q, list }); }, 700); // not at every letter
     return () => { clearTimeout(timer); left = true; };
-  }, [q, locale]);
+  }, [q, locale, away]);
+  if (away && found?.q !== q) return none;
   if (found?.q !== q) return <p role="status" className="py-6 text-center text-soft">{t.lookingWeb}</p>;
   if (!found.list.length) return none;
   const order: Lang[] = locale === "ru" ? ["ru", "en", "uz"] : locale === "en" ? ["en", "uz", "ru"] : ["uz", "en", "ru"], name = { uz: t.inUzbek, ru: t.inRussian, en: t.inEnglish };
