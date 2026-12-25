@@ -56,11 +56,11 @@ Answer in ${LANGUAGE[l]}, unless the learner clearly writes in another language.
 Formatting: short paragraphs, **bold** for key words, lines starting with "• " for lists. No headings, tables, links or emojis. The answer is often read aloud.`;
 export type Turn = { me: string; you: string };
 /** An answer to any question, piece by piece. A model without a free share left, or one that stays silent for `patience` ms, hands over to the next one. `site`: what the site itself would have said. */
-export async function* answer(message: string, past: Turn[], { words = [], site = "" }: { words?: string[]; site?: string }, l: Lang, signal: AbortSignal, patience = 9000): AsyncGenerator<string> {
+export async function* answer(message: string, past: Turn[], { words = [], site = "" }: { words?: string[]; site?: string }, l: Lang, signal: AbortSignal, patience = 3500): AsyncGenerator<string> {
   const talk = past.slice(-8).map((x) => `Learner: ${x.me.slice(0, 600)}\nTeacher: ${x.you.slice(0, 900)}`).join("\n"), input = [`<today>${new Date().toISOString().slice(0, 10)}</today>`, talk && `<conversation>\n${talk}\n</conversation>`, words.length && `<dictionary>\n${words.join("\n")}\n</dictionary>`, site && `<site>\n${site}\n</site>`, `<message>\n${message}\n</message>`].filter(Boolean).join("\n");
   let last: unknown = new Refused(429);
   for (const model of ANSWER.filter(free)) {
-    let any = false; const silent = new AbortController(), wait = () => setTimeout(() => { rest.set(model, Date.now() + 60_000); silent.abort(); }, patience); let timer = wait();
+    let any = false; const silent = new AbortController(), wait = () => setTimeout(() => { rest.set(model, Date.now() + 300_000); silent.abort(); }, any || model === ANSWER.at(-1) ? 12_000 : patience); let timer = wait(); // nobody comes after the last one, so it gets more time
     try {
       const res = await send(model, { system_instruction: SYSTEM(l), input, generation_config: { max_output_tokens: 1600, thinking_level: "low" } }, AbortSignal.any([signal, silent.signal]), true);
       for await (const event of events(res.body!)) {
