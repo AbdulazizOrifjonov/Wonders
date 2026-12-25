@@ -24,7 +24,7 @@ export function FarWords({ q, t, locale, none }: { q: string; t: Ui; locale: Lan
       <h2 className="mb-3 text-soft">{t.fromWeb}</h2>
       <ul className="grid grid-cols-1 gap-3">{found.list.map((f) => (
         <li key={f.url} className="tile p-5">
-          <dl className="grid gap-2">{order.filter((l) => f[l]).map((l) => (
+          <dl className="grid grid-cols-1 gap-2">{order.filter((l) => f[l]).map((l) => (
             <div key={l} className="flex items-center gap-3"><dt className="w-22 shrink-0 text-sm font-semibold text-blue">{name[l]}</dt><dd lang={l} className="min-w-0 flex-1 text-lg font-semibold break-words">{f[l]}</dd><Speak text={f[l]} lang={l} label={t.listen2} /></div>))}</dl>
           {f.note && <p className="mt-3 text-soft">{f.note}</p>}
           <a href={f.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-medium text-blue underline underline-offset-4">{f.from}</a>

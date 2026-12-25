@@ -20,7 +20,7 @@ const json = (x: unknown): Said => ({ text: JSON.stringify(x), type: "applicatio
 function teacher(body: { message?: unknown; past?: unknown; recent?: unknown }, l: Lang): Said | null {
   const message = typeof body.message === "string" ? body.message.slice(0, MAX_MESSAGE) : ""; if (!message.trim()) return null;
   const before = (Array.isArray(body.past) ? body.past : []).filter((x) => typeof x?.me === "string").slice(-4).map((x) => x.me.slice(0, 300)), mine = reply(message, l, Math.random, list(body.recent).slice(0, 20).map(brief), before);
-  const fact = quick(message, l), other = fact || !mine.lost ? mine : unanswered(message, l, mine, true), blocks: Block[] = fact ? [{ kind: "text", text: fact.text }] : other.blocks;
+  const fact = quick(message, l), other = fact || !mine.lost ? mine : unanswered(message, l, mine, "offline"), blocks: Block[] = fact ? [{ kind: "text", text: fact.text }] : other.blocks;
   const lines = [{ type: "engine", engine: "own" }, ...blocks.map((block) => ({ type: "block", block: block.kind === "text" && l !== "ru" ? { ...block, heard: heard(block.text) } : block })), { type: "next", items: other.next }, { type: "done" }];
   return { text: `${lines.map((x) => JSON.stringify(x)).join("\n")}\n`, type: "application/x-ndjson" };
 }

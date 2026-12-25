@@ -3,7 +3,7 @@
 import { advice, smallTalk } from "../content/advice.ts";
 import { alike, opposites } from "../content/forms.ts";
 import type { T3 } from "../content/grammar.ts";
-import { bases, brief, entries, exact, type Hit } from "./dictionary.ts";
+import { bases, brief, entries, exact, isSentence, type Hit } from "./dictionary.ts";
 import { compared, irregular, overdone, plural, plusS, single, verb } from "./forms.ts";
 import { norm } from "./text.ts";
 import type { Block, Locale } from "./tutor.ts";
@@ -70,7 +70,7 @@ function near(word: string): string[] {
   return [...best, ...all.sort((a, b) => rank(a) - rank(b)).filter((w, i) => rank(w) < 9999 || best.length + i < 3)].slice(0, 8);
 }
 function sentences(word: string, l: Locale): [string, string][] {
-  const senses = entries(word).flatMap((e) => e.senses).filter((s) => s.example && s.example.length < 120 && s.example.split(" ").length > 3), mine = (s: { uz?: string; ru?: string }) => (l === "ru" ? s.ru : l === "uz" ? s.uz : "") ?? "";
+  const senses = entries(word).flatMap((e) => e.senses).filter((s) => isSentence(s.example) && s.example!.length < 120), mine = (s: { uz?: string; ru?: string }) => (l === "ru" ? s.ru : l === "uz" ? s.uz : "") ?? "";
   return senses.sort((a, b) => Number(!!mine(b)) - Number(!!mine(a))).slice(0, 5).map((s) => [s.example!, mine(s)]);
 }
 

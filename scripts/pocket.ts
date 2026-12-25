@@ -71,7 +71,7 @@ export function pages(): string[] {
 if (import.meta.main) {
   const DB = process.env.WONDERS_DB ?? "data/wonders.db", OUT = "public/offline", NOTE = `${OUT}/list.json`, began = performance.now(), mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
   const files = (of: string[]) => of.map((f): [string, number, string] => { const b = readFileSync(f); return [f.slice("public".length), b.length, hash(b)]; });
-  const made = hash(readFileSync("scripts/pocket.ts", "utf8") + readFileSync("lib/pocket.ts", "utf8") + readFileSync("data/db/wonders.json", "utf8")), old: List | null = existsSync(NOTE) ? JSON.parse(readFileSync(NOTE, "utf8")) : null;
+  const made = hash(readFileSync("scripts/pocket.ts", "utf8") + readFileSync("lib/pocket.ts", "utf8") + readFileSync("data/db/wonders.json", "utf8") + readFileSync("data/mends.txt", "utf8")), old: List | null = existsSync(NOTE) ? JSON.parse(readFileSync(NOTE, "utf8")) : null;
   let words = old?.made === made && old.words.pieces.every(([name, size]) => existsSync(`${OUT}/${name}`) && statSync(`${OUT}/${name}`).size === size) ? old.words : undefined; // on this computer the same dictionary is not packed again for every build
   if (!words) {
     const { file, it } = pocket(DB); rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });

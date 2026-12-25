@@ -124,6 +124,7 @@ Suhbatni Anthropic serverlari yuritadi (Managed Agents, beta): token puliga sess
 
 - `data/wonders.db`: tayyor lug'at bazasi.
 - `data/uz/*.txt`, `data/fix/*.txt`, `data/curated.tsv`: qo'lda tuzatsa bo'ladigan tarjimalar. O'zgartirgandan keyin bazani qayta yig'ing (`data/uz/phrases.txt`: kundalik iboralar).
+- `data/mends.txt`: tarjimasi noto'g'ri yoki tartibi yomon chiqqan so'zlarni tuzatish joyi: `so'z.tur [daraja] = o'zbekcha | ruscha`. `npm run build` paytida `scripts/mend.ts` ularni bazaga o'zi kiritadi.
 - `data/names.txt`: Vikilug'at ko'chirmasida yo'q so'zlar: oylar, davlatlar, shaharlar, «depend on», «a lot of». Yangi so'z qo'shish uchun eng qulay joy: `so'z: o'zbekcha = ruscha = inglizcha ma'nosi`.
 - `content/`: mavzular, iboralar, rasmli lug'at. `tenses.ts`: 12 zamon, `grammar.ts` va `more-rules.ts`: qolgan qoidalar va ko'p uchraydigan xatolar (`/grammar` sahifasi va AI ustoz shulardan foydalanadi). `support.ts`: Yordam sahifasining savol-javoblari.
 - `app/api/translate/route.ts`: butun matn tarjimasi (`translate`, `lib/google.ts`); qaysi tilga ekanini `lib/target.ts` tanlaydi. `lib/gloss.ts`: so'zma-so'z tarjima.

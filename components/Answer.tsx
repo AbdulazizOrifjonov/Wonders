@@ -39,7 +39,7 @@ export function Quiz({ items, t, onAnswer }: { items: Question[]; t: Ui; onAnswe
   return (
     <div>
       <p className="mb-3 flex items-baseline justify-between gap-3"><b key={at} className="rise text-lg font-semibold">{q.ask}</b><span className="shrink-0 text-sm text-soft">{at + 1}/{items.length}</span></p>
-      <div className="grid gap-2 sm:grid-cols-2">{q.options.map((o, i) => <button key={`${at}${o}`} type="button" disabled={shown} onClick={() => { const ok = i === q.right; setMine(i); if (ok) setGood(good + 1); keep(q, ok); onAnswer?.(ok); }} className={`flex min-h-12 items-center gap-2 rounded-2xl border-2 border-b-4 px-4 py-2 text-left transition-[border-color,opacity] ${optionLook(q, i, mine)}`}><span className="flex-1">{o}</span>{shown && (i === q.right || i === mine) && <span className="pop"><Icon name={i === q.right ? "check" : "x"} className="size-5" /></span>}</button>)}</div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{q.options.map((o, i) => <button key={`${at}${o}`} type="button" disabled={shown} onClick={() => { const ok = i === q.right; setMine(i); if (ok) setGood(good + 1); keep(q, ok); onAnswer?.(ok); }} className={`flex min-h-12 items-center gap-2 rounded-2xl border-2 border-b-4 px-4 py-2 text-left transition-[border-color,opacity] ${optionLook(q, i, mine)}`}><span className="flex-1">{o}</span>{shown && (i === q.right || i === mine) && <span className="pop"><Icon name={i === q.right ? "check" : "x"} className="size-5" /></span>}</button>)}</div>
       {shown && <button type="button" autoFocus onClick={() => { setMine(null); setAt(at + 1); }} className="btn pop mt-3">{t.next}<Icon name="arrow-right" className="size-5" /></button>}
     </div>
   );

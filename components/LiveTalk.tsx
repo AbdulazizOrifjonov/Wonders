@@ -26,7 +26,7 @@ const tongue = (q: Question, locale: Locale): Lang => (q.options.every((o) => /^
 
 /** A conversation by voice over the whole screen: the teacher listens, thinks, answers aloud and listens again.
     `run` numbers the flow: whatever comes back late from an interrupted one is ignored. */
-export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t: Ui; locale: Locale; lang: Lang; setLang: (lang: Lang) => void; ask: (question: string) => Promise<Answered | null>; cancel: () => void; onClose: () => void }) {
+export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t: Ui; locale: Locale; lang: Lang; setLang: (lang: Lang) => void; ask: (question: string, spoken?: boolean) => Promise<Answered | null>; cancel: () => void; onClose: () => void }) {
   const bot = useBot(), box = useRef<HTMLDialogElement>(null), robot = useRef<Stage | null>(null), run = useRef(0), ear = useRef<Listening | null>(null), quiet = useRef(0), typed = useRef(false), nodded = useRef(0), game = useRef<Game | null>(null), speech = useRef(lang), close = useRef(onClose);
   const [phase, setPhase] = useState<Phase>("speak"), [mood, setMood] = useState<Mood>("hello"), [mine, setMine] = useState(""), [line, setLine] = useState(""), [said, setSaid] = useState(0), [turn, setTurn] = useState<Answered | null>(null), [play, setPlay] = useState<Game | null>(null), [trouble, setTrouble] = useState<ListenTrouble | null>(null), [typing, setTyping] = useState(false), [draft, setDraft] = useState(""), [voices, setVoices] = useState(false), [mute, setMute] = useState(false);
   speech.current = lang; close.current = onClose;
@@ -70,10 +70,10 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
     const g = game.current;
     if (g) { const i = chosen(heard, g.items[g.at].options); if (i >= 0) return judge(i, id); if (heard.split(/\s+/).length < 4) { if (await say([{ text: t.liveAgain, lang: locale, mood: "explain" }], id)) hear(id); return; } put(null); } // more than a few words are a new question, not an answer
     setPhase("think"); setMood("think"); setLine(""); setTurn(null);
-    const slow = setTimeout(() => { if (run.current === id) void tell(cry("wait", locale), { mouth: (o, r, _, wide, bite) => robot.current?.talk(o, r, wide, bite) }); }, 2500);
-    const got = await ask(heard); clearTimeout(slow); if (run.current !== id || !got) return;
+    let hum: Promise<boolean> | undefined; const slow = setTimeout(() => { if (run.current === id) hum = tell(cry("wait", locale), { mouth: (o, r, _, wide, bite) => robot.current?.talk(o, r, wide, bite) }); }, 2500);
+    const got = await ask(heard, true); clearTimeout(slow); if (hum && run.current === id) await Promise.race([hum, new Promise((r) => setTimeout(r, 2000))]); /* "Hmm, let me think" is not cut off in the middle */ if (run.current !== id || !got) return;
     setTurn(got); const feel = moodOf(got), quiz = got.parts.find((p) => p.kind === "quiz"), words = got.bad ? [{ text: got.bad === "busy" ? t.tutorBusy : t.tutorError, lang: locale, mood: "sorry" } as Say] : spoken(got, locale);
-    if (!(await say([...(feel === "sorry" || (feel === "happy" && got.parts.some((p) => p.kind === "cards")) ? cry(feel, locale) : []), ...words], id))) return;
+    if (!(await say([...(got.engine === "own" && (feel === "sorry" || (feel === "happy" && got.parts.some((p) => p.kind === "cards"))) ? cry(feel, locale) : []), ...words], id))) return;
     if (quiz?.kind === "quiz" && quiz.items.length) await next({ items: quiz.items, at: 0, good: 0, mine: null }, id); else hear(id);
   };
   const press = () => { typed.current = false; if (phase === "listen") { quiet.current = 9; ear.current?.stop(); } else hear(halt()); };

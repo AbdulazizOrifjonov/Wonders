@@ -16,11 +16,13 @@ function runs(line: string, locale: Locale, strong: boolean, heard?: Heard): Say
   const words = line.split(/\s+/).filter(Boolean), said = words.filter((w) => /[\p{L}]/u.test(w)), known = (w: string, i: number): Lang | number | undefined => {
     if (/[\u0400-\u04ff]/.test(w)) return /[ўқғҳ]/i.test(w) || locale === "uz" ? "uz" : "ru";
     if (SIGNS.test(w) || (/^[(\d]*[a-z]{1,3}[)\d]*[.,;:]?$/i.test(w) && [words[i - 1], words[i + 1]].some((x) => x && MATH.test(x)))) return locale; // a letter of a formula
-    if (locale === "uz" && isTense(w)) return "uz";
+    if (locale === "uz" && (isTense(w) || (/^[«"(]*[A-Z]{2,6}\d?'?(?:ni|ning|ga|da|dan|lar\p{L}*|cha|mi|dir|si|li|siz)(?!\p{L})/u.test(w)))) return "uz"; // "IELTS'dan"
     return locale === "ru" ? "en" : heard && /\p{L}/u.test(w) ? sureness(w, heard) : undefined; // a Russian answer has Latin letters only in English words
   };
   // Only Uzbek and English have to be told apart; a short bold piece is more likely to be an English word.
   const fixed = words.map(known), kinds = locale === "ru" ? (fixed as (Lang | undefined)[]) : tongues(words, locale, fixed, strong && !heard && locale === "uz" && said.length < 4 ? 1.5 : 0), out: Say[] = [];
+  // "BMT", "USA": letters alone between Uzbek words are said by the same person.
+  if (locale === "uz") words.forEach((w, i) => { if (/^[«"(]*[A-Z]{2,6}\d?(?![\p{L}'])/u.test(w) && kinds[i] === "en" && !strong && [i - 1, i + 1].every((n) => !words[n] || !/\p{L}/u.test(words[n]) || kinds[n] === "uz")) kinds[i] = "uz"; });
   let now: Lang = (locale === "ru" ? kinds.find(Boolean) : kinds[words.indexOf(said[0])]) ?? locale;
   words.forEach((w, i) => { const spoken = /\p{L}/u.test(w); if (spoken) now = kinds[i] ?? now; const last = out.at(-1); if (last && (last.lang === now || !/[\p{L}\d]/u.test(w))) last.text += ` ${w}`; else out.push({ text: w, lang: now }); });
   return out.filter((s) => /[\p{L}\d]/u.test(s.text));
@@ -28,8 +30,12 @@ function runs(line: string, locale: Locale, strong: boolean, heard?: Heard): Say
 const SIGNS = /[²³√π]/, MATH = /^[+=×÷−±/]$/;
 /** A sign between two numbers or letters of a formula is said, one between words is a pause. */
 const SUM = /(?<=[\d²³)]|(?<!\p{L})\p{L}) [+=/] (?=[\d(√−π]|[a-z]{1,2}[²³)]?(?![\p{L}']))/giu;
+/** What is written shortly is said in full; little pictures and the marks of code are not said. A speed keeps its line: "km/soat". */
+const SHORT: [RegExp, string][] = [[/[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}\ufe0f\u200d`]/gu, ""], [/(?<=(?:^|[\s\d])(?:km|m|км|м))\/(?=(?:soat|h|s|ч|с)(?!\p{L}))/gu, "\ue003"],
+  [/(?<!\p{L})(va) h\.\s?k\.?(?=\s+\p{Lu}|\s*$)/gmu, "$1 hokazo."], [/(?<!\p{L})(va) h\.\s?k\./gu, "$1 hokazo"], [/(?<!\p{L})и т\.\s?д\.(?=\s+\p{Lu}|\s*$)/gmu, "и так далее."], [/(?<!\p{L})и т\.\s?д\./gu, "и так далее"], [/(?<!\p{L})и т\.\s?п\.(?=\s+\p{Lu}|\s*$)/gmu, "и тому подобное."], [/(?<!\p{L})и т\.\s?п\./gu, "и тому подобное"], [/(?<!\p{L})т\.\s?е\./gu, "то есть"], [/(?<!\p{L})т\.\s?к\./gu, "так как"],
+  [/(?<!\p{L})i\.\s?e\.,?/gu, "that is,"], [/(?<!\p{L})e\.\s?g\.,?/gu, "for example,"], [/(?<!\p{L})(?:and )?etc\.(?=\s+\p{Lu}|\s*$)/gmu, "and so on."], [/(?<!\p{L})(?:and )?etc\.?(?!\p{L})/gu, "and so on"]];
 /** Leaves out what cannot be said: marks, arrows and the signs of a transcription. */
-const clean = (text: string) => plain(text.replace(SUM, (x) => ` ${{ "+": "\ue001", "=": "\ue002", "/": "\ue003" }[x.trim()]} `)).replace(/[\ue001-\ue003]/g, (c) => ({ "\ue001": "+", "\ue002": "=", "\ue003": "/" })[c]!);
+const clean = (text: string) => plain(SHORT.reduce((s, [from, to]) => s.replace(from, to), text).replace(SUM, (x) => ` ${{ "+": "\ue001", "=": "\ue002", "/": "\ue003" }[x.trim()]} `)).replace(/[\ue001-\ue003]/g, (c) => ({ "\ue001": "+", "\ue002": "=", "\ue003": "/" })[c]!);
 const plain = (text: string) => text.replace(/\/[^/\n]*[^\x00-\x7f/\n][^/\n]*\//g, " ").replace(/(\*\*[^*\n]+\*\*) \/[^/\n]+\//g, "$1").replace(/[•→·|]|\s\+\s|\s=\s/g, ", ").replace(/([\p{L}'])\s*\/\s*(?=[\p{L}'])/gu, "$1, ").replace(/(^|\n)[\s,]+/g, "$1").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/[ \t]+/g, " ");
 /** A comma goes to the piece before it, and every line ends with a full stop: the voice pauses there and the screen begins a new line. */
 function tidy(items: Say[]): Say[] {
@@ -85,11 +91,11 @@ export const result = (n: number, m: number, locale: Locale): Say[] => [{ text: 
 
 /** Feelings are said too, not only shown. */
 const CRY: Partial<Record<Mood | "right" | "wrong" | "hello" | "bye" | "wait", T3[]>> = {
-  right: [["Barakalla!", "Молодец!", "Well done!"], ["Zo'r!", "Супер!", "Great!"], ["Voy, juda yaxshi!", "Ух ты, отлично!", "Wow, excellent!"], ["To'ppa-to'g'ri!", "Совершенно верно!", "Exactly right!"]],
-  wrong: [["Eh, ozgina qoldi.", "Эх, почти.", "Oh, so close."], ["Hechqisi yo'q.", "Ничего страшного.", "Never mind."], ["Xafa bo'lmang.", "Не расстраивайтесь.", "Do not worry."]],
-  hello: [["Salom! Sizni ko'rganimdan xursandman. Nimani o'rganamiz?", "Привет! Рад вас видеть. Что будем учить?", "Hello! I am so happy to see you. What shall we learn?"], ["Assalomu alaykum! Eshityapman, savolingizni ayting.", "Здравствуйте! Слушаю вас, задайте вопрос.", "Hi there! I am listening, ask me anything."]],
-  bye: [["Xayr! Yana keling, kutib qolaman.", "Пока! Приходите ещё, буду ждать.", "Goodbye! Come back soon, I will be waiting."]],
-  wait: [["Hmm, o'ylab ko'ray.", "Хм, дайте подумать.", "Hmm, let me think."]], sorry: [["Voy, kechirasiz.", "Ой, извините.", "Oh, sorry."]], happy: [["Ajoyib!", "Отлично!", "Lovely!"], ["Juda yaxshi savol!", "Хороший вопрос!", "Good question!"]], proud: [["Barakalla!", "Молодец!", "Well done!"]], love: [["Voy, rahmat!", "Ой, спасибо!", "Oh, thank you!"]], wink: [["Qani, tayyormisiz?", "Ну что, готовы?", "Ready?"]],
+  right: [["Barakalla!", "Молодец!", "Well done!"], ["Zo'r!", "Супер!", "Great!"], ["Voy, juda yaxshi!", "Ух ты, отлично!", "Wow, excellent!"], ["To'ppa-to'g'ri!", "Совершенно верно!", "Exactly right!"], ["Ha, xuddi shunday!", "Да, именно так!", "Yes, that's it!"], ["Topdingiz!", "Угадали!", "You got it!"]],
+  wrong: [["Eh, ozgina qoldi.", "Эх, почти.", "Oh, so close."], ["Hechqisi yo'q.", "Ничего страшного.", "Never mind."], ["Xafa bo'lmang.", "Не расстраивайтесь.", "Don't worry."], ["Yo'q, sal boshqacha.", "Нет, немного иначе.", "Not quite."]],
+  hello: [["Salom! Kelganingiz yaxshi bo'ldi. Nimadan gaplashamiz?", "Привет! Хорошо, что вы пришли. О чём поговорим?", "Hi! It's good to see you. What shall we talk about?"], ["Assalomu alaykum! Eshityapman, bemalol gapiring.", "Здравствуйте! Слушаю вас, говорите смело.", "Hi there! I'm listening, go ahead."], ["Salom! Qalaysiz? Bugun nima bilan shug'ullanamiz?", "Привет! Как вы? Чем займёмся сегодня?", "Hello! How are you? What shall we do today?"]],
+  bye: [["Xayr! Yana keling, kutib qolaman.", "Пока! Приходите ещё, буду ждать.", "Bye! Come back soon, I'll be waiting."], ["Mayli, xayr! Yaxshi gaplashdik.", "Хорошо, пока! Славно поговорили.", "All right, bye! That was a nice talk."]],
+  wait: [["Hmm, o'ylab ko'ray.", "Хм, дайте подумать.", "Hmm, let me think."], ["Xo'sh, bir daqiqa.", "Так, минутку.", "Right, one moment."], ["Hozir aytaman.", "Сейчас скажу.", "Let me see."], ["Mana hozir, hozir.", "Сейчас, сейчас.", "Just a second."]], sorry: [["Voy, kechirasiz.", "Ой, извините.", "Oh, sorry."]], happy: [["Ajoyib!", "Отлично!", "Lovely!"], ["Juda yaxshi savol!", "Хороший вопрос!", "Good question!"]], proud: [["Barakalla!", "Молодец!", "Well done!"]], love: [["Voy, rahmat!", "Ой, спасибо!", "Oh, thank you!"]], wink: [["Qani, tayyormisiz?", "Ну что, готовы?", "Ready?"]],
 };
 const FEEL: Partial<Record<string, Mood>> = { right: "proud", wrong: "sorry", hello: "happy", bye: "wink", wait: "think" };
 export function cry(kind: keyof typeof CRY, locale: Locale, random = Math.random): Say[] { const all = CRY[kind]; return all ? [{ text: pick(all[Math.floor(random() * all.length)], locale), lang: locale, mood: FEEL[kind] ?? (kind as Mood) }] : []; }

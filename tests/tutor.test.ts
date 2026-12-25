@@ -15,7 +15,8 @@ const ask = (q: string, l: Locale = "uz") => reply(q, l, steady);
 
 test("the teacher understands what is asked in three languages", () => {
   const cases: [string, Locale, RegExp, RegExp][] = [
-    ["Salom", "uz", /^text$/, /ustoz/], ["привет", "ru", /^text$/, /учитель/], ["hi there", "en", /^text$/, /teacher/],
+    ["Salom", "uz", /^text$/, /Salom/], ["привет", "ru", /^text$/, /Привет/], ["hi there", "en", /^text$/, /^(Hi|Hello)/],
+    ["apple degani nima", "uz", /^text/, /olma/], ["Men maktabga boraman inglizchasi qanday", "uz", /^text link/, /I go to school/], ["translate I am happy today", "uz", /^text link/, /Men bugun baxtliman/],
     ["improve nima degani?", "uz", /cards/, /yaxshilamoq/], ["Что значит improve?", "ru", /cards/, /улучш/], ["what does improve mean", "en", /cards/, /improve/],
     ["kitob inglizcha", "uz", /cards link/, /book/], ["kitob inglizcha nima?", "uz", /cards link/, /^\*\*kitob\*\* → book/], ["olma ingliz tilida qanday aytiladi?", "uz", /cards link/, /^\*\*olma\*\* → apple/], ["Как по-английски книга?", "ru", /cards link/, /→ book/], ["olma ruscha nima?", "uz", /cards link/, /^\*\*olma\*\* → яблоко/], ["book ruscha nima", "uz", /cards/, /→ книга/], ["как сказать книга", "ru", /cards link/, /book/], ["went", "uz", /cards/, /go/],
     ["hayvonlar haqida 5 ta so'z", "uz", /^text cards$/, /5 ta/], ["10 слов о еде", "ru", /^text cards$/, /Еда/], ["7 words about sport", "en", /^text cards$/, /Sport/], ["B1 so'zlar 6 ta", "uz", /^text cards$/, /B1/],
@@ -80,6 +81,11 @@ test("a question about the world is left to Gemini, a task the site does best is
   for (const q of ["Wonders'ni iPhone'ga qanday o'rnataman?", "Ilovani qayerdan yuklab olaman?"]) assert.match(first(q), /Android va Windows uchun fayl bor/, q);
   assert.doesNotMatch(first("3 ta olma 12000 so'm bo'lsa 7 tasi qancha?"), /Valyuta/); assert.doesNotMatch(first("Men dasturchi bo'lmoqchiman, nimadan boshlay?"), /Yo'l xaritasi/); assert.match(first("Ingliz tilini nimadan boshlay?"), /Yo'l xaritasi/);
   assert.ok(!sure("nega?", "uz", ["Bobur kim edi?"])); assert.ok(sure("nega?", "uz", ["Present Simple nima?"]));
+});
+test("small talk and short words about what was said before are marked for the AI; a quiz is not", () => {
+  const talk = (q: string, before: string[] = [], l: Locale = "uz") => !!reply(q, l, () => 0.3, [], before).talk;
+  for (const q of ["Salom", "rahmat", "bugun kayfiyatim yo'q"]) assert.ok(talk(q), q); for (const q of ["ha", "nega?", "tushunmadim", "batafsil", "yana misol"]) assert.ok(talk(q, ["Present Simple nima?"]), q); assert.ok(talk("ha", ["Bugun nima qilsam ekan?"]));
+  assert.ok(!talk("mashq", ["Present Simple nima?"])); assert.ok(!talk("Meni sinab ko'r")); assert.ok(!talk("Taomlar haqida 10 ta so'z")); assert.ok(!talk("Sen kimsan?"), "who it is stays the site's own answer");
 });
 test("what was said before goes with the next question in plain words", () => {
   const got = sofar([{ me: "Bobur kim edi?" }, { parts: [{ kind: "text", text: "**Shoir** va shoh." }, { kind: "cards", title: "x", words: [{ word: "poet", uz: "shoir", ru: "поэт" }] }], next: [] }, { me: "stop" }]);

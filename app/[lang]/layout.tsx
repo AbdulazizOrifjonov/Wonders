@@ -11,6 +11,7 @@ import { Star } from "@/components/Star";
 import { TutorLink } from "@/components/TutorLink";
 import { WordHost } from "@/components/WordHost";
 import { getText } from "@/lib/i18n";
+import { LOOK } from "@/lib/dress";
 import { INTRO } from "@/lib/intro";
 import { LANGS } from "@/lib/text";
 import { wordTexts } from "@/lib/names";
@@ -24,8 +25,6 @@ export const metadata: Metadata = { title: { default: "Wonders", template: "%s Â
 export const viewport: Viewport = { viewportFit: "cover" }; // the colour of the bar above the page: lib/look.ts
 /** Every page is made ahead of time in each language, so it lies ready near the visitor and the menu loads it before it is pressed. */
 export const generateStaticParams = () => LANGS.map((lang) => ({ lang }));
-/** Reads the cookies of lib/look.ts and dresses the page. */
-const LOOK = `(w=>{const c=n=>(document.cookie.match("(?:^|; )"+n+"=([^;]*)")||[])[1],d=document.documentElement;w.look=()=>{const k=c("theme")==="dark",s=Math.min(130,Math.max(90,+c("size")||100));d.dataset.theme=k?"dark":"light";d.style.fontSize=s+"%";let m=document.querySelector("meta[name=theme-color]");if(!m){m=document.createElement("meta");m.name="theme-color";document.head.append(m)}m.content=k?"#14306f":"#a4c3fb";return{dark:k,size:s,snow:c("snow")!=="off"}};w.look()})(window);`;
 /** Runs before the page wakes up: the look of the page, then the offer to install, which may come earlier than the page is ready (components/Install.tsx). */
 const APP = `${LOOK}addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.installAsk=e;dispatchEvent(new Event("installask"))});addEventListener("appinstalled",()=>{window.installAsk=null;try{localStorage.setItem("install","done")}catch{}dispatchEvent(new Event("installask"))});${process.env.NODE_ENV === "production" ? `if("serviceWorker"in navigator)addEventListener("load",()=>{const s=navigator.serviceWorker,ask=()=>s.ready.then(r=>r.active&&r.active.postMessage("fresh"));s.register("/sw.js").then(ask,()=>{});document.addEventListener("visibilitychange",()=>{document.hidden||ask()})})` : ""}`;
 

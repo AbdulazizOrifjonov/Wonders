@@ -23,7 +23,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 @utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 
 /* What lies below the screen is neither measured nor drawn until the reader comes near, so a long page opens as fast as a short one. */
-@utility later { content-visibility: auto; contain-intrinsic-size: auto 26rem; overflow-clip-margin: 1.25rem; }
+@utility later { content-visibility: auto; contain-intrinsic-size: none auto 26rem; overflow-clip-margin: 1.25rem; }
 
 /* Entrances: one element after another, --i is its turn. */
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
@@ -133,7 +133,7 @@ details > summary { list-style: none; cursor: pointer; &::-webkit-details-marker
 details[open] > summary .chevron { transform: rotate(90deg); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation: none !important; transition-duration: .01ms !important; }
+  *, ::before, ::after { animation: none !important; transition: none !important; } /* a very short duration is not the same: with it every change of every element became a transition, and some never ended */
   #intro { animation: intro-off .3s linear .7s both !important; b { display: none; } }
 }
 

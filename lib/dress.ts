@@ -1,0 +1,2 @@
+/** Reads the cookies of lib/look.ts and dresses the page. */
+export const LOOK = `(w=>{const c=n=>(document.cookie.match("(?:^|; )"+n+"=([^;]*)")||[])[1],d=document.documentElement;w.look=()=>{const k=c("theme")==="dark",s=Math.min(130,Math.max(90,+c("size")||100));d.dataset.theme=k?"dark":"light";d.style.fontSize=s+"%";let m=document.querySelector("meta[name=theme-color]");if(!m){m=document.createElement("meta");m.name="theme-color";document.head.append(m)}m.content=k?"#14306f":"#a4c3fb";return{dark:k,size:s,snow:c("snow")!=="off"}};w.look()})(window);`;

@@ -1,6 +1,6 @@
 import * as shelf from "#shelf";
 import { NAME, UNSURE, type More, type Raw, type Row, type Sense } from "./rows.ts";
-import { distance, stems } from "./stems.ts";
+import { speller, stems } from "./stems.ts";
 import { norm, queryLangs, uzToLatin, type Lang } from "./text.ts";
 import { tongue, type Heard } from "./tongue.ts";
 
@@ -38,13 +38,15 @@ function sameWord(query: string, limit: number, langs = queryLangs(query), words
   // Whoever looks for "kitob" gets "book"; "giving", which an unchecked source calls "kitob" as well, helps only a word that has nothing better.
   const known = new Set([...found.values()].filter((r) => r.head !== r.found && r.n < UNSURE && r.place < NAME).map((r) => r.found)), kept = [...found.values()].filter((r) => r.n < UNSURE || !known.has(r.found));
   const seen = new Set(kept.map((r) => r.word)), all = [...found.values()].filter((r) => kept.includes(r) || seen.has(r.word));
-  const place = (r: Raw) => (everyday(r) ? 0 : r.place < NAME ? 1 : 2); // a common word before a rare one with the same spelling, a name last: "mice" is mostly "mouse"
+  const place = (r: Raw) => (everyday(r) && r.n < 4 ? 0 : r.place < NAME ? 1 : 2); // a common word before a rare one with the same spelling, a name last: "mice" is mostly "mouse". A distant meaning of a common word has no such right
   return all.sort((a, b) => place(a) - place(b));
 }
 
 /** Entries for this very word or its dictionary form, without words that only begin with it. English headwords only, unless `every` is asked for. */
 export const exact = (query: string, limit = 8, every = false): Hit[] => sameWord(query, limit, undefined, !every).slice(0, limit).map(hit);
 
+/** A whole sentence, not "rose apple · thorn apple": the teacher gives only such ones as examples. */
+export const isSentence = (x = ""): boolean => /^["'“‘]?[\p{Lu}\d]/u.test(x) && !x.includes(" · ") && x.split(" ").length > 2;
 const gloss = (r: Raw) => { const s = r.more().senses?.find((x) => x.gloss)?.gloss ?? ""; return s.length > 110 ? `${s.slice(0, 109).replace(/\s+\S*$/, "")}…` : s; };
 const shown = (r: Raw): Hit => ({ ...hit(r), gloss: gloss(r) });
 
@@ -89,23 +91,42 @@ export function pieces(query: string, limit = 30): Hit[] {
   return [...found.values()].slice(0, limit).map(shown);
 }
 
-let common: { key: string; word: string }[] | undefined;
-/** Everyday words spelled almost like a query that found nothing. */
-export function suggest(query: string, limit = 5): string[] {
-  const forms = [...new Set(queryLangs(query).map((lang) => norm(lang === "uz" ? uzToLatin(query) : query)))].filter((q) => q.length > 2 && q.length < 25);
-  if (!forms.length) return [];
-  common ??= shelf.near();
-  const near = common.flatMap((c) => { const d = Math.min(...forms.map((q) => distance(q, c.key, q.length > 5 ? 2 : 1) + (q[0] === c.key[0] ? 0 : 0.5))); return d <= 2.5 && d <= (forms[0].length > 5 ? 2.5 : 1.5) ? [{ d, word: c.word }] : []; });
-  return near.sort((a, b) => a.d - b.d || a.word.length - b.word.length).slice(0, limit).map((x) => x.word);
+let common: { word: string[]; near: ReturnType<typeof speller> } | undefined;
+/** How usual a word is, from 0 (A1) to 1: of two words that are equally close, people mean the usual one. */
+const usual = (word: string) => Math.min(1, ...queryLangs(word).flatMap((l) => shelf.same(l, spelled(word, l), 6, false)).filter(everyday).map((r) => ["A1", "A2", "B1", "B2", "C1", "C2"].indexOf(r.level!) / 6));
+type Close = { d: number; word: string };
+/** Everyday words spelled almost like this one, the likeliest first. */
+function closest(query: string): Close[] {
+  const forms = [...new Set(queryLangs(query).flatMap((lang) => { const q = spelled(query, lang); return lang === "uz" && /[w4]/.test(q) ? [q, q.replace(/w/g, "sh").replace(/4/g, "ch")] : [q]; }))].filter((q) => q.length > 2 && q.length < 25); if (!forms.length) return []; // "yaxwi", "4oy": so people write in messages
+  if (!common) { const all = shelf.near(); common = { word: all.map((c) => c.word), near: speller(all.map((c) => c.key)) }; }
+  const found = new Map<number, number>(), { word, near } = common; for (const q of forms) for (const { at, d } of near(q, forms[0].length > 5 ? 2 : 1.3)) if (d < (found.get(at) ?? 9)) found.set(at, d);
+  const best = [...found].map(([at, d]) => ({ d, word: word[at] })).sort((x, y) => x.d - y.d || x.word.length - y.word.length).slice(0, 14).map((c) => ({ ...c, by: c.d + usual(c.word) * 0.35 }));
+  return best.sort((x, y) => x.by - y.by).map(({ d, word }) => ({ d, word }));
 }
+/** So close that the word is surely meant: a letter or two, by the length of the word. */
+const surely = (c: Close | undefined, typed: string): c is Close => { const n = norm(typed).length; return !!c && c.d <= (n < 4 ? 0.61 : n < 5 ? 0.71 : n < 8 ? 1.01 : 1.61); };
+/** Everyday words spelled almost like a query that found nothing. */
+export const suggest = (query: string, limit = 5): string[] => closest(query).slice(0, limit).map((c) => c.word);
 
-export type Answer = { hits: Hit[]; near: string[]; /** the words of a phrase one by one */ split: boolean; /** the very word is not here: ask the web */ far: boolean };
-/** What the search page shows: results, else the pieces of a phrase, else words with a close spelling. */
+export type Answer = { hits: Hit[]; near: string[]; /** the words of a phrase one by one */ split: boolean; /** the very word is not here: ask the web */ far: boolean; /** the right spelling, whose results these are */ fixed?: string };
+/** What the search page shows: results; for a misspelled word those of the right one; else the pieces of a phrase, else words with a close spelling. */
 export function answer(query: string, only?: Lang, reader?: Lang): Answer {
-  const q = query.trim(); if (!norm(q)) return { hits: [], near: [], split: false, far: false };
-  const own = search(q, 30, only, reader), hits = own.length || !only ? own : search(q, 30, undefined, reader); // nothing in the chosen language: look in all of them
-  const parts = hits.length ? [] : pieces(q), far = norm(q).length > 2 && hits.length < 10 && !sameWord(q, 1).length; // ten words that begin like this: it is still being typed
-  return { hits: hits.length ? hits : parts, split: parts.length > 0, far, near: far && !parts.length ? suggest(q) : [] };
+  const q = query.trim(), size = norm(q).length; if (!size) return { hits: [], near: [], split: false, far: false };
+  const own = search(q, 30, only, reader), hits = own.length || !only ? own : search(q, 30, undefined, reader), same = sameWord(q, 8); // nothing in the chosen language: look in all of them
+  const far = size > 2 && hits.length < 10 && !same.length, plain: Answer = { hits, near: [], split: false, far }; // ten words that begin like this: it is still being typed
+  if (size < 3 || same.some((r) => everyday(r) && (r.head === "en" && r.found === "en" || queryLangs(q).some((l) => r.at === spelled(q, l))))) return plain;
+  const close = closest(q), best = close[0], others = (from: number) => close.slice(from, from + 5).map((c) => c.word), sure = surely(best, q);
+  const instead = (word: string, limit: number): Answer => { const right = search(word, limit, only, reader), all = right.length ? right : search(word, limit, undefined, reader), ids = new Set(all.map((h) => h.id)); return { hits: [...all, ...hits.filter((h) => !ids.has(h.id))].slice(0, 30), near: others(1).slice(0, 4), split: false, far, fixed: word }; };
+  const itself = same.some((r) => r.place < NAME && r.at === spelled(q, r.found) && says(hit(r), reader));
+  if (sure && best.d < 0.36 && !itself) return instead(best.word, hits.length ? 5 : 12); // only the apostrophe of o' and g', or x for h: "dost", "hayr"
+  if (same.some((r) => everyday(r))) return plain;
+  if (same.some((r) => r.place < NAME && says(hit(r), reader))) return sure && best.d < 0.61 && size > 4 ? { ...plain, near: others(0).slice(0, 3) } : plain; // a rare word, but perhaps a usual one was meant: "calender"
+  if (hits.some((h) => h.level)) return plain; // the beginning of a usual word
+  if (sure) return instead(best.word, 12);
+  if (hits.length) return { ...plain, near: far ? others(0) : [] };
+  const words = norm(q).split(/\s+/), mended = words.length > 1 && words.length < 9 ? words.map((w) => { if (sameWord(w, 1).length) return w; const c = closest(w)[0]; return surely(c, w) ? c.word : w; }).join(" ") : q;
+  if (mended !== q && mended !== norm(q)) { const again = answer(mended, only, reader); if (again.hits.length) return { ...again, fixed: again.fixed ?? mended }; }
+  const parts = pieces(q); return { hits: parts, split: parts.length > 0, far, near: parts.length ? [] : others(0) };
 }
 
 /** Everything under one headword. Without `of`, English comes first; an Uzbek or a Russian headword stands alone when there is no English one. */
@@ -113,7 +134,7 @@ export function entries(word: string, of?: Lang): Entry[] {
   const key = norm(word);
   for (const lang of of ? [of] : (["en", "ru", "uz"] as const)) {
     const found = shelf.under(lang, key);
-    if (found.length) return found.map((r) => { const more = r.more(); return { id: r.id, word: spelt(r.word), head: r.head, pos: r.pos, level: r.level, guess: r.guess, ipa: more.ipa ?? {}, senses: more.senses ?? [], synonyms: more.synonyms ?? [], ...translations(r) }; });
+    if (found.length) return found.map((r) => { const more = r.more(); return { id: r.id, word: spelt(r.word), head: r.head, pos: r.pos, level: r.level, guess: r.guess, ipa: more.ipa ?? {}, senses: (more.senses ?? []).map((s) => (s.example && /\s{3}/.test(s.example) ? { ...s, example: s.example.trim().replace(/\s{3,}/g, " · ") } : s)), synonyms: more.synonyms ?? [], ...translations(r) }; });
   }
   return [];
 }

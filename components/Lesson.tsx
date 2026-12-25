@@ -22,7 +22,7 @@ export function Lesson({ topic, t, locale }: { topic: Topic; t: Ui; locale: "uz"
         <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`relative flex shrink-0 grow items-center justify-center gap-2 px-4 py-3 font-medium transition-colors ${tab === id ? "text-blue" : "text-soft hover:text-ink"}`}><Icon name={icon} className="size-5" />{label}
           <span aria-hidden className={`absolute inset-x-3 -bottom-[1.5px] h-1 rounded-t-full bg-fill transition-transform duration-400 ease-out dark:bg-sky ${tab === id ? "" : "scale-x-0"}`} /></button>))}</div>
       <div key={tab} role="tabpanel">
-        {tab === "words" && <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">{topic.words.map((w, i) => (
+        {tab === "words" && <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">{topic.words.map((w, i) => (
           <li key={w.en} className="tile tap rise relative flex items-center gap-4 p-4 sm:p-5" style={{ "--i": i } as React.CSSProperties}><Pic icon={w.icon} className="size-18 sm:size-20" />
             <span className="min-w-0 flex-1"><WordLink word={w.en} sub={meaning(w, locale)} className="block text-xl font-semibold after:absolute after:inset-0 sm:text-2xl">{w.en}</WordLink><span className="text-soft">{locale === "en" ? `${w.uz}, ${w.ru}` : meaning(w, locale)}</span></span>
             <span className="relative flex flex-col gap-2"><Speak text={w.en} label={t.listen2} /><SaveWord word={{ word: w.en, uz: w.uz, ru: w.ru }} save={t.save} saved={t.saved} /></span></li>))}</ul>}

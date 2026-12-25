@@ -8,15 +8,16 @@ import { school } from "../content/school.ts";
 import { advice, myself } from "../content/advice.ts";
 import { kinds } from "../content/lessons.ts";
 import { topics } from "../content/topics.ts";
-import { bases, brief, entries, exact, levelWords, suggest } from "./dictionary.ts";
+import { bases, brief, entries, exact, isSentence, levelWords, suggest } from "./dictionary.ts";
 import { gloss, LITTLE } from "./gloss.ts";
 import { answerWhy, compare, drill, explain, formOf, further, more, nameOf, reason, simpler, titled } from "./lesson.ts";
 import type { Mood } from "./mood.ts";
 import { makeQuiz, shuffle } from "./practice.ts";
 import type { Saved } from "./progress.ts";
 import { begin, seen, state } from "./sentence.ts";
+import { rough } from "./rough.ts";
 import { repair, teach } from "./teach.ts";
-import { norm, queryLangs } from "./text.ts";
+import { norm, queryLangs, type Lang } from "./text.ts";
 import type { Heard } from "./tongue.ts";
 import { lessonOf, MORE, named, ruleIn, TELL, tensesIn, twoIn, WHY, whyOf } from "./understand.ts";
 
@@ -28,18 +29,28 @@ export type Block =
   | { kind: "cards"; title: string; words: Saved[] }
   | { kind: "quiz"; items: { ask: string; options: string[]; right: number }[] }
   | { kind: "link"; href: string; label: string };
-export type Reply = { blocks: Block[]; next: string[]; /** nothing here answers the question: another source may know more */ lost?: boolean; /** the main words of such a question in English */ keys?: string[]; /** a task the site does best itself: cards, a quiz, help */ sure?: boolean };
+export type Reply = { blocks: Block[]; next: string[]; /** nothing here answers the question: another source may know more */ lost?: boolean; /** the main words of such a question in English */ keys?: string[]; /** a task the site does best itself: cards, a quiz, help */ sure?: boolean; /** small talk, or a short word about what was said before: the AI, when it is there, answers it out of the talk itself */ talk?: boolean };
 export const MAX_MESSAGE = 1500;
 
 const at = { uz: 0, ru: 1, en: 2 } as const;
-const say = (t: T3, l: Locale) => t[at[l]];
+const say = (t: T3, l: Locale) => t[at[l]], one = <T>(all: T[], random: () => number): T => all[Math.floor(random() * all.length) % all.length];
 const own = (w: { uz: string; ru: string }, l: Locale) => (l === "ru" ? w.ru || w.uz : w.uz || w.ru);
 const text = (value: string, aloud?: string): Block => ({ kind: "text", text: value, ...(aloud === undefined ? {} : { say: aloud }) });
+/** Said in several ways, as people do. */
+const HELLOS: T3[] = [
+  ["Salom! Men Wonders ustoziman. Bugun nimani o'rganamiz: so'zmi, grammatikami yoki shunchaki gaplashamizmi?", "Привет! Я учитель Wonders. Чем займёмся сегодня: словами, грамматикой или просто поговорим?", "Hi! I'm the Wonders teacher. What shall we do today: words, grammar, or just a chat?"],
+  ["Salom, kelganingiz yaxshi bo'ldi! Biror so'z yoki qoida qiynayaptimi? Ayting, birga ko'ramiz.", "Привет, рад вас видеть! Какое-то слово или правило не даётся? Скажите, разберёмся вместе.", "Hi, good to see you! Is there a word or a rule that bothers you? Tell me and we'll look at it together."],
+  ["Salom! Qalaysiz? Xohlasangiz, bugun yangi so'zlardan boshlaymiz yoki bilganlaringizni sinab ko'ramiz.", "Привет! Как вы? Хотите, начнём с новых слов или проверим то, что вы уже знаете.", "Hello! How are you? We could start with some new words, or test what you already know."],
+], THANKED: T3[] = [
+  ["Arzimaydi! Yana savol bo'lsa, bemalol so'rayvering.", "Пожалуйста! Будут ещё вопросы, спрашивайте смело.", "You're welcome! Ask away if anything else comes up."],
+  ["Arzimaydi, sizga ham rahmat! Davom etamizmi?", "Не за что, и вам спасибо! Продолжим?", "My pleasure, and thank you! Shall we go on?"],
+  ["Arzimaydi! Yaxshi o'rganyapsiz, shu zaylda davom eting.", "Пожалуйста! У вас хорошо получается, продолжайте так же.", "You're welcome! You're doing well, keep it up."],
+];
 const S = {
-  hello: ["Salom! Men Wonders ustoziman. So'z so'rang, grammatika qoidasini tushuntiray, mavzu bo'yicha so'z beray yoki sizni sinab ko'ray.", "Привет! Я учитель Wonders. Спросите слово, правило, слова по теме или попросите проверить вас.", "Hello! I am the Wonders teacher. Ask me about a word or a grammar rule, get words on a topic, or let me test you."],
-  thanks: ["Arzimaydi! Yana nimani o'rganamiz?", "Пожалуйста! Что учим дальше?", "You are welcome! What shall we learn next?"],
   lost: ["Savolingizni to'liqroq yozib yuboring, shunda aniq javob beraman. Masalan, bunday so'rash mumkin:", "Напишите вопрос чуть подробнее, и я отвечу точно. Например, можно спросить так:", "Tell me a little more and I will give you an exact answer. For example, you can ask like this:"],
   away: ["Bu savolning javobini Vikipediyadan olaman, u esa hozir javob bermayapti. Birozdan keyin qayta so'rang. So'zlar, qoidalar va hisob bo'yicha savollarga hozir ham javob beraman.", "Ответ на этот вопрос я беру из Википедии, а она сейчас не отвечает. Спросите ещё раз чуть позже. На вопросы о словах, правилах и счёте я отвечаю и сейчас.", "I take the answer to this from Wikipedia, and it is not responding at the moment. Please ask again a little later. I can still answer questions about words, grammar and sums."],
+  off: ["Bunga internetsiz aniq javob berolmayman. Aloqa tiklanganda yana so'rang. So'zlar, qoidalar, tarjima va hisobni esa hozir ham bemalol so'rayvering.", "Без интернета я не отвечу на это точно. Спросите ещё раз, когда связь вернётся. А о словах, правилах, переводе и счёте спрашивайте и сейчас.", "I can't answer this properly without the internet. Ask me again when you're back online. Words, grammar, translations and sums I can do right now."],
+  rough: ["Internetsiz tarjima taxminiy, aniqrog'ini Tarjimonda ko'ring.", "Без интернета перевод приблизительный, точнее будет в Переводчике.", "Without the internet this is a rough translation; the Translator gives a better one."],
   unknown: ["Bu savolga tayyor javobim yo'q, taxmin qilib chalg'itmayman. Savolga bir-ikki so'z qo'shing, masalan kim, qachon yoki qaysi fan, shunda aniqroq qidiraman. Shu mavzuda hozir mana bularni ayta olaman:", "Готового ответа у меня нет, а гадать и вводить вас в заблуждение не хочу. Добавьте слово-другое, например кто, когда или какой предмет, и я поищу точнее. Вот что могу рассказать прямо сейчас:", "I have no ready answer to this, and I will not guess. Add a word or two, such as who, when or which subject, and I will look again. Here is what I can tell you now:"],
   short: ["Yaxshi savol, to'g'ri tuzilgan. Unga qisqa javob shunday beriladi, endi o'zingiz haqingizda ayting:", "Хороший вопрос, и построен верно. Коротко на него отвечают так, а теперь скажите о себе:", "A good question, and correctly made. The short answers are these; now answer for yourself:"], question: ["Savol to'g'ri tuzilgan. Endi unga inglizcha javob berib ko'ring, men tekshiraman.", "Вопрос построен верно. Попробуйте ответить на него по-английски, а я проверю.", "The question is correctly made. Now try to answer it in English, and I will check you."],
   state: ["Nega bunday? O'zbekchada his va holat fe'l bilan ham aytiladi, inglizchada esa be fe'li va sifat bilan: {be} + {x}. Shuning uchun be tushib qolmaydi: «{no}» xato bo'ladi.", "Почему так? Чувства и состояния в английском передаёт глагол be с прилагательным: {be} + {x}. Поэтому be пропускать нельзя: «{no}» это ошибка.", "Why? English says how one feels with be and an adjective: {be} + {x}. So be cannot be left out: '{no}' is wrong."],
@@ -59,9 +70,9 @@ export const starters = (l: Locale) => [ask.animals, ask.simple, ask.third, ask.
 /** What to try next after any answer. */
 const QUESTION = /\?\s*$|(?:^|\s)(?:kim|nima|nega|qachon|qayer\S*|qanday|qanaqa|qaysi|necha|nechta|qancha|кто|что|где|когда|почему|зачем|как|какой|какая|какое|какие|сколько|who|what|when|where|why|how|which)(?=\s|$)/i;
 /** What to say when neither the site nor Wikipedia (`away`: it did not respond) has the answer. A question must not get a word-for-word translation instead. */
-export function unanswered(message: string, l: Locale, mine: Reply, away: boolean): Reply {
+export function unanswered(message: string, l: Locale, mine: Reply, away: boolean | /** the device itself answers */ "offline"): Reply {
   if (!QUESTION.test(message)) return mine;
-  return away ? { blocks: [text(say(S.away, l))], next: [message.trim(), ...onwards(l)].slice(0, 4), lost: true } : { ...mine, blocks: [text(say(S.unknown, l)), ...mine.blocks.filter((b) => b.kind === "cards")], next: [...new Set([...nearest(message, l), ...onwards(l)])].slice(0, 5) };
+  return away ? { blocks: [text(say(away === "offline" ? S.off : S.away, l))], next: [message.trim(), ...onwards(l)].slice(0, 4), lost: true } : { ...mine, blocks: [text(say(S.unknown, l)), ...mine.blocks.filter((b) => b.kind === "cards")], next: [...new Set([...nearest(message, l), ...onwards(l)])].slice(0, 5) };
 }
 /** Topics that share a word with the question. */
 function nearest(message: string, l: Locale): string[] {
@@ -99,7 +110,7 @@ export function about(query: string, l: Locale): Block[] | null {
   if (!first) return null;
   if (first.lang !== "en") { const several = [...new Map(hits.filter((h) => h.lang === first.lang).map((h) => [h.word, h])).values()].slice(0, 5); return [text(`**${query}** → ${several.map((h) => h.word).join(", ")}`), cards(query, several.map((h) => ({ word: h.word, uz: h.uz[0] ?? "", ru: h.ru[0] ?? "" }))), { kind: "link", href: `/word/${encodeURIComponent(first.word)}`, label: `${say(S.open, l)}: ${first.word}` }]; }
   const same = entries(first.word).filter((e) => e.uz.length + e.ru.length > 0), main = same.find((e) => e.id === first.id) ?? same[0], mine = l === "ru" ? "ru" : "uz", kin = same.filter((e) => e.pos !== "name" || main.pos === "name"), all = [...new Set(kin.some((e) => e[mine].length) ? [main, ...kin].flatMap((e) => e[mine]) : [main, ...kin].flatMap((e) => (e.uz.length ? e.uz : e.ru)))].filter((x, i, a) => a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i), ipa = main.ipa.uk ?? main.ipa.any ?? main.ipa.us;
-  const examples = same.flatMap((e) => e.senses).filter((s) => s.example && s.example.length < 110).sort((a, b) => Number(!!(l === "ru" ? b.ru : b.uz)) - Number(!!(l === "ru" ? a.ru : a.uz))).slice(0, 2);
+  const examples = same.flatMap((e) => e.senses).filter((s) => isSentence(s.example) && s.example!.length < 110).sort((a, b) => Number(!!(l === "ru" ? b.ru : b.uz)) - Number(!!(l === "ru" ? a.ru : a.uz))).slice(0, 2);
   return [text([`**${main.word}**${ipa ? ` /${ipa.replace(/^\/|\/$/g, "")}/` : ""} · ${all[0]}`, main.level && `${say(S.level2, l)}: ${main.level}`, all.length > 1 && `${say(S.also, l)}: ${all.slice(1, 6).join(", ")}`, main.synonyms.length > 0 && `${say(S.syn, l)}: ${main.synonyms.slice(0, 5).join(", ")}`].filter(Boolean).join("\n")),
     ...(examples.length ? [{ kind: "examples", items: examples.map((s) => [s.example!, (l === "ru" ? s.ru : l === "uz" ? s.uz : "") ?? ""]) } as Block] : []), cards(main.word, [{ word: main.word, uz: main.uz[0] ?? "", ru: main.ru[0] ?? "" }]), { kind: "link", href: `/word/${encodeURIComponent(main.word)}`, label: say(S.open, l) }];
 }
@@ -128,9 +139,9 @@ export function correct(sentence: string): { right: string; notes: T3[] } {
 const HELLO = /^(assalomu? ?alaykum|salom|hello|hi|hey|привет|здравствуй\S*|добрый (день|вечер|утро))(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))/u, THANKS = /^(rahmat|raxmat|tashakkur|спасибо|thanks?|thank you)/;
 const DIFF = /farq|разниц|отлича|difference|(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))vs(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|qaysi biri/u, QUIZ = /(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))test(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|quiz|sina(b|sh|ng)?(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))|mashq|imtihon|проверь меня|тест|викторин|потрениру|exercise|practi[cs]e with/u;
 const COUNT = /so'z|слов|words?(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))/u, CHECK = /^(tekshir(ing|ib ber)?|to'g'ri(mi|la)?|check|correct|fix|проверь|исправь)(?:(?<![\p{L}\p{N}])|(?![\p{L}\p{N}]))[:\s,-]*/ui;
-const NOISE = /(nima degani|nimani anglatadi|ma'nosi(ni)?( nima)?|tarjimasi(ni)?( nima| ayt)?|qanday (bo'ladi|tarjima qilinadi|deyiladi|aytiladi)|(inglizcha|ruscha|o'zbekcha|(ingliz|rus|o'zbek) tili)(da|ga|si|siga|sini)?( (nima|qanday|qanaqa))?( (deyiladi|bo'ladi|aytiladi|aytamiz|deymiz|deydi))?|so'zi(ni|ning)?|degan(i)?|tarjima qil(ing)?|tushuntir(ing)?|menga|iltimos|что (значит|означает)( слово)?|как (будет|переводится|перевести|сказать)|(как )?(по-английски|по-русски|по-узбекски)( как)?( будет)?|переведи(те)?|перевод|на английск\S*|слово|what does|what is|what's|mean(ing)?( of)?|translat(e|ion)( of)?|how (?:do|would|can) (?:you|i) say|in (?:english|uzbek|russian)|the word|please)/gi;
+const NOISE = /(nima degani|degani nima|nima deyiladi|nima deymiz|nimani anglatadi|ma'nosi(ni)?( nima)?|tarjimasi(ni)?( nima| ayt)?|qanday (bo'ladi|tarjima qilinadi|deyiladi|aytiladi)|(inglizcha|ruscha|o'zbekcha|(ingliz|rus|o'zbek) tili)(da|ga|si|siga|sini)?( (nima|qanday|qanaqa))?( (deyiladi|bo'ladi|aytiladi|aytamiz|deymiz|deydi))?|so'zi(ni|ning)?|degan(i)?|tarjima qil(ing)?|tushuntir(ing)?|menga|iltimos|что (значит|означает)( слово)?|как (будет|переводится|перевести|сказать)|(как )?(по-английски|по-русски|по-узбекски)( как)?( будет)?|переведи(те)?|перевод|на английск\S*|слово|what does|what is|what's|mean(ing)?( of)?|translat(e|ion)( of)?|how (?:do|would|can) (?:you|i) say|in (?:english|uzbek|russian)|the word|please)/gi;
 /** "I goed home, to'g'rimi?" asks for a check at the end. */
-const TAIL = /[\s,.:;"»”']*(?:(?:mana |men yozgan |mening )*(?:shu |bu )?(?:gap(?:im)? )?|это (?:предложение )?|is (?:this|it|that)(?: sentence)? )?(?:to'g'ri\s?mi|to'g'ri (?:yoz|ayt)\S*|xatomi|xato bormi|правильно(?: ли)?|верно(?: ли)?|есть ли ошибк\S*|correct|right)\s*\?*\s*$/i;
+const TAIL = /[\s,.:;"»”']*(?:(?:mana |men yozgan |mening )*(?:shu |bu )?(?:gap(?:im)? )?|это (?:предложение )?|is (?:this|it|that)(?: sentence)? )?(?:to'g'ri\s?mi|to'g'ri (?:yoz|ayt)\S*|xatomi|xato bormi|tekshir(?:ing|ib (?:ber|ko'r)(?:ing)?)?|провер(?:ь|ьте)|check (?:it|this|please)|правильно(?: ли)?|верно(?: ли)?|есть ли ошибк\S*|correct|right)\s*\?*\s*$/i;
 const TRANSLATE = /tarjima qil|tarjimasi|(inglizcha|ruscha|o'zbekcha)(ga|siga)?\s*(ayt|yoz|o'gir)|переве(ди|сти)|перевод|\btranslat/i, SHEET = /(?:^|\s)(?:shu |bu |quyidagi )?(?:gap(?:ini|ni)|matn(?:ini|ni)|jumla(?:sini|ni)|предложени[ея]|фраз[ау]|текст)(?=\s|$)/gi;
 /** Uzbek and Russian words that make a line of English words a question about them: "there is there are qoidasi". */
 const ABOUT = /(^|\s)(yoki|qoida\S*|farq\S*|tushuntir\S*|nima|qachon|qanday|или|правил\S*|разниц\S*|объясни\S*|когда)(?=\s|\?|$)/;
@@ -152,30 +163,30 @@ const BEHIND: [RegExp, string][] = [[/after did|did, do|base form/i, "past-simpl
 /** "Nega?", "yana misol", "tushunmadim", "mashq": what they mean depends on what was asked before. `before`: the learner's earlier questions, the oldest first. */
 function follow(m: string, before: string[], l: Locale, random: () => number): Reply | null {
   const kind = (Object.keys(MORE) as (keyof typeof MORE)[]).find((k) => MORE[k].test(m)), light = (q: string) => Object.values(MORE).some((x) => x.test(norm(q))); if (!kind || !before.length) return null;
-  const i = before.findLastIndex((q) => !light(q)); if (i < 0) return kind === "test" ? null : { blocks: [text(say(S.which, l))], next: starters(l), sure: true };
+  const i = before.findLastIndex((q) => !light(q)); if (i < 0) return kind === "test" ? null : { blocks: [text(say(S.which, l))], next: starters(l), sure: true, talk: true };
   const q = before[i], n = norm(q).replace(/[«»"“”]/g, " "), two = twoIn(n), body = q.replace(CHECK, "").replace(TAIL, "").trim(), sentence = /^[A-Za-z]/.test(body) && body.split(/\s+/).length > 2 && !ASKS.test(n) && queryLangs(body)[0] === "en", notes = sentence ? correct(body).notes : [], why = whyOf(n) ?? null;
   const rule = notes.length ? rules.find((r) => r.id === BEHIND.find(([find]) => notes.some((x) => find.test(x[2])))?.[1]) : (two?.[0] ?? rules.find((r) => r.id === why?.rule) ?? titled(named(n)) ?? (sentence ? undefined : ruleIn(n)));
   const page = before.slice(i + 1).filter((x) => MORE.examples.test(norm(x))).length;
   if (rule) {
-    const next = further(rule, l), sure = true;
-    if (kind === "why") return { blocks: [...reason(rule, l), ...(two ? reason(two[1], l) : [])], next, sure };
-    if (kind === "examples") return { blocks: [...more(rule, l, page), ...(two ? more(two[1], l, page) : [])], next: [next[0], ...next.slice(2)], sure };
-    if (kind === "simpler") return { blocks: simpler(rule, l), next, sure };
-    if (kind === "test") return { blocks: drill(rule, l, random), next: next.slice(1), sure };
-    return { blocks: kind === "minus" || kind === "ask" ? formOf(rule, kind, l) : explain(rule, l), next, sure };
+    const next = further(rule, l), sure = true, talk = true; // a quiz is better made here, the rest the AI says in its own way
+    if (kind === "why") return { blocks: [...reason(rule, l), ...(two ? reason(two[1], l) : [])], next, sure, talk };
+    if (kind === "examples") return { blocks: [...more(rule, l, page), ...(two ? more(two[1], l, page) : [])], next: [next[0], ...next.slice(2)], sure, talk };
+    if (kind === "simpler") return { blocks: simpler(rule, l), next, sure, talk };
+    if (kind === "test") return { blocks: drill(rule, l, random), next: next.slice(1), sure, talk: !QUIZ.test(m) };
+    return { blocks: kind === "minus" || kind === "ask" ? formOf(rule, kind, l) : explain(rule, l), next, sure, talk };
   }
-  if (notes.length) return { blocks: [text(notes.map((x) => `• ${say(x, l)}`).join("\n"))], next: onwards(l), sure: true };
-  if (kind === "test") return /mashq|test|quiz|sina|тест|упражн|practi|exercise/.test(m) || /tayyormisiz|sinab|проверь|test me/.test(n) ? null : { blocks: [text(say(S.ready, l))], next: onwards(l), sure: true };
-  if (kind === "examples") { const word = teach(`${q.replace(NOISE, " ").replace(/[?!.]/g, " ").trim()} so'zi bilan gap tuz`, l, random); if (word) return { blocks: word.blocks, next: onwards(l), sure: true }; }
-  return { blocks: [text(say(S.which, l))], next: starters(l) }; // Gemini knows what was said before
+  if (notes.length) return { blocks: [text(notes.map((x) => `• ${say(x, l)}`).join("\n"))], next: onwards(l), sure: true, talk: true };
+  if (kind === "test") return /mashq|test|quiz|sina|тест|упражн|practi|exercise/.test(m) || /tayyormisiz|sinab|проверь|test me/.test(n) ? null : { blocks: [text(say(S.ready, l))], next: onwards(l), sure: true, talk: true };
+  if (kind === "examples") { const word = teach(`${q.replace(NOISE, " ").replace(/[?!.]/g, " ").trim()} so'zi bilan gap tuz`, l, random); if (word) return { blocks: word.blocks, next: onwards(l), sure: true, talk: true }; }
+  return { blocks: [text(say(S.which, l))], next: starters(l), talk: true }; // Gemini knows what was said before
 }
 
 export function reply(message: string, l: Locale, random: () => number = Math.random, recent: Saved[] = [], before: string[] = []): Reply {
   const raw = message.trim().slice(0, MAX_MESSAGE), m = norm(raw).replace(/[«»"“”]/g, " ").replace(/\s+/g, " ").trim(), next = (...x: T3[]) => x.map((y) => say(y, l));
   const how = HELLO.test(m) ? m.replace(HELLO, "").replace(/^[\s,.!]+/, "") : ""; // "salom, qalaysan": the question is answered, not only the greeting
   if (/^(qalay|qanday(san|siz)|yaxshimi|ahvol|ishlar|как|how)/.test(how) || (how && chats.some((x) => x.find.test(how)))) return reply(how, l, random, recent, before);
-  if (!m || (HELLO.test(m) && m.split(" ").length < 5)) return { blocks: [text(say(S.hello, l))], next: starters(l), sure: true };
-  if (THANKS.test(m)) return { blocks: [{ kind: "text", text: say(S.thanks, l), feel: "love" }], next: next(ask.quiz, ask.food, ask.topics), sure: true };
+  if (!m || (HELLO.test(m) && m.split(" ").length < 5)) return { blocks: [text(say(one(HELLOS, random), l))], next: starters(l), sure: true, talk: true };
+  if (THANKS.test(m)) return { blocks: [{ kind: "text", text: say(one(THANKED, random), l), feel: "love" }], next: next(ask.quiz, ask.food, ask.topics), sure: true, talk: true };
 
   const plainly = raw.replace(/[\u2019\u2018\u02bb\u02bc`]/g, "'"), tail = TAIL.test(plainly) && /^[\s"'«“A-Za-z]/.test(plainly), body = (tail ? plainly.replace(TAIL, "").replace(/^["'«“]/, "") : raw.replace(CHECK, "")).trim(), checking = (tail || CHECK.test(raw)) && /[a-z]+[^a-z]+[a-z]+/i.test(body) && queryLangs(body)[0] === "en", english = queryLangs(body)[0] === "en" && body.split(/\s+/).length > 2 && body.split(/[^A-Za-z']+/).filter((w) => LITTLE[w.toLowerCase()] || (w && exact(w, 1)[0]?.lang === "en")).length > body.split(/\s+/).length * 0.7;
   const left = raw.replace(NOISE, " ").replace(SHEET, " ").replace(/[?!.,:;«»"“”]/g, " ").replace(/\s+/g, " ").trim();
@@ -208,7 +219,7 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     const list = (!statement || count < 4) && (wordy || !DEEP.test(m) || NAMING.test(m)) ? lists.find((x) => x.find.test(m)) : undefined;
     if (list && !/farq|разниц|difference/.test(m)) return { blocks: [text(say(S.words, l).replace("{n}", String(list.words.length)).replace("{x}", list.title[l])), cards(list.title[l], list.words.map(([word, uz, ru]) => ({ word, uz, ru })))], next: next(ask.quiz, ask.food, ask.animals), sure: true };
     const talk = !wordy && count < 13 ? chats.find((x) => x.find.test(plain)) : undefined;
-    if (talk) { const i = Math.floor(random() * talk.text.length) % talk.text.length, lines = talk.lines?.[i]; return { blocks: [{ kind: "text", text: say(talk.text[i], l), ...(talk.feel ? { feel: talk.feel } : {}) }, ...(lines ? [{ kind: "examples", whole: true, items: lines.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) } as Block] : [])], next: next(ask.quiz, ask.simple, ask.story).filter((x) => norm(x) !== norm(raw)) }; }
+    if (talk) { const i = Math.floor(random() * talk.text.length) % talk.text.length, lines = talk.lines?.[i]; return { blocks: [{ kind: "text", text: say(talk.text[i], l), ...(talk.feel ? { feel: talk.feel } : {}) }, ...(lines ? [{ kind: "examples", whole: true, items: lines.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) } as Block] : [])], next: next(ask.quiz, ask.simple, ask.story).filter((x) => norm(x) !== norm(raw)), talk: true }; }
     const basic = statement ? undefined : basics.find((x) => x.find.test(plain));
     if (basic) return { blocks: [text(`**${say(basic.title, l)}**\n${say(basic.text, l)}`), ...(basic.lines ? [{ kind: "examples", items: basic.lines.map(([en, uz, ru]) => [en, l === "ru" ? ru : l === "uz" ? uz : ""]) } as Block] : []), ...(basic.href && basic.go ? [{ kind: "link", href: basic.href, label: say(basic.go, l) } as Block] : [])], next: next(ask.quiz, ask.simple, ask.tenses) };
     const fact = !wordy && !statement && count > 1 && (QUESTION.test(raw) || TELL.test(m) || ASKS.test(m) || count < 5) ? school.find((x) => x.find.test(m)) : undefined;
@@ -242,7 +253,7 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
       if (list) return { blocks: [text(say(S.words, l).replace("{n}", String(list.words.length)).replace("{x}", list.title)), cards(list.title, list.words)], next: next(ask.quiz, ask.food, ask.animals), sure: true };
     }
   }
-  if (checking || english) {
+  if (checking || (english && !translating)) {
     const { right, notes } = correct(body), pieces = gloss(body), done = new Set<string>(), hard = pieces.filter((p) => p.word && !LITTLE[norm(p.text)] && (p.uz || p.ru) && !done.has(p.word) && done.add(p.word)).slice(0, 8);
     const literal = pieces.filter((p) => p.word && (l === "ru" ? p.ru : p.uz)).map((p) => `${p.text}: ${l === "ru" ? p.ru : p.uz}`).join(" · ");
     const tense = l === "en" || !literal || !notes.length ? seen(right) : null, rule = tense && rules.find((r) => r.id === tense.id), asked = !checking && !statement && TO_ME.exec(m), plain = !checking && statement && !notes.length, name = rule ? nameOf(rule, l).replace(/^The /, "") : "";
@@ -259,6 +270,9 @@ export function reply(message: string, l: Locale, random: () => number = Math.ra
     if (found) return { blocks: found, next: next(ask.quiz, ask.animals, ask.perfect) };
     if (!wanted.includes(" ")) { const near = suggest(wanted, 4); return { blocks: [text(say(near.length ? S.near : S.none, l))], next: near.length ? near : starters(l), lost: true }; }
   }
+  const into: Lang | null = !wordy && !translating ? null : /inglizcha|ingliz tili|по-английски|на английск|in english/.test(m) ? "en" : /ruscha|rus tili|по-русски|in russian/.test(m) ? "ru" : /o'zbekcha|o'zbek tili|по-узбекски|in uzbek/.test(m) ? "uz" : queryLangs(wanted)[0] === "en" && l !== "en" ? l : "en";
+  const whole = into && wanted.split(" ").length > 2 ? rough(raw.replace(NOISE, " ").replace(SHEET, " ").replace(/[:;«»"“”]/g, " ").replace(/\s+/g, " ").trim(), into) : null; // a whole sentence; the AI does it better, so this is not "sure"
+  if (whole) return { blocks: [text(`**${wanted}** → ${whole}\n${say(S.rough, l)}`), { kind: "link", href: "/translate", label: say(S.translator, l) }], next: next(ask.quiz, ask.word), talk: true };
   const pieces = gloss(wanted).filter((p) => p.word && !LITTLE[norm(p.word)]);
   const start = translating || !QUESTION.test(raw) ? begin(wanted) : null, startRule = start && rules.find((r) => r.id === start.id), doing = start?.verb;
   if (doing && !pieces.some((p) => norm(p.text).endsWith(doing.own) && p.word)) { const own = doing.own.split(" "); while (pieces.length && own.includes(norm(pieces.at(-1)!.text))) pieces.pop(); const hit = exact(doing.word, 1)[0]; pieces.push({ text: doing.own, word: doing.word, uz: hit?.uz[0], ru: hit?.ru[0] }); }

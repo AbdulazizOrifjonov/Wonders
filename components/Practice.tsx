@@ -96,7 +96,7 @@ function Quiz({ words, others, ...rest }: Game & { others: string[] }) {
       <Top share={(at + (shown ? 1 : 0)) / questions.length} count={`${at + 1}/${questions.length}`} t={t} leave={leave} />
       <div key={at}>
         <p className="rise flex min-h-36 items-center justify-center gap-4 text-center text-3xl font-bold break-words sm:text-4xl">{q.prompt}<Speak text={q.prompt} label={t.listen2} /></p>
-        <div className="grid gap-3">{q.options.map((o, i) => <button key={o} disabled={shown} onClick={() => { const ok = i === q.correct; setMine(i); mark(q.prompt, ok); if (ok) setRight(right + 1); }} style={{ "--i": i + 1 } as React.CSSProperties}
+        <div className="grid grid-cols-1 gap-3">{q.options.map((o, i) => <button key={o} disabled={shown} onClick={() => { const ok = i === q.correct; setMine(i); mark(q.prompt, ok); if (ok) setRight(right + 1); }} style={{ "--i": i + 1 } as React.CSSProperties}
           className={`rise flex min-h-15 items-center gap-3 rounded-2xl border-2 border-b-4 px-5 py-3 text-left text-lg font-medium transition-[border-color,transform] enabled:active:translate-y-0.5 ${picked(shown, i === q.correct, i === mine)}`}><span className="flex-1">{o}</span>{shown && (i === q.correct || i === mine) && <span className="pop"><Icon name={i === q.correct ? "check" : "x"} className="size-6" /></span>}</button>)}</div>
       </div>
       <div className="mt-6 flex min-h-12 justify-end">{shown && <button autoFocus className="btn pop" onClick={() => { setMine(null); setAt(at + 1); }}>{t.next}<Icon name="arrow-right" className="size-5" /></button>}</div>

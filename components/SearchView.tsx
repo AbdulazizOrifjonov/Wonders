@@ -25,7 +25,7 @@ type Found = { q: string; lang: Lang | null } & Answer;
 const EMPTY: Found = { q: "", lang: null, hits: [], near: [], split: false, far: false };
 /** Answers of the server, for coming back and for letters taken away again. */
 const kept = new Map<string, Answer>();
-type Words = Ui & Record<"placeholder" | "none" | "piecesNote" | "sentenceCard" | "noneHint" | "noTranslation" | "results" | "search", string>;
+type Words = Ui & Record<"placeholder" | "none" | "noNet" | "tryAgain" | "fixedNote" | "piecesNote" | "sentenceCard" | "noneHint" | "noTranslation" | "results" | "search", string>;
 
 /** Translations into the language chosen in the settings; without one, the English meaning. An Uzbek or a Russian headword needs no translation
     into itself: the other languages stand there. */
@@ -34,7 +34,7 @@ const meaning = (h: Hit, locale: Lang) => h.head === "en" ? (locale === "en" ? h
 
 export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
   const { recent } = useProgress(), asked = useAsked()?.get("q")?.trim().slice(0, 80) ?? "", field = useRef<HTMLInputElement>(null);
-  const [q, setQ] = useState(asked), [full, setFull] = useState(EMPTY), [ready, setReady] = useState(false), [lost, setLost] = useState<string | null>(null);
+  const [q, setQ] = useState(asked), [full, setFull] = useState(EMPTY), [ready, setReady] = useState(false), [lost, setLost] = useState<string | null>(null), [again, setAgain] = useState(0);
   const [picked, setPicked] = useState<Lang | null>(null); // nobody chose yet: the language is worked out from the word
   const ear = useListen((text) => setQ(text));
   useEffect(() => { if (matchMedia("(pointer: fine)").matches) field.current?.focus(); }, []);
@@ -53,14 +53,15 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
     const timer = setTimeout(async () => {
       try {
         const res = await api(`/api/search?q=${encodeURIComponent(ask)}&ui=${locale}${picked ? `&lang=${picked}` : ""}`, { signal: stop.signal });
-        if (res.ok) { const answer: Answer = await res.json(); if (kept.size > 300) kept.clear(); if (!res.headers.has(OWN)) kept.set(key, answer); take(answer); }
+        if (res.ok) { const answer: Answer = await res.json(); if (kept.size > 300) kept.clear(); if (!res.headers.has(OWN)) kept.set(key, answer); take(answer); } else setLost(ask);
       } catch (e) { if (!stop.signal.aborted) { console.error(e); setLost(ask); } }
     }, 110);
     return () => { clearTimeout(timer); stop.abort(); };
-  }, [ask, picked, locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ask, picked, locale, again]); // eslint-disable-line react-hooks/exhaustive-deps
   const lang = picked ?? (q.trim() ? (found.q === q.trim() && found.hits[0]?.lang) || queryLangs(q)[0] : "en");
   const keep = () => { if (found.q) update((p) => remember(p, found.q)); };
   const cards = [["/library/scan", "camera", t.scanCard], ["/translate?voice=1", "voice", t.voiceCard], ["/translate", "talk", t.sentenceCard]] as const;
+  const hint = found.near.length > 0 && <p className="mb-3 flex flex-wrap items-center gap-2 text-soft">{t.didYouMean}{found.near.slice(0, 3).map((w) => <button key={w} type="button" onClick={() => setQ(w)} className="chip">{w}</button>)}</p>;
   const close = found.near.length > 0 && <div className="rise pt-4 text-center"><p className="text-soft">{t.didYouMean}</p><p className="mt-3 flex flex-wrap justify-center gap-2">{found.near.map((w) => <button key={w} type="button" onClick={() => setQ(w)} className="chip text-lg">{w}</button>)}</p></div>;
   return (
     <div className="flex min-h-[calc(100dvh-8rem-var(--up)-var(--down))] flex-col lg:min-h-[calc(100dvh-5rem)]">
@@ -72,11 +73,12 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
             <ul className="flex flex-wrap gap-2">{recent.map((r, i) => <li key={r} className="pop" style={{ "--i": i } as React.CSSProperties}><button type="button" onClick={() => setQ(r)} className="chip"><Icon name="magnifying-glass" className="size-4 text-soft" />{r}</button></li>)}</ul></section>}
           <div className="py-8 text-center"><Art name="lens" className="float mx-auto size-48" /><h2 className="rise mt-3 text-xl font-semibold sm:text-2xl" style={{ "--i": 3 } as React.CSSProperties}>{t.searchTitle}</h2><p className="rise mx-auto mt-2 max-w-md text-soft text-balance" style={{ "--i": 4 } as React.CSSProperties}>{t.searchHint}</p></div>
         </> : found.hits.length > 0 ? <>
-          <p className="mb-3 text-soft" role="status">{found.split ? <>{t.piecesNote} <Link href="/translate" className="font-medium text-blue underline underline-offset-4">{t.sentenceCard}</Link></> : <>{found.hits.length} {t.results}</>}</p>
+          <p className="mb-3 text-soft text-pretty" role="status">{found.fixed ? t.fixedNote.replace("{q}", found.q).replace("{w}", found.fixed) : found.split ? <>{t.piecesNote} <Link href="/translate" className="font-medium text-blue underline underline-offset-4">{t.sentenceCard}</Link></> : <>{found.hits.length} {t.results}</>}</p>
+          {mine && !found.split && hint}
           <ul className="grid grid-cols-1 gap-3" onClickCapture={keep}>{found.hits.map((h) => (
             <WordRow key={h.id} word={h.word} of={h.head} note={posName(h.pos, locale)} badge={h.level ?? "–"} sub={meaning(h, locale) || t.noTranslation}><Speak text={h.word} lang={h.head} label={t.listen2} />{h.head === "en" && <span className="hidden sm:block"><SaveWord word={{ word: h.word, uz: h.uz[0] ?? "", ru: h.ru[0] ?? "" }} save={t.save} saved={t.saved} /></span>}</WordRow>))}</ul>
-          {mine && found.far && <>{close}<FarWords q={found.q} t={t} locale={locale} /></>}
-        </> : !mine ? lost !== ask && !ear.on && <RowBones n={5} /> : <>
+          {mine && found.far && <><FarWords q={found.q} t={t} locale={locale} /></>}
+        </> : !mine ? (lost === ask ? <div className="rise py-10 text-center" role="alert"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 text-lg font-medium text-balance">{t.noNet}</p><button type="button" onClick={() => { setLost(null); setAgain((n) => n + 1); }} className="btn mt-5">{t.tryAgain}</button></div> : !ear.on && <RowBones n={5} />) : <>
           {close}
           <FarWords q={found.q} t={t} locale={locale} none={<div className="rise py-10 text-center"><Art name="ask" className="float mx-auto size-40" /><p className="mt-4 text-xl font-semibold">{t.none}</p>{!found.near.length && <p className="mt-2 text-soft">{t.noneHint}</p>}</div>} />
         </>}

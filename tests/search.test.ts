@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { answer, bases, brief, entries, exact, knows, pieces, search, suggest } from "../lib/dictionary.ts";
 import { norm, queryLangs, uzToLatin } from "../lib/text.ts";
-import { distance, stems } from "../lib/stems.ts";
+import { distance, speller, stems } from "../lib/stems.ts";
 
 test("spelling rules match the dictionary build", () => {
   for (const mark of "'\u2019\u2018\u02bb\u02bc`\u00b4") assert.equal(norm(`O${mark}qituvchi`), "o'qituvchi");
@@ -42,6 +42,19 @@ test("a misspelled word gets a suggestion, nonsense does not", () => {
   assert.deepEqual([distance("book", "book", 2), distance("freind", "friend", 2), distance("cat", "elephant", 2)], [0, 1, 3]);
   for (const [q, word] of [["freind", "friend"], ["beutiful", "beautiful"], ["recieve", "receive"], ["maktabb", "maktab"], ["книгаа", "книга"]]) assert.ok(suggest(q).includes(word), `${q}: ${suggest(q)}`);
   for (const q of ["", " ", "zzzzqqqq", "%"]) assert.deepEqual(suggest(q), [], q);
+});
+test("a misspelled word shows the results of the right one at once, and says so", () => {
+  for (const [q, right, word] of [["beatiful", "beautiful", "beautiful"], ["tommorow", "tomorrow", "tomorrow"], ["restaraunt", "restaurant", "restaurant"], ["wich", "which", "which"], ["dost", "do'st", "friend"], ["gosht", "go'sht", "meat"], ["hayr", "xayr", "bye"], ["oquvchi", "o'quvchi", "student"], ["uqituvchi", "o'qituvchi", "teacher"], ["yaxwi", "yaxshi", "good"], ["хорощо", "хорошо", "well"]] as const) {
+    const a = answer(q, undefined, "uz"); assert.equal(a.fixed, right, q); assert.ok(a.hits.slice(0, 5).some((h) => h.word === word), `${q}: ${a.hits.slice(0, 5).map((h) => h.word)}`); }
+  for (const q of ["book", "kitoblarim", "went", "beauti", "tomor", "ёлка", "ot", "Cristiano Ronaldo", "zzzzqqqq", ""]) assert.equal(answer(q, undefined, "uz").fixed, undefined, q); // right words, and words that are still being typed
+  const rare = answer("calender", undefined, "uz"); assert.ok(!rare.fixed && rare.hits[0].word === "calender" && rare.near.includes("calendar")); // it is a word, but hardly the one that was meant
+  const near = speller(["xayr", "hair", "o'qituvchi"]); assert.deepEqual(near("hayr", 1).sort((a, b) => a.d - b.d).map((x) => x.at), [0, 1]); assert.equal(near("oqituvchi", 1)[0].d, 0.25);
+});
+test("the forms of Uzbek and Russian words lead to the word itself", () => {
+  for (const [q, word] of [["uyimizda", "house"], ["chiroyliroq", "beautiful"], ["kelmadi", "come"], ["yozilgan", "write"], ["bormayapman", "go"], ["o'qiyotgan", "read"], ["singlim", "sister"], ["shahrimizda", "city"], ["детей", "child"], ["пошла", "go"], ["людям", "people"], ["хочешь", "want"]] as const) assert.ok(answer(q, undefined, "uz").hits.slice(0, 5).some((h) => h.word === word), `${q}: ${answer(q, undefined, "uz").hits.slice(0, 5).map((h) => h.word)}`);
+});
+test("the most usual words of English begin with their most usual meaning", () => {
+  for (const [q, uz] of [["is", "bo'lmoq"], ["am", "bo'lmoq"], ["have", "ega bo'lmoq"], ["has", "ega bo'lmoq"], ["can", "qila olmoq"], ["will", "-adi (kelasi zamon)"], ["do", "qilmoq"], ["does", "qilmoq"], ["birthday", "tug'ilgan kun"], ["maths", "matematika"], ["shoulder", "yelka"], ["turn on", "yoqmoq"], ["still", "hali ham"], ["wake", "uyg'onmoq"]] as const) assert.equal(answer(q, undefined, "uz").hits[0].uz[0], uz, q);
 });
 test("results can show one language only: English meanings are there, own translations go first", () => {
   const hits = search("bo", 30, undefined, "uz"), at = (h: { uz: string[] }) => Number(!h.uz.length), rest = hits.filter((h) => h.matched.toLowerCase() !== "bo").map(at);
@@ -90,7 +103,7 @@ test("dictation trusts only checked spellings", () => {
 test("the web is asked only when the very word is missing", () => {
   assert.deepEqual([answer("book").far, answer("kitoblarim").far, answer("went").far, answer("").far, answer("zq").far], [false, false, false, false, false]);
   const none = answer("zzzzqqqq"); assert.deepEqual([none.hits.length, none.far, none.split], [0, true, false]);
-  const close = answer("maktabb"); assert.ok(close.far && close.near.includes("maktab"));
+  const close = answer("maktabb"); assert.ok(close.far && close.fixed === "maktab" && close.hits[0].word === "school");
   assert.ok(answer("book", "ru").hits.length > 0, "nothing in the chosen language: all of them are looked in"); assert.ok(answer("my book").split);
 });
 test("two or three letters show everyday words first, not abbreviations and empty entries", () => {

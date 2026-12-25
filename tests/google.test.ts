@@ -37,6 +37,11 @@ test("an answer comes piece by piece, without the hidden thoughts", async () => 
   assert.doesNotMatch(JSON.stringify(body), /<\/?[a-z]+>|Learner:|Teacher:/, "nothing that looks like a form to be filled in and sent back");
   assert.match(await all("belgi"), / Bo'lim, ma'no$/, "one kind of apostrophe");
 });
+test("in the live voice talk the answer is short and has nothing that cannot be heard", async () => {
+  let s = ""; for await (const x of answer("salom, qalaysiz", [], { spoken: true }, "uz", AbortSignal.timeout(5000))) s += x; const spoken = seen.at(-1)!.body; await all("salom, qalaysiz"); const written = seen.at(-1)!.body;
+  assert.match(spoken.system_instruction, /live voice talk[\s\S]*No lists, bold/); assert.doesNotMatch(spoken.system_instruction, /\*\*bold\*\*/); assert.match(written.system_instruction, /\*\*bold\*\*/); assert.doesNotMatch(written.system_instruction, /live voice talk/); assert.ok(spoken.generation_config.max_output_tokens < written.generation_config.max_output_tokens);
+  for (const l of ["uz", "ru", "en"] as const) { for await (const _ of answer("salom", [], {}, l, AbortSignal.timeout(5000))); assert.match(seen.at(-1)!.body.system_instruction, /How you talk:[\s\S]*Say each thing once[\s\S]*Never name the model/); }
+});
 test("a text to translate goes to the model as a text, not as a question to the teacher", async () => {
   const text = "Hello bro what can I help you"; let got = ""; for await (const x of translate(text, "uz", AbortSignal.timeout(5000))) got += x;
   assert.equal(got, "Toshkent — poytaxt (gemini-3.8-flash).", "the stronger model translates: the light one writes Uzbek that nobody says"); const { body } = seen.at(-1)!;

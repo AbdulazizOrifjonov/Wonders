@@ -47,13 +47,13 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
   const show = (mood: Mood, seconds = 5) => { setFeel(mood); clearTimeout(calm.current); calm.current = setTimeout(() => setFeel("calm"), seconds * 1000); };
   const cancel = () => { if (!stop.current) return; stop.current.abort(); stop.current = null; setBusy(false); setTurns((all) => { const x = all?.at(-1); return x && "parts" in x && !x.parts.length && !x.bad ? all!.slice(0, -1) : all; }); };
   /** Sends a question and returns the whole answer; null when it was stopped. */
-  const ask = async (question: string): Promise<Answered | null> => {
+  const ask = async (question: string, spoken = false): Promise<Answered | null> => {
     const message = question.trim().slice(0, MAX); if (!message || stop.current) return null;
     const mine = (stop.current = new AbortController()), before = past.current; let turn: Answered = { parts: [], next: [] };
     const put = (next: Answered) => { if (stop.current !== mine) return; turn = next; setTurns((all) => [...(all ?? []).slice(0, -1), next]); };
     setBusy(true); setTurns((all) => [...(all ?? []), { me: message }, turn]);
     try {
-      const got = await api("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, past: sofar(before), recent: [...new Set([...progress.missed, ...progress.saved.map((w) => w.word)])].slice(0, 20) }), signal: mine.signal });
+      const got = await api("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, spoken, past: sofar(before), recent: [...new Set([...progress.missed, ...progress.saved.map((w) => w.word)])].slice(0, 20) }), signal: mine.signal });
       if (!got.ok || !got.body) put({ ...turn, bad: got.status === 409 ? "busy" : "error" });
       else { const reader = got.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = "";
         for (;;) { const { value, done } = await reader.read(); if (done) break; const lines = (rest + value).split("\n"); rest = lines.pop()!; for (const line of lines) if (line) put(grow(turn, JSON.parse(line))); } }
@@ -110,7 +110,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
           <Mic on={ear.on} busy={ear.busy || ear.opening} onClick={() => { hush(); ear.toggle(lang, { long: true, before: text }); }} t={t} />
           {busy ? <button type="button" aria-label={t.stopIt} title={t.stopIt} onClick={cancel} className="round bg-fill text-white"><Icon name="stop" className="size-5" /></button>
             : <button aria-label={t.send} title={t.send} disabled={!text.trim()} className="round bg-fill text-white transition-opacity disabled:opacity-45"><Icon name="paper-plane-tilt" className="size-5" /></button>}
-          </div><p className="px-3 pt-1.5 pb-0.5 text-center text-xs text-soft">{engine === "claude" ? t.tutorClaude : engine === "google" ? t.tutorNote : t.tutorOwn}</p>
+          </div><p className="px-3 pt-1.5 pb-0.5 text-center text-xs text-soft">{engine === "claude" ? t.tutorClaude : engine === "own" ? t.tutorOwn : t.tutorNote}</p>
         </form>
       </div>
       <Sheet open={voices} onClose={() => setVoices(false)} title={t.voiceAi} close={t.close}>{voices && <Voices t={t} locale={locale} />}</Sheet>

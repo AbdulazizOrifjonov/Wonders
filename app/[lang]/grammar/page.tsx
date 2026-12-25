@@ -17,7 +17,7 @@ export default async function Grammar() {
       {TIMES.map((time, n) => (
         <section key={time.id} className={`mb-7 ${n ? "later" : "rise"}`} style={turn(n + 1)}>
           <h2 className="mb-3 px-1 text-lg font-semibold sm:text-xl">{time.name[i]}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">{tenses.filter((x) => x.time === time.id).map((x) => (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">{tenses.filter((x) => x.time === time.id).map((x) => (
             <li key={x.id}><Link href={`/grammar/${x.id}`} className="tile tap flex h-full flex-col p-4 sm:p-5"><b className="text-lg leading-tight font-semibold">{x.name}</b>{locale !== "en" && <span className="mt-1 text-sm text-soft">{x.own[i]}</span>}<span className="mt-3 mb-2 block max-w-64"><TimeLine tense={x} /></span><span className="mt-auto text-soft">{x.examples[0][0]}</span></Link></li>))}</ul>
         </section>))}
       <TenseTest pool={questions()} t={t} />
