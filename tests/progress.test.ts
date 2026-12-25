@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { levelWords } from "../lib/dictionary.ts";
-import { addGroup, answer, dayKey, dropGroup, empty, learned, parse, remember, sets, streak, toggleInGroup, toggleSaved, week, type Progress, battled, cardOf, standing, titleOf } from "../lib/progress.ts";
+import { addGroup, answer, dayKey, dropGroup, empty, join, learned, parse, remember, sets, streak, toggleInGroup, toggleSaved, week, type Progress, battled, cardOf, standing, titleOf } from "../lib/progress.ts";
 import { ui } from "../lib/ui.ts";
 
 test("damaged storage never breaks the page or loses good words", () => {
@@ -65,4 +65,10 @@ test("a battle counts once, its words are answers, and points become levels", ()
   assert.deepEqual([standing(empty).level, standing(empty).from, standing(empty).to], [1, 0, 100]); const at_ = (n: number) => standing({ ...empty, days: { "2026-01-01": n / 2 } });
   assert.deepEqual([at_(98).level, at_(100).level, at_(298).level, at_(300).level, at_(600).level], [1, 2, 2, 3, 4]); for (const n of [0, 100, 450, 9000]) { const s = at_(n); assert.ok(s.from <= s.xp && s.xp < s.to, JSON.stringify(s)); }
   const c = cardOf(p, at); assert.deepEqual([c.answers, c.games, c.won, c.days, c.week[6], c.badges], [2, 1, 1, 1, 2, ["first"]]); assert.deepEqual([titleOf(1), titleOf(3), titleOf(99)], [0, 1, 5]);
+});
+test("signing in again loses nothing: neither what came back nor what was learned meanwhile", () => {
+  const w = (word: string) => ({ word, uz: word, ru: word }), back: Progress = { ...empty, name: "Ali", saved: [w("apple"), w("book")], cards: [{ id: "a", box: 2, due: 5 }], groups: [{ name: "IELTS", words: [w("apple")] }], days: { "2026-12-24": 30 }, games: 3, won: 1 };
+  const here: Progress = { ...empty, saved: [w("book"), w("cat")], cards: [{ id: "a", box: 0, due: 1 }, { id: "b", box: 1, due: 2 }], groups: [{ name: "IELTS", words: [w("cat")] }, { name: "Uy", words: [] }], days: { "2026-12-24": 2, "2026-12-25": 4 } }, all = join(here, back);
+  assert.deepEqual([all.name, all.saved.map((x) => x.word), all.cards.map((c) => [c.id, c.box]), all.groups.map((g) => [g.name, g.words.length]), all.days, all.games], ["Ali", ["apple", "book", "cat"], [["a", 2], ["b", 1]], [["IELTS", 2], ["Uy", 0]], { "2026-12-24": 30, "2026-12-25": 4 }, 3]);
+  assert.deepEqual(join(empty, back), back, "an app installed anew gets everything"); assert.deepEqual(join(back, empty), back); assert.ok(standing(all).xp >= standing(back).xp);
 });

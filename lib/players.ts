@@ -7,14 +7,17 @@ import { store, type Store } from "./store.ts";
 /** What others see of a learner. The numbers come from the learner's own phone, where everything they do is kept. */
 export type Card = { name: string; look: Face; level: number; xp: number; streak: number; learned: number; answers: number; days: number; games: number; won: number; week: number[]; badges: string[]; /** the estimate of vocabulary from Word Battles, and from how many of them */ words: number; rated: number; /** around the picture */ frame: FrameId | "" };
 export type Person = { user: string; card: Card; /** the number of the picture, 0 without one */ photo: number; seen: number };
-/** `key` is made on the learner's phone and never shown to anybody: whoever has it is the owner of the name. Only its trace is kept here. */
-type Kept = Person & { trace: string; since: number };
+/** `key` is made on the learner's phone out of the username and the password, and never shown to anybody: whoever has it is the owner of the name. Only its trace is kept here. */
+type Kept = Person & { trace: string; since: number; /** the experience in the copy of the progress that is kept for the owner */ kept?: number };
 /** One line of the ranking. */
 export type Place = Pick<Person, "user" | "photo"> & { name: string; look: Face; words: number; rated: number; frame: FrameId | ""; at: number };
 export type Ranking = { top: Place[]; /** from 1; 0 for somebody who is not in it */ place: number; all: number };
 export type Call = { id: string; from: Person; count: number; level: string; at: number };
 
-const DAY = 86_400, KEEP = 400 * DAY, CALL = 180_000, FRESH = 45_000, BOARD = "board", RANKED = 1_000;
+const DAY = 86_400, KEEP = 400 * DAY, CALL = 180_000, FRESH = 45_000, RANKED = 1_000, COPY = 1_000_000 /* letters of a copy */;
+/** Raised when all usernames have to go: names of a former era are not seen by anybody (on 2026-12-25 they began anew, with passwords). The phones ask with the same number (lib/useMe.ts). */
+export const ERA = 2;
+const BOARD = `board${ERA}`;
 /** Without a sign for so long, somebody is no longer in the app. */
 export const HERE = 90_000;
 const trace = (key: string) => createHash("sha256").update(key).digest("hex");
@@ -41,7 +44,7 @@ export function cleanPhoto(data: unknown): Buffer | null {
 const lately = new WeakMap<Store, Map<string, { trace: string; until: number; beat: number }>>(), rang = new Set<string>();
 export function players(box: Store = store(), clock: () => number = Date.now) {
   const near = lately.get(box) ?? lately.set(box, new Map()).get(box)!;
-  const at = (user: string) => `person:${user}`, inbox = (user: string) => `calls:${user}`, picture = (user: string) => `photo:${user}`;
+  const at = (user: string) => `person${ERA}:${user}`, inbox = (user: string) => `calls${ERA}:${user}`, picture = (user: string) => `photo${ERA}:${user}`, copy = (user: string) => `copy${ERA}:${user}`;
   const read = (user: string) => box.get<Kept>(at(user)), write = (k: Kept) => box.set(at(k.user), k, KEEP);
   /** The owner of a name, or null. */
   const own = async (user: unknown, key: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(key)) return null; const k = await read(name); if (!k || !same(key, k.trace)) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 60_000, beat: k.seen }); return k; };
@@ -55,15 +58,19 @@ export function players(box: Store = store(), clock: () => number = Date.now) {
   };
   return {
     own, who,
-    /** Takes a name, or brings the owner's card and picture up to date. A former name of the same owner becomes free. */
-    async claim(ask: { user: unknown; key: unknown; card: unknown; photo?: unknown; before?: unknown }): Promise<Person | "name" | "taken"> {
+    /** Takes a name, brings the owner's card, picture and copy up to date, or lets the owner in on another device (`login`): then the copy of everything learned comes back.
+        `last` is the key before a new password or name. A former name of the same owner becomes free, unless the owner only goes over to another name that is theirs too. */
+    async claim(ask: { user: unknown; key: unknown; card: unknown; photo?: unknown; before?: unknown; last?: unknown; login?: unknown; copy?: unknown }): Promise<(Person & { copy?: string }) | "name" | "taken"> {
       const user = username(ask.user), key = ask.key; if (!user || !goodKey(key)) return "name";
-      const old = await read(user); if (old && !same(key, old.trace)) return "taken";
-      const now = clock(), photo = ask.photo === undefined ? undefined : cleanPhoto(ask.photo), next: Kept = { user, card: cleanCard(ask.card), photo: photo ? now : ask.photo === null ? 0 : (old?.photo ?? 0), seen: now, trace: trace(key), since: old?.since ?? now };
-      if (photo) await box.set(picture(user), photo.toString("base64"), KEEP); else if (ask.photo === null) await box.drop(picture(user));
+      const old = await read(user), last = goodKey(ask.last) ? ask.last : key; if (old && !same(key, old.trace) && !same(last, old.trace)) return "taken";
+      const now = clock(), before = username(ask.before), card = cleanCard(ask.card), back = old && ask.login === true ? await box.get<string>(copy(user)) : null; // the device puts it together with its own and sends the whole again
+      const sent = back ? undefined : ask.photo, photo = sent === undefined ? undefined : cleanPhoto(sent), keep = !back && typeof ask.copy === "string" && ask.copy.length <= COPY && card.xp >= (old?.kept ?? 0) * 0.8 ? ask.copy : undefined; // a forgotten word takes some points away; a device with far less does not cover the copy
+      const next: Kept = { user, card: back ? old!.card : card, photo: photo ? now : sent === null ? 0 : (old?.photo ?? 0), seen: now, trace: trace(key), since: old?.since ?? now, kept: ask.copy === null ? 0 : keep !== undefined ? card.xp : old?.kept };
+      if (photo) await box.set(picture(user), photo.toString("base64"), KEEP); else if (sent === null) await box.drop(picture(user));
+      if (keep !== undefined) await box.set(copy(user), keep, KEEP); else if (ask.copy === null) await box.drop(copy(user));
       await write(next); near.delete(user); if (!old) { const check = await read(user); if (check && !same(key, check.trace)) return "taken"; } // two people took it in the same moment
-      const before = username(ask.before); if (before && before !== user && (await own(before, key))) { await box.drop(at(before)); await box.drop(picture(before)); near.delete(before); await rank(open(next), before); } else await rank(open(next));
-      return open(next);
+      if (before && before !== user && !old && (await own(before, last))) { await box.drop(at(before)); await box.drop(picture(before)); await box.drop(copy(before)); near.delete(before); await rank(open(next), before); } else await rank(open(next));
+      return { ...open(next), ...(back && { copy: back }) };
     },
     find: async (user: unknown): Promise<Person | null> => { const name = username(user), k = name && (await read(name)); return k ? open(k) : null; },
     /** The best, and the place of one learner among all who have played. */

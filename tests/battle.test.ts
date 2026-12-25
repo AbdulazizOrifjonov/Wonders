@@ -27,6 +27,22 @@ test("a username belongs to the phone that took it", async () => {
   await people.claim({ user: "thief", key: K("c"), card, before: "ali_new" }); assert.ok(await people.find("ali_new"), "nobody frees the name of another");
   const bare = await people.claim({ user: "ali_new", key: K("a"), card, photo: null }); assert.ok(typeof bare === "object" && bare.photo === 0); assert.equal(await people.photo("ali_new"), null);
 });
+test("with the name and the password everything comes back on a new phone, and nothing smaller covers the copy", async () => {
+  const { people, box } = world(), key = K("a"), had = { name: "Ali", look: "robot", xp: 500 }, text = JSON.stringify({ saved: ["book"] });
+  await people.claim({ user: "ali_01", key, card: had, photo: JPEG, copy: text, login: true });
+  const back = await people.claim({ user: "ali_01", key, card: { name: "" }, copy: "{}", login: true, last: K("f") }); assert.ok(typeof back === "object"); assert.deepEqual([back.copy, back.card.name, back.photo > 0], [text, "Ali", true]);
+  assert.equal(await people.claim({ user: "ali_01", key: K("b"), card: {}, copy: "{}", login: true, last: K("f") }), "taken", "a wrong password");
+  await people.claim({ user: "ali_01", key, card: { xp: 20 }, copy: "less" }); const still = await people.claim({ user: "ali_01", key, card: {}, copy: null as never, login: true }); assert.ok(typeof still === "object" && still.copy === text, "an app with less does not cover the copy");
+  assert.ok(!JSON.stringify(await people.find("ali_01")).includes("book"), "nobody else sees it");
+  const more = await people.claim({ user: "ali_01", key: K("c"), last: K("a"), card: { ...had, xp: 480 }, copy: "more" }); assert.ok(typeof more === "object" && await box.get("copy2:ali_01") === "more", "a new password, and a few points less"); assert.equal(await people.claim({ user: "ali_01", key, card: had }), "taken");
+  await people.claim({ user: "ali_02", key: K("d"), last: K("c"), before: "ali_01", card: had, copy: "more", login: true }); assert.equal(await people.find("ali_01"), null, "a new name frees the former one");
+  await people.claim({ user: "vali_01", key: K("e"), card: { name: "Vali", xp: 5 }, copy: "vali", login: true }); const other = await people.claim({ user: "vali_01", key: K("e"), last: K("d"), before: "ali_02", card: had, copy: "ali", login: true });
+  assert.ok(typeof other === "object" && other.copy === "vali" && other.card.name === "Vali", "whoever goes over to another name of theirs finds what belongs to it"); assert.ok(await people.find("ali_02"), "and the first one stays");
+  await people.claim({ user: "ali_02", key: K("d"), card: {}, copy: null }); assert.equal(await box.get("copy2:ali_02"), null, "deleted for good");
+});
+test("no answer of the server signs anybody out", () => {
+  const text = readFileSync("lib/useMe.ts", "utf8"); assert.equal(text.match(/user: null/g)?.length, 1, "only who never chose a name has none"); assert.match(text, /const ERA = 2;/); assert.match(readFileSync("lib/players.ts", "utf8"), /export const ERA = 2;/);
+});
 test("only a small real JPEG becomes a picture, and a damaged card harms nobody", () => {
   assert.ok(cleanPhoto(JPEG)); for (const bad of [null, "", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/jpeg;base64,PHNjcmlwdD4=", `data:image/jpeg;base64,${"A".repeat(100_000)}`, JPEG + "<"]) assert.equal(cleanPhoto(bad), null);
   for (const x of [null, 5, "x", { week: 3, level: -4, name: { a: 1 } }]) { const c = cleanCard(x); assert.deepEqual([c.level, c.week.length, c.look, c.won], [1, 7, "person", 0]); }

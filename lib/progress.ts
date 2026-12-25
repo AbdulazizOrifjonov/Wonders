@@ -50,6 +50,13 @@ export function parse(raw: string | null): Progress {
   };
 }
 
+/** What this device learned and what comes back with the username, put together: no word, card or group of either is lost. Points and stars are those of the side that has more. */
+export function join(here: Progress, back: Progress): Progress {
+  const [big, small] = standing(here).xp > standing(back).xp ? [here, back] : [back, here], both = <T>(x: T[], y: T[], id: (v: T) => unknown) => { const had = new Set(x.map(id)); return [...x, ...y.filter((v) => !had.has(id(v)))]; }, word = (w: Saved) => w.word, self = (v: string) => v;
+  return { ...big, saved: both(big.saved, small.saved, word), cards: both(big.cards, small.cards, (c) => c.id), missed: both(big.missed, small.missed, self), friends: both(big.friends, small.friends, self), name: big.name || small.name, plan: big.plan ?? small.plan, premium: big.premium ?? small.premium,
+    groups: both(big.groups, small.groups, (g) => g.name).map((g) => ({ ...g, words: both(g.words, small.groups.find((x) => x.name === g.name)?.words ?? [], word) })), days: Object.fromEntries([...new Set([...Object.keys(big.days), ...Object.keys(small.days)])].map((d) => [d, Math.max(big.days[d] ?? 0, small.days[d] ?? 0)])) };
+}
+
 const without = (words: Saved[], word: string) => words.filter((s) => s.word !== word);
 const toggle = (words: Saved[], word: Saved) => (words.some((s) => s.word === word.word) ? without(words, word.word) : [word, ...words]);
 export const toggleSaved = (p: Progress, word: Saved): Progress => ({ ...p, saved: toggle(p.saved, word) });
