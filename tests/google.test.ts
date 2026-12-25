@@ -37,7 +37,7 @@ test("an answer comes piece by piece, without the hidden thoughts", async () => 
 });
 test("a text to translate goes to the model as a text, not as a question to the teacher", async () => {
   const text = "Hello bro what can I help you"; let got = ""; for await (const x of translate(text, "uz", AbortSignal.timeout(5000))) got += x;
-  assert.equal(got, "Toshkent — poytaxt (gemini-3.5-flash-lite)."); const { body } = seen.at(-1)!;
+  assert.equal(got, "Toshkent — poytaxt (gemini-3.8-flash).", "the stronger model translates: the light one writes Uzbek that nobody says"); const { body } = seen.at(-1)!;
   assert.match(body.system_instruction, /translator[\s\S]*Uzbek in Latin[\s\S]*word by word[\s\S]*never answer/i); assert.doesNotMatch(body.system_instruction, /You are the teacher/);
   assert.equal(body.input.length, 1); assert.ok(body.input[0].content[0].text.endsWith(`\n\n${text}`)); assert.doesNotMatch(JSON.stringify(body), /<\/?[a-z]+>/);
   for await (const _ of translate("Salom", "ru", AbortSignal.timeout(5000))); assert.match(seen.at(-1)!.body.system_instruction, /natural Russian/);

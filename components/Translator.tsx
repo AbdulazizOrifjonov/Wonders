@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Piece } from "@/lib/gloss";
-import { target } from "@/lib/target";
+import { once, target } from "@/lib/target";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { useListen } from "@/lib/useListen";
@@ -26,7 +26,7 @@ export function Translator({ t, locale, max, clear, voice }: { t: Ui; locale: st
   const ear = useListen((heard, done) => { const all = heard.slice(0, max); setText(all); if (done) void run(all); });
   useEffect(() => () => away.current?.abort(), []);
   const run = async (raw: string, into: Lang | null = wish) => {
-    const text = raw.trim(); if (!text) return;
+    const text = once(raw.trim()); if (!text) return;
     const to = target(text, locale as Lang, into), key = `${to} ${text}`, mine = new AbortController(); away.current?.abort(); away.current = mine;
     setTo(to); setCopied(false); setState("busy"); setWhole(kept.current.get(key) ?? ""); if (text !== asked) { setAsked(text); setPieces(null); setOpen(false); }
     const byWord: Promise<Piece[]> = text === asked && pieces ? Promise.resolve(pieces) : post("/api/gloss", { text }, mine.signal).then((r) => r.json());
