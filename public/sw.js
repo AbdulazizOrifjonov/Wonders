@@ -3,7 +3,7 @@
 // into a box of its own while the old one is in use, and the next opening takes it whole: pages of two versions never meet.
 // Whatever goes wrong here ends in an ordinary request to the net.
 const KEEP = "wonders-2", PAGE = "/app/offline.html", FILES = [PAGE, "/app/icon-192.png"];
-const MAIN = ["/", "/home", "/search", "/library", "/journey", "/profile", "/tutor"], REST = 3000; // the phone first finishes opening the app
+const MAIN = ["/", "/home", "/search", "/library", "/battle", "/journey", "/profile", "/tutor"], REST = 3000; // the phone first finishes opening the app
 const NEVER = /^\/(word|api)(\/|$)/; // there are half a million words
 
 const kept = () => caches.open(KEEP), read = async (n) => (await (await kept()).match("/-/" + n))?.text(), write = async (n, v) => (await kept()).put("/-/" + n, new Response(v)), drop = async (n) => (await kept()).delete("/-/" + n);

@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { money } from "@/lib/plans";
 
 /** A number that counts up to its value. The text is written straight to the page, so React renders once. */
 export function Count({ to, className }: { to: number; className?: string }) {
   const box = useRef<HTMLSpanElement>(null), shown = useRef(0);
   useEffect(() => {
     const from = shown.current, start = performance.now();
-    const put = (n: number) => { shown.current = n; if (box.current) box.current.textContent = String(n); };
+    const put = (n: number) => { shown.current = n; if (box.current) box.current.textContent = money(n); };
     if (from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return put(to);
     let frame = requestAnimationFrame(function tick(now) {
       const part = Math.min(1, (now - start) / 900);

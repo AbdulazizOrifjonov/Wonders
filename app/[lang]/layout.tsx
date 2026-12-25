@@ -35,7 +35,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <Snow />
         <aside className="pinned fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card px-[max(.25rem,var(--side))] pb-[var(--down)] lg:inset-y-0 lg:right-auto lg:w-68 lg:flex-col lg:border-t-0 lg:border-r lg:p-5">
           <Link href="/home" className="mb-8 hidden items-center gap-3 px-2 pt-2 text-xl font-bold lg:flex"><Star className="size-10 transition-transform duration-700 hover:rotate-90" />Wonders</Link>
-          <Nav links={[{ href: "/home", label: t.home, icon: "house" }, { href: "/library", label: t.mine, icon: "books" }, { href: "/search", label: t.search, icon: "magnifying-glass" }, { href: "/journey", label: t.journey, icon: "map-trifold" }, { href: "/profile", label: t.profile, icon: "user-circle" }]} />
+          <Nav links={[{ href: "/home", label: t.home, icon: "house" }, { href: "/library", label: t.mine, icon: "books" }, { href: "/search", label: t.search, icon: "magnifying-glass" }, { href: "/battle", label: t.battle, icon: "swords" }, { href: "/journey", label: t.journey, icon: "map-trifold", wide: true }, { href: "/profile", label: t.profile, icon: "user-circle" }]} />
           <TutorLink title={t.tutor} text={t.tutorAsk} />
         </aside>
         <main className="pt-[var(--up)] pb-[calc(6rem+var(--down))] lg:pb-10 lg:pl-68"><div className="mx-auto w-full max-w-[70rem] px-[max(1rem,var(--side))] pt-5 sm:px-[max(2rem,var(--side))] sm:pt-8"><WordHost t={wordTexts(t)} locale={locale}>{children}</WordHost></div></main>

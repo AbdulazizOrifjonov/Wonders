@@ -3,6 +3,7 @@ import { Art } from "@/components/Art";
 import { BattleTile } from "@/components/BattleTile";
 import { Hero } from "@/components/Hero";
 import { Install } from "@/components/Install";
+import { PlanCard } from "@/components/PlanCard";
 import { Star } from "@/components/Star";
 import { Streak } from "@/components/Streak";
 import { Today } from "@/components/Today";
@@ -35,7 +36,9 @@ export default async function Home() {
         { art: "mic", ghost: "VOICE", title: t.heroVoice, text: t.heroVoiceText, button: t.heroVoiceGo, href: "/speaking" }, { art: "picture", ghost: "LOOK", title: t.heroLook, text: t.heroLookText, button: t.heroLookGo, href: "/pictures" },
         { art: "rocket", ghost: "START", title: t.heroTop, text: t.heroTopText, button: t.heroTopGo, href: "/frequent" },
         { art: "crown", ghost: "CROWN", title: t.heroPremium, text: t.heroPremiumText, button: t.heroPremiumGo, href: "/premium" }]} />
-      <BattleTile t={t} className="mt-5" />
+      <PlanCard t={t} className="mt-5" />
+      <BattleTile t={t} className="mt-3 sm:mt-5" />
+      <Link href="/journey" className="tile tap rise mt-3 flex items-center gap-4 p-4 pr-5 sm:mt-5 lg:hidden"><Art name="globe" className="size-18 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{t.journey}</b><span className="mt-0.5 block text-soft">{t.mapCard}</span></span></Link>
       <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-5 lg:grid-cols-4">{cards.map(([href, art, title, sub], i) => (
         <li key={href} className="rise" style={turn(i + 2)}><Link href={href} className="tile tap flex h-44 flex-col overflow-hidden p-4 sm:h-52 sm:p-5"><b className="text-lg leading-tight font-semibold text-balance sm:text-xl">{title}</b><span className="mt-1 text-sm text-soft">{sub}</span><Art name={art} className="-mr-1 mt-auto size-22 self-end sm:size-28" late={i > 1} /></Link></li>))}</ul>
       <ul className="later mt-3 grid gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">{wide.map(([href, art, title, sub], i) => (

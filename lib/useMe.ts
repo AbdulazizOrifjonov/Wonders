@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { cardOf, parse } from "./progress";
-import type { Person } from "./players";
+import type { Person, Ranking } from "./players";
 
 /** Who the learner is for others: the username, the key that proves it (made here, sent only to this site) and the picture, 320 points wide.
     Everything stays on this phone until a username is chosen; from then on the card and the picture are seen by whoever knows the name. */
@@ -43,5 +43,7 @@ export async function battle<T>(what: string, more: object = {}): Promise<T | st
   return lost ?? go();
 }
 export const find = async (user: string): Promise<(Person & { now: number }) | string> => { try { const r = await fetch(`/api/people?u=${encodeURIComponent(user)}`, { cache: "no-store", signal: AbortSignal.timeout(12_000) }), x = await r.json(); return r.ok ? x : String(x?.error ?? "net"); } catch { return "net"; } };
+/** The best players and the learner's own place among them. */
+export const ranking = async (): Promise<Ranking | string> => { try { const r = await fetch(`/api/people?top=${encodeURIComponent(read().user ?? "")}`, { cache: "no-store", signal: AbortSignal.timeout(12_000) }), x = await r.json(); return r.ok ? x : String(x?.error ?? "net"); } catch { return "net"; } };
 /** The address of somebody's picture. */
 export const photoOf = (p: { user: string; photo: number }) => (p.photo ? `/api/people/photo?u=${encodeURIComponent(p.user)}&v=${p.photo}` : null);

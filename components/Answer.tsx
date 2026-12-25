@@ -12,7 +12,7 @@ import { SaveWord } from "./SaveWord";
 import { Speak } from "./Speak";
 
 /** **bold** and lines that start with a bullet; everything else is plain text. */
-function Rich({ text }: { text: string }) {
+export function Rich({ text }: { text: string }) {
   return <div className="space-y-1.5 leading-relaxed">{text.split("\n").filter((l) => l.trim()).map((line, i) => { const point = /^\s*[•-]\s+/.test(line); return (
     <p key={i} className={point ? "flex gap-2.5" : ""}>{point && <span aria-hidden className="mt-[.6em] size-1.5 shrink-0 rounded-full bg-fill dark:bg-sky" />}<span className="min-w-0 break-words">{line.replace(/^\s*[•-]\s+/, "").split(/\*\*(.+?)\*\*/g).map((x, n) => (n % 2 ? <b key={n} className="font-semibold">{x}</b> : x))}</span></p>); })}</div>;
 }

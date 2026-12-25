@@ -1,16 +1,20 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { username } from "./arena.ts";
-import { BADGES, LOOKS, MAX_NAME, type Look } from "./progress.ts";
+import { BADGES, LOOKS, MAX_NAME, type Face, type Look } from "./progress.ts";
+import { FIRST, isFrame, MOST as WORDS, type FrameId } from "./stars.ts";
 import { store, type Store } from "./store.ts";
 
 /** What others see of a learner. The numbers come from the learner's own phone, where everything they do is kept. */
-export type Card = { name: string; look: Look; level: number; xp: number; streak: number; learned: number; answers: number; days: number; games: number; won: number; week: number[]; badges: string[] };
+export type Card = { name: string; look: Face; level: number; xp: number; streak: number; learned: number; answers: number; days: number; games: number; won: number; week: number[]; badges: string[]; /** the estimate of vocabulary from Word Battles, and from how many of them */ words: number; rated: number; /** around the picture */ frame: FrameId | "" };
 export type Person = { user: string; card: Card; /** the number of the picture, 0 without one */ photo: number; seen: number };
 /** `key` is made on the learner's phone and never shown to anybody: whoever has it is the owner of the name. Only its trace is kept here. */
 type Kept = Person & { trace: string; since: number };
+/** One line of the ranking. */
+export type Place = Pick<Person, "user" | "photo"> & { name: string; look: Face; words: number; rated: number; frame: FrameId | ""; at: number };
+export type Ranking = { top: Place[]; /** from 1; 0 for somebody who is not in it */ place: number; all: number };
 export type Call = { id: string; from: Person; count: number; level: string; at: number };
 
-const DAY = 86_400, KEEP = 400 * DAY, CALL = 180_000, FRESH = 45_000;
+const DAY = 86_400, KEEP = 400 * DAY, CALL = 180_000, FRESH = 45_000, BOARD = "board", RANKED = 1_000;
 /** Without a sign for so long, somebody is no longer in the app. */
 export const HERE = 90_000;
 const trace = (key: string) => createHash("sha256").update(key).digest("hex");
@@ -19,7 +23,7 @@ export const goodKey = (key: unknown): key is string => typeof key === "string" 
 
 export function cleanCard(x: any): Card {
   const n = (v: unknown, most = 1e7) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0)), games = n(x?.games);
-  return { name: String(x?.name ?? "").replace(/[\p{C}<>]/gu, "").trim().slice(0, MAX_NAME), look: LOOKS.find((l) => l === x?.look) ?? "person", level: Math.max(1, n(x?.level, 999)), xp: n(x?.xp), streak: n(x?.streak, 9999), learned: n(x?.learned), answers: n(x?.answers), days: n(x?.days, 9999), games, won: Math.min(games, n(x?.won)),
+  return { name: String(x?.name ?? "").replace(/[\p{C}<>]/gu, "").trim().slice(0, MAX_NAME), look: LOOKS.find((l) => l === x?.look) ?? "person", level: Math.max(1, n(x?.level, 999)), xp: n(x?.xp), words: n(x?.words, WORDS) || FIRST, rated: n(x?.rated), frame: isFrame(x?.frame) ? x.frame : "", streak: n(x?.streak, 9999), learned: n(x?.learned), answers: n(x?.answers), days: n(x?.days, 9999), games, won: Math.min(games, n(x?.won)),
     week: Array.from({ length: 7 }, (_, i) => n(x?.week?.[i], 9999)), badges: BADGES.map(([id]) => id as string).filter((id) => Array.isArray(x?.badges) && x.badges.includes(id)) };
 }
 /** Only what everybody may see. */
@@ -43,6 +47,12 @@ export function players(box: Store = store(), clock: () => number = Date.now) {
   const own = async (user: unknown, key: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(key)) return null; const k = await read(name); if (!k || !same(key, k.trace)) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 60_000, beat: k.seen }); return k; };
   /** The name alone, for the many small questions of a battle. */
   const who = async (user: unknown, key: unknown): Promise<string | null> => { const name = username(user), k = name && near.get(name); return k && k.until > clock() && goodKey(key) && same(key, k.trace) ? name : ((await own(user, key))?.user ?? null); };
+  /** Puts somebody at their place in the ranking. Two who arrive in the same moment may push one another out; the next battle of either brings them back. */
+  const rank = async (k: Person, gone?: string | null) => {
+    const all = (await box.get<Place[]>(BOARD)) ?? [], old = all.find((r) => r.user === k.user), { name, look, words, rated, frame } = k.card, row: Place = { user: k.user, photo: k.photo, name, look, words, rated, frame, at: old?.words === words ? old.at : clock() };
+    if (!gone && (rated ? old && JSON.stringify(old) === JSON.stringify(row) : !old)) return;
+    await box.set(BOARD, [...all.filter((r) => r.user !== k.user && r.user !== gone), ...(rated ? [row] : [])].sort((a, b) => b.words - a.words || a.at - b.at).slice(0, RANKED), KEEP);
+  };
   return {
     own, who,
     /** Takes a name, or brings the owner's card and picture up to date. A former name of the same owner becomes free. */
@@ -52,10 +62,12 @@ export function players(box: Store = store(), clock: () => number = Date.now) {
       const now = clock(), photo = ask.photo === undefined ? undefined : cleanPhoto(ask.photo), next: Kept = { user, card: cleanCard(ask.card), photo: photo ? now : ask.photo === null ? 0 : (old?.photo ?? 0), seen: now, trace: trace(key), since: old?.since ?? now };
       if (photo) await box.set(picture(user), photo.toString("base64"), KEEP); else if (ask.photo === null) await box.drop(picture(user));
       await write(next); near.delete(user); if (!old) { const check = await read(user); if (check && !same(key, check.trace)) return "taken"; } // two people took it in the same moment
-      const before = username(ask.before); if (before && before !== user && (await own(before, key))) { await box.drop(at(before)); await box.drop(picture(before)); near.delete(before); }
+      const before = username(ask.before); if (before && before !== user && (await own(before, key))) { await box.drop(at(before)); await box.drop(picture(before)); near.delete(before); await rank(open(next), before); } else await rank(open(next));
       return open(next);
     },
     find: async (user: unknown): Promise<Person | null> => { const name = username(user), k = name && (await read(name)); return k ? open(k) : null; },
+    /** The best, and the place of one learner among all who have played. */
+    async ranking(user: unknown): Promise<Ranking> { const all = (await box.get<Place[]>(BOARD)) ?? [], name = username(user); return { top: all.slice(0, 100), place: all.findIndex((r) => r.user === name) + 1, all: all.length }; },
     photo: async (user: unknown): Promise<Buffer | null> => { const name = username(user), data = name && (await box.get<string>(picture(name))); return data ? Buffer.from(data, "base64") : null; },
     /** "I am here": who calls me? */
     async here(user: unknown, key: unknown): Promise<Call[] | null> {

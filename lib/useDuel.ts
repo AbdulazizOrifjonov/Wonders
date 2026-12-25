@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { state, type State } from "./arena";
-import type { View } from "./duel";
+import type { Said, View } from "./duel";
 import { newer } from "./newer";
 import { battle, setDuel } from "./useMe";
 
@@ -10,10 +10,15 @@ export const playing = { on: false };
 /** How often the server is asked while waiting, before the start, before and after the own answer. Between the answers the phone works the picture out by itself (lib/arena.ts). */
 const EVERY = { waiting: 1_800, refused: 0, lobby: 1_100, ready: 1_500, ask: 900, answered: 450, shown: 900, over: 0 };
 
-export type Duel = { view: View | null; s: State | null; error: string | null; /** the answer that was pressed on the current word */ mine: number | null; /** the time of the server */ now: () => number; act: (what: string, more?: object) => Promise<string | null>; pick: (option: number) => void };
+/** Battles that another page has just been told about: the first picture is there at once. */
+export const met = new Map<string, View>();
+const skew = new Map<string, number>();
+export function meet(v: View) { met.set(v.id, v); skew.set(v.id, v.now - Date.now()); }
+
+export type Duel = { view: View | null; s: State | null; error: string | null; /** the answer that was pressed on the current word */ mine: number | null; /** the time of the server */ now: () => number; act: (what: string, more?: object) => Promise<string | null>; pick: (option: number) => void; /** sends a little picture (lib/arena.ts, SAYS) */ say: (n: number) => void; /** the last ones of the learner and of the other one */ said: [mine: Said | null, theirs: Said | null] };
 export function useDuel(id: string, /** the call was accepted already */ join = false): Duel {
-  const [view, setView] = useState<View | null>(null), [error, setError] = useState<string | null>(null), [, again] = useState(0), [press, setPress] = useState<{ i: number; option: number } | null>(null);
-  const off = useRef({ by: 0, trip: Infinity }), since = useRef({ i: -1, at: 0 }), last = useRef<View | null>(null);
+  const [first] = useState(() => met.get(id) ?? null), [view, setView] = useState<View | null>(first), [mySay, setMySay] = useState<Said | null>(null), [error, setError] = useState<string | null>(null), [, again] = useState(0), [press, setPress] = useState<{ i: number; option: number } | null>(null);
+  const off = useRef({ by: first ? (skew.get(id) ?? 0) : 0, trip: first ? 5_000 : Infinity }), since = useRef({ i: -1, at: 0 }), last = useRef<View | null>(first);
   const now = useCallback(() => Date.now() + off.current.by, []);
   const act = useCallback(async (what: string, more: object = {}) => {
     let from = 0, got: View | string = "gone", to = 0;
@@ -50,5 +55,6 @@ export function useDuel(id: string, /** the call was accepted already */ join = 
     const kept = () => { const v = last.current; return !!v && v.me !== null && !!v.sides[v.me]?.picks.some((p) => p[0] === i); };
     const send = async (left: number) => { const error = await act("pick", { word: i, option, took }); if ((error === "net" || !error) && !kept() && left) setTimeout(() => void send(left - 1), 300); }; void send(3); // until the server has it
   };
-  return { view, s, error, mine, now, act, pick };
+  const say = (n: number) => { setMySay([n, now()]); void battle("say", { id, n }); };
+  return { view, s, error, mine, now, act, pick, say, said: [mySay, view?.said ?? null] };
 }

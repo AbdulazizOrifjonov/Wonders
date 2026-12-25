@@ -12,9 +12,11 @@ export type State = { phase: Phase; /** the word, from 0 */ i: number; /** when 
 export const MIN = 5, MAX = 100, COUNTS = [10, 20, 30, 50, 100] as const, LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 /** Milliseconds. LIMIT: for one word. GRACE: after the first right answer, so that a slow connection never decides who was first. SHOWN: the right answer is looked at. READY: 3, 2, 1. WAIT: then the game begins by itself. */
 export const LIMIT = 10_000, GRACE = 1_200, SHOWN = 1_700, READY = 3_600, WAIT = 15_000;
-/** So many words in a row without an answer while the other one plays on: that person has gone. */
-const AWAY = 5;
+/** So many words in a row without an answer, and so long in all: that person has gone. Against somebody very quick five words pass in a few seconds, and a slower player is still there. */
+const AWAY = 5, SILENT = 24_000;
 
+/** The little pictures that two players send each other; they lie in public/emoji. */
+export const SAYS = ["👋", "👍", "🔥", "💪", "❤️", "⚡", "😴", "🤝"] as const;
 export const cleanCount = (n: unknown) => Math.min(MAX, Math.max(MIN, Math.round(Number(n)) || 30));
 export const cleanLevel = (l: unknown): string => LEVELS.find((x) => x === l) ?? "mix";
 
@@ -29,7 +31,7 @@ export function state(count: number, host: Side, guest: Side | null, now: number
   if (!guest) return left <= now ? { ...s, phase: "refused", gone: 0 } : s;
   const from = begins(host, guest); if (left <= Math.min(now, from)) return end(leaver);
   if (now < from) return { ...s, phase: now < from - READY ? "lobby" : "ready", until: now < from - READY ? from - READY : from, opens: from };
-  const by = [new Map(host.picks.map((p) => [p[0], p])), new Map(guest.picks.map((p) => [p[0], p]))], quiet = [0, 0];
+  const by = [new Map(host.picks.map((p) => [p[0], p])), new Map(guest.picks.map((p) => [p[0], p]))], quiet = [0, 0], still = [0, 0];
   for (let i = 0, opens = from; i < count; i++) {
     const a = by[0].get(i), b = by[1].get(i), hit = [a, b].filter((p) => p?.[2]).map((p) => p![4]);
     const closes = Math.min(opens + LIMIT, a && b ? Math.max(a[4], b[4]) : hit.length ? hit[0] + GRACE : Infinity);
@@ -37,9 +39,9 @@ export function state(count: number, host: Side, guest: Side | null, now: number
     if (now < closes) return { ...s, i, opens, phase: "ask", until: closes };
     const first: Who | null = a?.[2] && b?.[2] ? (a[3] !== b[3] ? (a[3] < b[3] ? 0 : 1) : a[4] <= b[4] ? 0 : 1) : a?.[2] ? 0 : b?.[2] ? 1 : null;
     s.firsts.push(first); if (first !== null) s.score[first]++; if (a?.[2]) s.right[0]++; if (b?.[2]) s.right[1]++;
-    quiet[0] = a ? 0 : quiet[0] + 1; quiet[1] = b ? 0 : quiet[1] + 1;
+    [a, b].forEach((p, k) => { quiet[k] = p ? 0 : quiet[k] + 1; still[k] = p ? 0 : still[k] + closes - opens; }); const away = quiet.map((n, k) => n >= AWAY && still[k] >= SILENT);
     if (now < closes + SHOWN) return { ...s, i, opens, phase: "shown", until: closes + SHOWN };
-    if (quiet[0] >= AWAY || quiet[1] >= AWAY) return end(quiet[0] >= AWAY && quiet[1] >= AWAY ? null : quiet[0] >= AWAY ? 0 : 1);
+    if (away[0] || away[1]) return end(away[0] && away[1] ? null : away[0] ? 0 : 1);
     opens = closes + SHOWN;
   }
   return end(null);
@@ -63,7 +65,7 @@ export function both<T extends Side>(a: T | null | undefined, b: T | null | unde
 
 /** A username, as in Instagram or Telegram: small Latin letters, digits, "_" and "."; null when it cannot be one. */
 export const MIN_NAME = 4, MAX_USER = 20;
-const TAKEN = /^(wonders|admin|administrator|support|yordam|help|official|moderator|root|system|null|undefined)$/;
+const TAKEN = /^(wonders|wonders[_.]?bot|admin|administrator|support|yordam|help|official|moderator|root|system|null|undefined)$/;
 export const plain = (name: string) => name.trim().replace(/^@+/, "").toLowerCase();
 export function username(name: unknown): string | null {
   const n = typeof name === "string" ? plain(name) : "";

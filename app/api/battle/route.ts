@@ -1,5 +1,6 @@
 import { levelWords } from "@/lib/dictionary";
-import { duels } from "@/lib/duel";
+import { cleanCount, cleanLevel } from "@/lib/arena";
+import { draw, duels } from "@/lib/duel";
 import { daily, visitor } from "@/lib/limit";
 import { open, players } from "@/lib/players";
 
@@ -11,16 +12,18 @@ export async function POST(request: Request) {
   const a = await request.json().catch(() => null); if (!a || typeof a !== "object") return no("ask");
   try {
     if (a.do === "here") { const all = await players().here(a.user, a.key); return all ? Response.json({ calls: all }, LIVE) : no("who", 401); }
-    const game = duels(words), small = ["look", "start", "pick", "leave"].includes(a.do), user = small ? await players().who(a.user, a.key) : null; // a link may be opened before one has a name
+    if (a.do === "bot") return calls(visitor(request)) ? Response.json(draw(words, cleanLevel(a.level), cleanCount(a.count)), LIVE) : no("many", 429); // a battle with the robot is played on the phone alone
+    const game = duels(words), small = ["look", "start", "pick", "leave", "say"].includes(a.do), user = small ? await players().who(a.user, a.key) : null; // a link may be opened before one has a name
     if (a.do === "look") { const v = await game.look(a.id, user ?? undefined, !!a.full, a.memo); return v ? Response.json(v, LIVE) : no("gone", 404); }
     if (small) {
       if (!user) return no("who", 401);
+      if (a.do === "say") return (await game.say(a.id, user, a.n)) ? Response.json({ said: true }, LIVE) : no("gone", 404);
       const v = a.do === "start" ? await game.start(a.id, user, a.memo) : a.do === "pick" ? await game.pick(a.id, user, a.word, a.option, a.took, a.memo) : await game.leave(a.id, user, a.memo);
       return v ? Response.json(v, LIVE) : no("gone", 404);
     }
     const me = await players().own(a.user, a.key); if (!me) return no("who", 401);
-    if (a.do === "make" && !calls(visitor(request))) return no("many", 429);
-    const v = a.do === "make" ? await game.make(open(me), a.to, a.count, a.level) : a.do === "yes" || a.do === "no" ? await game.reply(a.id, open(me), a.do === "yes", a.memo) : "ask";
+    if ((a.do === "make" || (a.do === "seek" && !a.id)) && !calls(visitor(request))) return no("many", 429);
+    const v = a.do === "make" ? await game.make(open(me), a.to, a.count, a.level) : a.do === "seek" ? await game.seek(open(me), a.id, a.count, a.level, a.memo) : a.do === "yes" || a.do === "no" ? await game.reply(a.id, open(me), a.do === "yes", a.memo) : "ask";
     return !v ? no("gone", 404) : typeof v === "string" ? no(v, v === "nobody" ? 404 : 409) : Response.json(v, LIVE);
   } catch (e) { console.error(e); return no("store", 503); }
 }

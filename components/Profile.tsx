@@ -22,13 +22,13 @@ import { UserName } from "./UserName";
 
 const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 
-export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "uz" | "ru" | "en" }) {
+export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey: string; t: Ui; locale: "uz" | "ru" | "en" }) {
   const p = useProgress(), now = useNow(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
   const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
   const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), rank = standing(p);
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
-  const rows: [string, string, string, string?][] = [["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  const rows: [string, string, string, string?][] = [["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
   return (
     <div className="mx-auto max-w-3xl">
       <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>
@@ -58,7 +58,7 @@ export function Profile({ stops, t, locale }: { stops: Stop[]; t: Ui; locale: "u
                 <span className={`grow-y w-6 max-w-[70%] rounded-t-[4px] transition-colors ${i === 6 ? "bg-fill dark:bg-sky" : "bg-[#7fa9ee] group-hover:bg-fill dark:bg-[#3c66b8]"}`} style={{ height: d.count ? `max(4px, ${(d.count / top) * 88}%)` : 0, "--i": i } as React.CSSProperties} /></li>))}</ul>
           </div>
           <ul aria-hidden className="mt-2 grid grid-cols-7 text-center text-xs text-soft sm:text-sm">{days.map((d, i) => <li key={d.at} className={i === 6 ? "font-semibold text-ink" : ""}>{DAYS[locale][new Date(d.at).getDay()]}</li>)}</ul>
-          <fieldset className="mt-5"><legend className="mb-2 text-sm text-soft">{t.goal}</legend><div className="flex gap-2">{GOALS.map((g) => <button key={g} type="button" aria-pressed={p.goal === g} onClick={() => update((x) => ({ ...x, goal: g }))} className="chip flex-1 justify-center px-0">{g}</button>)}</div></fieldset>
+          <fieldset className="mt-5"><legend className="mb-2 text-sm text-soft">{t.goal}</legend><div className="flex gap-2">{[...new Set([...GOALS, p.goal])].sort((a, b) => a - b).map((g) => <button key={g} type="button" aria-pressed={p.goal === g} onClick={() => update((x) => ({ ...x, goal: g }))} className="chip flex-1 justify-center px-0">{g}</button>)}</div><Link href="/start" className="mt-3 flex min-h-10 w-fit items-center gap-1.5 font-semibold text-blue"><Icon name="calendar-check" className="size-5" />{p.plan ? t.planEdit : t.planGo}</Link></fieldset>
         </section>
         <section className="tile rise p-5 sm:p-6" style={turn(7)}>
           <h2 className="font-semibold">{t.byLevelLearned}</h2>

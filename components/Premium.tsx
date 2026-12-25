@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { dated } from "@/lib/day";
 import type { ModelName } from "@/lib/models";
 import { active, cost, ends, money, OPEN, PLANS, type PlanId } from "@/lib/plans";
 import type { Ui } from "@/lib/ui";
@@ -15,7 +16,8 @@ import { Sheet } from "./Sheet";
 
 /** Sparkles of the sky: left %, top %, size, layer. Near ones are bigger and follow the pointer further. */
 const SKY = [[5, 47, 40, 1], [13, 21, 46, 1], [25, 17, 16, 0], [13, 43, 15, 0], [34, 19, 28, 0], [26, 57, 28, 1], [6, 71, 17, 0], [15, 70, 16, 0], [31, 79, 15, 0], [18, 94, 16, 0], [58, 6, 44, 1], [66, 19, 15, 0], [68, 37, 15, 0], [88, 9, 16, 0], [83, 21, 18, 0], [92, 41, 60, 1], [77, 62, 32, 1], [68, 61, 15, 0], [97, 62, 9, 0], [88, 80, 28, 1], [74, 84, 26, 1], [9, 3, 18, 0], [44, 93, 20, 0], [57, 96, 12, 0], [40, 40, 11, 0], [61, 50, 11, 0]];
-export const day = (at: number) => { const d = new Date(at), two = (n: number) => String(n).padStart(2, "0"); return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`; };
+export const day = dated;
+type Gain = "offline" | "noAds" | "words" | "groups" | "topics" | "ai" | "scan" | "system" | "play" | "tutor";
 
 export function Premium({ t, back, close }: { t: Ui; back: string; close: string }) {
   const { premium } = useProgress(), router = useRouter(), now = useNow(), on = active(premium, now) ? premium : null;
@@ -23,7 +25,7 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
   const layers = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const names = { month: t.planMonth, half: t.planHalf, year: t.planYear }, plan = picked ?? on?.plan ?? "year", at = PLANS.findIndex((p) => p.id === plan), chosen = PLANS[at], until = ends(now, chosen.months);
   const bot = useBot();
-  const gains: [ModelName, string][] = [["star", t.incNoAds], [bot, t.incTutor], ["camera", t.incScan], ["voice", t.incVoice], ["book", t.incWords], ["cards", t.incPractice], ["talk", t.incTranslate], ["mic", t.incSpeak], ["trophy", t.incStats], ["person", t.incLook]];
+  const gains: [ModelName, Gain, string | null][] = [[bot, "tutor", "/tutor"], ["battle", "play", "/battle"], ["book", "words", "/search"], ["talk", "ai", "/translate"], ["camera", "scan", "/library/scan"], ["cards", "topics", "/topics"], ["folder", "groups", "/library"], ["rocket", "offline", null], ["star", "noAds", null], ["gear", "system", "/settings"]], [seen, setSeen] = useState<Gain | null>(null), [more, setMore] = useState(false), shown = gains.find((g) => g[1] === seen);
   const row = "flex items-baseline justify-between gap-4 py-3";
   return (
     <div className="cover absolute inset-x-0 top-0 z-40 min-h-dvh overflow-x-clip text-white"
@@ -51,8 +53,9 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
             </label>); })}</fieldset>
 
         <h2 className="mt-8 mb-3 px-1 text-sm font-semibold tracking-wide text-white/75 uppercase">{t.included}</h2>
-        <ul className="later rounded-3xl border border-white/20 bg-[#0c379a]/90 px-5 sm:px-6">{gains.map(([art, text]) => (
-          <li key={art} className="group flex min-h-18 items-center gap-4 border-white/15 text-lg not-last:border-b"><Art name={art} className="size-13 shrink-0" late />{text}</li>))}</ul>
+        <p className="-mt-2 mb-3 px-1 text-sm text-white/75">{t.incTap}</p>
+        <ul className="later rounded-3xl border border-white/20 bg-[#0c379a]/90 px-5 sm:px-6">{gains.map(([art, id]) => (
+          <li key={id} className="border-white/15 not-last:border-b"><button type="button" onClick={() => { setSeen(id); setMore(true); }} className="flex min-h-18 w-full items-center gap-4 text-left text-lg transition-transform active:scale-[.98]"><Art name={art} className="size-13 shrink-0" late /><span className="min-w-0 flex-1">{t[`gain_${id}`]}</span><Icon name="caret-right" className="size-5 text-white/60" /></button></li>))}</ul>
 
         <div className="sticky bottom-0 -mx-1 mt-2 bg-linear-to-t from-[#061a4d] from-72% to-transparent px-1 pt-10 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={() => { setDone(OPEN); setOpen(true); }} className="btn shine relative min-h-16 w-full overflow-hidden border-[#0b3a9c] bg-[#3f8bff] text-xl shadow-[0_18px_40px_-12px_#020b2bcc] hover:bg-[#5598ff]">{t.choose}</button>
@@ -60,6 +63,7 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
         </div>
       </div>
 
+      <Sheet open={more} onClose={() => setMore(false)} title={seen ? t[`gain_${seen}`] : t.included} close={close}>{shown && <div className="text-center"><Art name={shown[0]} className="pop mx-auto size-44" /><p className="mt-4 text-lg text-balance">{t[`gain_${shown[1]}Text`]}</p>{OPEN && <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-tint px-4 py-1.5 font-semibold text-blue"><Icon name="check" className="size-4" />{t.premiumAlready}</p>}{shown[2] && <Link href={shown[2]} className="btn mt-5 min-h-13 w-full text-lg">{t.tryIt}<Icon name="arrow-right" className="size-5" /></Link>}</div>}</Sheet>
       <Sheet open={open} onClose={() => setOpen(false)} title={done ? t.premiumTitle : t.checkout} close={close}>
         {done ? <div className="relative overflow-hidden pb-2 text-center" role="status">
           <span className="relative mx-auto block size-52">{Array.from({ length: 14 }, (_, i) => <svg key={i} viewBox="0 0 20 20" aria-hidden className="burst size-6 fill-fill dark:fill-sky" style={{ "--a": `${(i * 360) / 14}deg` } as React.CSSProperties}><path d="M10 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" /></svg>)}<Art name="crown" className="pop relative size-52" /></span>

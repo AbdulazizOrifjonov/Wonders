@@ -1,19 +1,24 @@
+import { DAY, dayKey, daysBack } from "./day.ts";
+import { cleanPlan, type Plan } from "./plan.ts";
 import { PLANS, type Premium } from "./plans.ts";
 import { dueCards, review, type Card } from "./practice.ts";
+import { cleanArena, played, start, type Arena, type FrameId, type How } from "./stars.ts";
+export { dayKey };
 
 export type Saved = { word: string; uz: string; ru: string };
 export type Group = { name: string; words: Saved[] };
 /** The 3D figures a learner can choose from; the names are models in lib/models.ts. */
 export const LOOKS = ["person", "personDoppi", "personGlasses", "personGirl", "personBun", "personScarf"] as const;
 export type Look = (typeof LOOKS)[number];
-/** One battle that is over: with whom, and how many words each of the two took. */
-export type Fight = { id: string; user: string; name: string; look: Look; photo: number; mine: number; theirs: number; won: boolean; at: number };
+/** The robot is no learner: it plays when nobody else is there. */
+export type Face = Look | "robot";
+/** One battle that is over: with whom, how many words each of the two took, and what it brought. */
+export type Fight = { id: string; user: string; name: string; look: Face; photo: number; mine: number; theirs: number; won: boolean; at: number; how?: How; stars?: number; /** the size of vocabulary before and after */ from?: number; to?: number; /** words answered rightly, and all of them */ right?: number; count?: number };
 /** `days` counts the answers given on each day, `recent` keeps the last searches, `goal` is answers a day. */
-export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look; /** the last battles, and how many there were */ fights: Fight[]; games: number; won: number };
+export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look; /** the last battles, and how many there were */ fights: Fight[]; games: number; won: number; /** stars, the estimate of vocabulary and the tasks of Word Battle */ arena: Arena; /** from the questions at the start */ plan: Plan | null; /** usernames */ friends: string[] };
 export const MAX_NAME = 24;
 export const GOALS = [10, 20, 30, 50];
-export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person", fights: [], games: 0, won: 0 };
-const DAY = 86_400_000;
+export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person", fights: [], games: 0, won: 0, arena: start, plan: null, friends: [] };
 
 /** The words missed in a battle were kept in a group named "Battle" until the game got its own name. */
 function renamed(groups: Group[]): Group[] {
@@ -35,12 +40,13 @@ export function parse(raw: string | null): Progress {
     groups: renamed(list(data?.groups).filter((g) => typeof g?.name === "string" && g.name).map((g) => ({ name: g.name, words: words(g.words) }))),
     days: Object.fromEntries(days.filter(([d, n]) => /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(n))) as Record<string, number>,
     recent: list(data?.recent).filter((r) => typeof r === "string"),
-    goal: GOALS.includes(data?.goal) ? data.goal : empty.goal,
+    goal: Number.isInteger(data?.goal) && data.goal >= 5 && data.goal <= 100 ? data.goal : empty.goal,
     premium: PLANS.some((x) => x.id === data?.premium?.plan) && Number.isFinite(data.premium.until) ? { plan: data.premium.plan, until: data.premium.until } : null,
     name: typeof data?.name === "string" ? data.name.slice(0, MAX_NAME) : "",
     look: LOOKS.includes(data?.look) ? data.look : empty.look,
-    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: LOOKS.includes(f.look) ? f.look : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at })),
+    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: f.look === "robot" || LOOKS.includes(f.look) ? f.look : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
     games: Math.max(0, Number(data?.games) || 0), won: Math.max(0, Number(data?.won) || 0),
+    arena: cleanArena(data?.arena), plan: cleanPlan(data?.plan), friends: [...new Set(list(data?.friends).filter((f) => typeof f === "string" && /^[a-z][a-z0-9_.]{3,19}$/.test(f)))].slice(0, 100) as string[],
   };
 }
 
@@ -67,13 +73,6 @@ export const remember = (p: Progress, query: string): Progress => {
   const q = query.trim();
   return q ? { ...p, recent: [q, ...p.recent.filter((r) => r !== q)].slice(0, 12) } : p;
 };
-
-/** The day on the learner's own clock, so an evening answer is never counted for tomorrow. */
-export function dayKey(now: number): string {
-  const d = new Date(now), two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
-const daysBack = (now: number, back: number) => { const d = new Date(now); d.setHours(12, 0, 0, 0); return d.getTime() - back * DAY; };
 
 export function answer(p: Progress, word: string, right: boolean, now: number): Progress {
   const card = review(p.cards.find((c) => c.id === word) ?? { id: word, box: 0, due: now }, right, now);
@@ -113,12 +112,16 @@ export function longest(p: Progress, now: number): number {
   return best;
 }
 
-/** A battle that is over counts once, however often its page is opened; its words count as answers. */
-export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean }[]): Progress {
+/** A battle that is over counts once, however often its page is opened; its words count as answers. `level`: how hard its words were. */
+export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean }[], level = "mix"): Progress {
   if (p.fights.some((f) => f.id === fight.id)) return p;
   const next = words.reduce((q, w) => answer(q, w.word, w.right, fight.at), p);
-  return { ...next, fights: [fight, ...p.fights].slice(0, 20), games: p.games + 1, won: p.won + Number(fight.won) };
+  const right = words.filter((w) => w.right).length, { arena, stars } = played(p.arena, { won: fight.won ? 1 : fight.mine === fight.theirs ? 0.5 : 0, right, count: words.length, level, how: fight.how ?? "friend", at: fight.at });
+  return { ...next, fights: [{ ...fight, stars, from: p.arena.words, to: arena.words, right, count: words.length }, ...p.fights].slice(0, 20), games: p.games + 1, won: p.won + Number(fight.won), arena };
 }
+
+/** Somebody becomes a friend, or is no longer one. The list stays on this phone. */
+export const befriend = (p: Progress, user: string): Progress => ({ ...p, friends: p.friends.includes(user) ? p.friends.filter((f) => f !== user) : [user, ...p.friends].slice(0, 100) });
 
 /** The level of a learner: answers, learned words and won battles bring points, and every level needs a hundred more than the one before. */
 export const TITLES = 6;
@@ -130,4 +133,4 @@ export function standing(p: Progress): { level: number; xp: number; from: number
 /** 0 to 5: a beginner, ..., a legend. */
 export const titleOf = (level: number) => [3, 6, 10, 15, 22].filter((n) => level >= n).length;
 /** What others see (lib/players.ts), worked out on the learner's own phone. */
-export const cardOf = (p: Progress, now: number) => { const s = standing(p); return { name: p.name.trim(), look: p.look, level: s.level, xp: s.xp, streak: streak(p, now), learned: p.cards.filter((c) => c.box > 0).length, answers: Object.values(p.days).reduce((a, b) => a + b, 0), days: Object.values(p.days).filter((n) => n > 0).length, games: p.games, won: p.won, week: week(p, now).map((d) => d.count), badges: badges(p, now).filter((b) => b.done).map((b) => b.id as string) }; };
+export const cardOf = (p: Progress, now: number) => { const s = standing(p); return { name: p.name.trim(), look: p.look, level: s.level, xp: s.xp, streak: streak(p, now), learned: p.cards.filter((c) => c.box > 0).length, answers: Object.values(p.days).reduce((a, b) => a + b, 0), days: Object.values(p.days).filter((n) => n > 0).length, games: p.games, won: p.won, week: week(p, now).map((d) => d.count), words: p.arena.words, rated: p.arena.rated, frame: p.arena.frame as FrameId | "", badges: badges(p, now).filter((b) => b.done).map((b) => b.id as string) }; };

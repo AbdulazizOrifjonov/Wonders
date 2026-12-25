@@ -6,7 +6,8 @@ const no = (error: string, status: number) => Response.json({ error }, { status,
 /** The card of a learner by username. */
 export async function GET(request: Request) {
   if (!looks(visitor(request))) return no("many", 429);
-  try { const found = await players().find(new URL(request.url).searchParams.get("u")); return found ? Response.json({ ...found, now: Date.now() }, LIVE) : no("nobody", 404); } catch (e) { console.error(e); return no("store", 503); }
+  const ask = new URL(request.url).searchParams;
+  try { if (ask.has("top")) return Response.json(await players().ranking(ask.get("top")), LIVE); const found = await players().find(ask.get("u")); return found ? Response.json({ ...found, now: Date.now() }, LIVE) : no("nobody", 404); } catch (e) { console.error(e); return no("store", 503); }
 }
 /** Takes a username or brings its card up to date. */
 export async function POST(request: Request) {

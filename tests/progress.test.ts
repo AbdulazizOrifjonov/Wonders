@@ -7,7 +7,7 @@ import { ui } from "../lib/ui.ts";
 test("damaged storage never breaks the page or loses good words", () => {
   for (const raw of [null, "", "{", "null", "[]", "7", '{"saved":5}']) assert.deepEqual(parse(raw), empty, String(raw));
   assert.deepEqual(parse('{"saved":[null,{"word":"book","uz":"kitob"}],"cards":[{"id":"a"}],"missed":[1,"b"]}'), { ...empty, saved: [{ word: "book", uz: "kitob", ru: "" }], missed: ["b"] });
-  assert.deepEqual(parse('{"days":{"2026-12-23":4,"x":1,"2026-12-22":"a"},"goal":7,"recent":[1,"book"],"groups":[{"name":""},{"name":"IELTS","words":[null]}]}'), { ...empty, days: { "2026-12-23": 4 }, recent: ["book"], groups: [{ name: "IELTS", words: [] }] });
+  assert.deepEqual(parse('{"days":{"2026-12-23":4,"x":1,"2026-12-22":"a"},"goal":3,"recent":[1,"book"],"groups":[{"name":""},{"name":"IELTS","words":[null]}]}'), { ...empty, days: { "2026-12-23": 4 }, recent: ["book"], groups: [{ name: "IELTS", words: [] }] });
 });
 test("saving twice removes the word", () => {
   const w = { word: "book", uz: "kitob", ru: "книга" };

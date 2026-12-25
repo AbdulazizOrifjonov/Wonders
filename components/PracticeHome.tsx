@@ -10,7 +10,7 @@ import { Practice, type PracticeWord } from "./Practice";
 
 const levels = new Map<string, [word: string, uz: string, ru: string][]>();
 /** The words of a level; undefined while they are on their way. */
-function useLevel(level: string | null) {
+export function useLevel(level: string | null) {
   const [, again] = useState(0);
   useEffect(() => { let gone = false; if (level && !levels.has(level)) fetch(`/api/level/${level}`).then((r) => (r.ok ? r.json() : [])).catch(() => []).then((words) => { levels.set(level, words); if (!gone) again((n) => n + 1); }); return () => { gone = true; }; }, [level]);
   return level ? levels.get(level) : undefined;

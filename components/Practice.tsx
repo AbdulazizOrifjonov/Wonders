@@ -45,7 +45,7 @@ export function Practice({ pool, set, group, mix, others, locale, t, play }: { p
 }
 
 /** Close button and the bar that grows with every answer. */
-function Top({ share, count, t, leave }: { share: number; count: string; t: Ui; leave: () => void }) {
+export function Top({ share, count, t, leave }: { share: number; count: string; t: Ui; leave: () => void }) {
   return <div className="mb-7 flex items-center gap-4"><button type="button" aria-label={t.close} onClick={leave} className="round bg-card"><Icon name="x" className="size-5" /></button><span className="h-3 flex-1 overflow-hidden rounded-full bg-tint"><span className="block h-full origin-left rounded-full bg-fill transition-transform duration-700 ease-out dark:bg-sky" style={{ transform: `scaleX(${share})` }} /></span><span className="text-soft">{count}</span></div>;
 }
 
