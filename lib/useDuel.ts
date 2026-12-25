@@ -41,7 +41,7 @@ export function useDuel(id: string, /** the call was accepted already */ join = 
   }, [wait, phase, known, act, error]);
   useEffect(() => { if (phase === "over") void act("look", { full: true }); }, [phase, act]);
   const on = phase === "ready" || phase === "ask" || phase === "shown", me = view?.me ?? null;
-  useEffect(() => { playing.on = on || phase === "lobby"; if (me === null) return; if (on) setDuel(id); else if (phase === "over" || phase === "refused") setDuel(null); return () => { playing.on = false; }; }, [on, phase, id, me]);
+  useEffect(() => { if (me === null) return; playing.on = on || phase === "lobby"; if (on) setDuel(id); else if (phase === "over" || phase === "refused") setDuel(null); return () => { playing.on = false; }; }, [on, phase, id, me]);
   // A call that nobody has answered ends with its page.
   const waits = useRef(false); useEffect(() => { waits.current = phase === "waiting" && me === 0; }, [phase, me]);
   useEffect(() => { let here = true; const t = setTimeout(() => { here = false; }, 400); return () => { clearTimeout(t); if (!here && waits.current) void battle("leave", { id }); }; }, [id]);

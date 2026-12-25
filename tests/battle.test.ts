@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import { LIMIT, READY, SHOWN, state } from "../lib/arena.ts";
 import { levelWords } from "../lib/dictionary.ts";
 import { draw, duels, type View } from "../lib/duel.ts";
+import { listen, LOST, pause } from "../lib/ring.ts";
 import { newer } from "../lib/newer.ts";
 import { cleanCard, cleanPhoto, HERE, players } from "../lib/players.ts";
+import { parse } from "../lib/progress.ts";
 import { memory, redis, type Store } from "../lib/store.ts";
 import { norm } from "../lib/text.ts";
 
@@ -81,4 +84,30 @@ test("a store that shows old things for a while loses no answer and turns no pho
   }
   assert.ok(old > 200, `old answers were met: ${old}`); for (const v of seen) assert.deepEqual(state(N, v.sides[0], v.sides[1], time.now).score, [N, 0]);
   assert.ok(!Buffer.from(made.memo, "base64url").toString("latin1").includes("picks"), "nobody can read the note, so it tells no right answer"); time.now += 10_000; assert.ok(await game.look(id, names[0], true, made.memo.slice(0, -2) + "xx"), "a forged note is passed over");
+});
+
+test("asking for calls goes on after a question that never got its answer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 }); const run = async (ms: number) => { for (let i = 0; i < ms; i += 100) { t.mock.timers.tick(100); for (let k = 0; k < 6; k++) await Promise.resolve(); } };
+  let asked = 0, dead = true, away = false; const ear = listen(() => { asked++; return dead ? new Promise(() => {}) : Promise.resolve(); }, () => away);
+  ear.later(500); await run(600); assert.equal(asked, 1); await run(LOST + 4_000); assert.equal(asked, 2, "the lost question is given up"); dead = false; await run(LOST + 4_100); const before = asked;
+  await run(20_000); assert.ok(asked - before >= 4 && asked - before <= 6, `every four seconds while the app is used: ${asked - before}`);
+  away = true; await run(30_000); const hidden = asked; await run(30_000); assert.equal(asked, hidden, "a hidden page is silent"); away = false; ear.touch(); await run(200); assert.equal(asked, hidden + 1, "and asks at once when it is seen again");
+  await run(1_200_000); const slow = asked; await run(60_000); assert.ok(asked - slow <= 4, `an app that only lies open asks seldom: ${asked - slow}`); ear.touch(); await run(200); assert.equal(asked, slow + (asked - slow)); const now = asked; await run(12_100); assert.ok(asked - now >= 2, "a touch makes it quick again");
+  ear.stop(); const end = asked; await run(60_000); assert.equal(asked, end); assert.deepEqual([pause(0), pause(200_000), pause(2_000_000)], [4_000, 10_000, 20_000]);
+});
+test("the one who calls sees whether it rings, and a friend who comes later hears it too", async () => {
+  const { people, game, time } = world(), ali = await people.claim({ user: "ali_01", key: K("a"), card: { name: "Ali" } }); await people.claim({ user: "vali_01", key: K("b"), card: { name: "Vali" } }); assert.ok(typeof ali === "object");
+  time.now += 600_000; const made = await game.make(ali, "vali_01", 10, "A1") as View, look = async () => (await game.look(made.id, "ali_01", false))!.friend!;
+  const first = await look(); assert.equal(first.rang, false); assert.ok(time.now - first.seen > HERE, "the friend is away");
+  for (let i = 0; i < 300; i++) { time.now += 1_800; await look(); } // nine minutes: longer than a call lives
+  const calls = (await people.here("vali_01", K("b")))!; assert.deepEqual(calls.map((c) => [c.id, c.from.user]), [[made.id, "ali_01"]], "it still rings when the friend opens the app"); const after = await look(); assert.equal(after.rang, true); assert.ok(time.now - after.seen < HERE);
+  assert.equal((await game.look(made.id, "vali_01", false))!.friend, undefined); await game.leave(made.id, "ali_01"); time.now += 120_000; await game.look(made.id, "ali_01", false); assert.equal((await people.here("vali_01", K("b")))!.length, 0, "a call taken back does not come again");
+});
+test("the game is called Word Battle everywhere, and its old group of words follows", () => {
+  const text = readFileSync("lib/ui.ts", "utf8"), shown = [...text.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]); for (const x of shown) assert.ok(!/баттл/i.test(x) && !/(?<!Word )battle/i.test(x), x);
+  const w = (word: string) => ({ word, uz: "a", ru: "б" }), p = parse(JSON.stringify({ groups: [{ name: "Uy", words: [w("home")] }, { name: "Battle", words: [w("cat")] }, { name: "Баттл", words: [w("dog"), w("cat")] }] }));
+  assert.deepEqual(p.groups.map((g) => [g.name, g.words.map((x) => x.word)]), [["Uy", ["home"]], ["Word Battle", ["cat", "dog"]]]); assert.deepEqual(parse(JSON.stringify(p)).groups, p.groups);
+});
+test("a page over the whole window stands in the middle, and a call comes from above", () => {
+  const css = readFileSync("app/globals.css", "utf8"); assert.match(css, /body:has\(\.cover\) \{[^\n]*main \{ padding-left: 0; \}/); assert.match(css, /call-in/); const box = readFileSync("components/Calls.tsx", "utf8"); for (const x of ["Avatar", "nameOf(call.from)", "@{call.from.user}", "t.joinGo", "t.refuse"]) assert.ok(box.includes(x), x);
 });

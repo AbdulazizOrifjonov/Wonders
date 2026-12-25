@@ -34,7 +34,7 @@ export function cleanPhoto(data: unknown): Buffer | null {
 }
 
 /** Whoever plays asks once a second, so the trace of a key is remembered for a minute instead of being read each time. */
-const lately = new WeakMap<Store, Map<string, { trace: string; until: number; beat: number }>>();
+const lately = new WeakMap<Store, Map<string, { trace: string; until: number; beat: number }>>(), rang = new Set<string>();
 export function players(box: Store = store(), clock: () => number = Date.now) {
   const near = lately.get(box) ?? lately.set(box, new Map()).get(box)!;
   const at = (user: string) => `person:${user}`, inbox = (user: string) => `calls:${user}`, picture = (user: string) => `photo:${user}`;
@@ -61,8 +61,12 @@ export function players(box: Store = store(), clock: () => number = Date.now) {
     async here(user: unknown, key: unknown): Promise<Call[] | null> {
       const name = await who(user, key), now = clock(); if (!name) return null; const k = near.get(name);
       if (!k || now - k.beat > FRESH) { const me = await own(user, key); if (!me) return null; if (now - me.seen > FRESH) { await write({ ...me, seen: now }); near.get(name)!.beat = now; } }
-      return ((await box.get<Call[]>(inbox(name))) ?? []).filter((c) => now - c.at < CALL);
+      const all = ((await box.get<Call[]>(inbox(name))) ?? []).filter((c) => now - c.at < CALL);
+      for (const c of all) if (!rang.has(c.id)) { if (rang.size > 5_000) rang.clear(); rang.add(c.id); await box.set(`rang:${c.id}`, now, CALL * 5 / 1000); } // the one who calls is told that it rings
+      return all;
     },
+    /** Whether a call has reached the phone of the friend. */
+    rang: async (id: string) => !!(await box.get(`rang:${id}`)),
     async call(to: string, call: Call) { const old = ((await box.get<Call[]>(inbox(to))) ?? []).filter((c) => clock() - c.at < CALL && c.from.user !== call.from.user); await box.set(inbox(to), [call, ...old].slice(0, 5), CALL / 1000); },
     async quiet(to: string, id: string) { const old = await box.get<Call[]>(inbox(to)); if (old?.some((c) => c.id === id)) await box.set(inbox(to), old.filter((c) => c.id !== id), CALL / 1000); },
   };

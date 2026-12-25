@@ -9,9 +9,9 @@ type Word = { word: string; uz: string[]; ru: string[] };
 /** What never changes once a battle is made. */
 type Match = { id: string; host: Person; /** nobody yet: whoever opens the link */ guest: Person | null; count: number; level: string; asks: Ask[]; right: number[]; made: number; /** locks the notes that the phones carry */ lock: string };
 type Seat = Side & { person?: Person };
-export type View = { id: string; now: number; me: Who | null; count: number; level: string; people: [Person, Person | null]; sides: [Side, Side | null]; /** the right answer of every word that is over, -1 for the others */ right: number[]; asks?: Ask[]; /** a locked note about the last moments: the phone sends it back with its next question */ memo: string };
+export type View = { id: string; now: number; me: Who | null; count: number; level: string; people: [Person, Person | null]; sides: [Side, Side | null]; /** the right answer of every word that is over, -1 for the others */ right: number[]; asks?: Ask[]; /** a locked note about the last moments: the phone sends it back with its next question */ memo: string; /** while a friend is waited for: when they were last in the app, and whether the call shows on their screen */ friend?: { seen: number; rang: boolean } };
 
-const HOUR = 3600, KEEP = 2 * HOUR;
+const HOUR = 3600, KEEP = 2 * HOUR, AGAIN = 60_000;
 const kind = (w: Word) => (/moq$/.test(w.uz[0]) ? "verb" : /(ый|ий|ой)$/.test(w.ru[0]) ? "adjective" : "noun");
 /** A fair word: its answer does not give itself away, and fits on a button. */
 const fair = (w: Word) => w.uz[0] && w.ru[0] && [w.uz[0], w.ru[0]].every((x) => x.length <= 28 && !/^[-.]|[()]/.test(x) && norm(x) !== norm(w.word)) && !/[A-Z]{2}/.test(w.word);
@@ -43,7 +43,7 @@ const unseal = (m: Match, memo: unknown): (Seat | null)[] => {
 };
 
 /** Matches never change, so one that was read is kept: every phone asks for its battle once a second. */
-const seen = new Map<string, Match>();
+const seen = new Map<string, Match>(), called = new Map<string, number>();
 export function duels(words: (level: string) => Word[], box: Store = store(), clock: () => number = Date.now) {
   const people = players(box, clock), seat = (id: string, who: Who) => `seat:${id}:${who}`;
   const match = async (id: unknown): Promise<Match | null> => { if (typeof id !== "string" || !/^[a-z0-9]{8}$/.test(id)) return null; const m = seen.get(id) ?? (await box.get<Match>(`match:${id}`)); if (m) { if (seen.size > 60) seen.clear(); seen.set(id, m); } return m; };
@@ -66,7 +66,12 @@ export function duels(words: (level: string) => Word[], box: Store = store(), cl
       if (guest) await people.call(guest.user, { id, from: me, count: n, level: l, at: now });
       return view(m, host, null, 0, true);
     },
-    async look(id: unknown, user: string | undefined, full: boolean, memo?: unknown): Promise<View | null> { const w = await whole(id, memo); return w && view(w.m, w.host, w.guest, role(w.m, w.guest, user), full); },
+    async look(id: unknown, user: string | undefined, full: boolean, memo?: unknown): Promise<View | null> {
+      const w = await whole(id, memo); if (!w) return null; const me = role(w.m, w.guest, user), v = view(w.m, w.host, w.guest, me, full), to = w.m.guest?.user; if (me !== 0 || w.guest || w.host.left || !to) return v;
+      const now = clock(), [friend, rang] = await Promise.all([people.find(to), people.rang(w.m.id)]);
+      if (now - (called.get(w.m.id) ?? w.m.made) > AGAIN) { if (called.size > 500) called.clear(); called.set(w.m.id, now); await people.call(to, { id: w.m.id, from: w.m.host, count: w.m.count, level: w.m.level, at: now }); } // it rings as long as somebody waits, so a friend who opens the app later hears it too
+      return { ...v, friend: { seen: friend?.seen ?? 0, rang } };
+    },
     /** The friend says yes or no. An open battle takes the first who comes. */
     async reply(id: unknown, me: Person, yes: boolean, memo?: unknown): Promise<View | null | "full"> {
       const w = await whole(id, memo); if (!w) return null;

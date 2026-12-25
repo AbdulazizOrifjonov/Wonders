@@ -11,6 +11,6 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Inglizcha, o'zbekcha va ruscha lug'at, mashqlar va AI ustoz",
     display: "fullscreen", display_override: ["fullscreen", "standalone"], background_color: "#eef4ff", theme_color: "#a4c3fb",
     icons: [pic("icon", 192, "any"), pic("icon", 512, "any"), pic("full", 192, "maskable"), pic("full", 512, "maskable")],
-    shortcuts: [way("Battle", "/battle"), way("Qidirish", "/search"), way("AI ustoz", "/tutor"), way("Tarjimon", "/translate")],
+    shortcuts: [way("Word Battle", "/battle"), way("Qidirish", "/search"), way("AI ustoz", "/tutor"), way("Tarjimon", "/translate")],
   };
 }

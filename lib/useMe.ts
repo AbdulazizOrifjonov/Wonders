@@ -20,14 +20,14 @@ export const setDuel = (duel: string | null) => { if (read().duel !== duel) put(
 const card = () => { let kept: string | null = null; try { kept = localStorage.getItem("wonders.progress"); } catch {} return cardOf(parse(kept), Date.now()); };
 const fresh = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 /** An answer of the server, or the short name of what went wrong. */
-async function post<T>(path: string, body: object): Promise<T | string> {
-  try { const r = await fetch(path, { method: "POST", body: JSON.stringify(body), cache: "no-store" }), x = await r.json().catch(() => null); return r.ok && x ? (x as T) : String(x?.error ?? "net"); } catch { return "net"; }
+async function post<T>(path: string, body: object, most: number): Promise<T | string> { // after `most` milliseconds the connection counts as dead
+  try { const r = await fetch(path, { method: "POST", body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(most) }), x = await r.json().catch(() => null); return r.ok && x ? (x as T) : String(x?.error ?? "net"); } catch { return "net"; }
 }
 
 /** Takes a username, or sends the card again under the one that is there. Null when it went well. */
 export async function claim(user = read().user, picture = false): Promise<string | null> {
   const m = read(), key = m.key || fresh(), c = card(); if (!user) return "name"; if (!m.key) put({ key });
-  const got = await post<Person>("/api/people", { user, key, card: c, ...((picture || user !== m.user) && { photo: m.photo }), ...(m.user && m.user !== user && { before: m.user }) });
+  const got = await post<Person>("/api/people", { user, key, card: c, ...((picture || user !== m.user) && { photo: m.photo }), ...(m.user && m.user !== user && { before: m.user }) }, 25_000);
   if (typeof got === "string") return got;
   sent = JSON.stringify(c); sentAt = Date.now(); put({ user: got.user, v: got.photo }); return null;
 }
@@ -37,11 +37,11 @@ export function setPhoto(photo: string | null) { put({ photo }); if (read().user
 
 /** Asks about battles. If the server has forgotten this learner (it keeps names for a long time, but promises nothing), the phone says once more who it is. */
 export async function battle<T>(what: string, more: object = {}): Promise<T | string> {
-  const go = () => { const { user, key } = read(); return post<T>("/api/battle", { do: what, user, key, ...more }); }, got = await go();
+  const go = () => { const { user, key } = read(); return post<T>("/api/battle", { do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 8_000 : 12_000); }, got = await go();
   if (got !== "who" || !read().user) return got;
   const lost = await claim(undefined, true); if (lost === "taken") { put({ user: null }); return "taken"; }
   return lost ?? go();
 }
-export const find = async (user: string): Promise<(Person & { now: number }) | string> => { try { const r = await fetch(`/api/people?u=${encodeURIComponent(user)}`, { cache: "no-store" }), x = await r.json(); return r.ok ? x : String(x?.error ?? "net"); } catch { return "net"; } };
+export const find = async (user: string): Promise<(Person & { now: number }) | string> => { try { const r = await fetch(`/api/people?u=${encodeURIComponent(user)}`, { cache: "no-store", signal: AbortSignal.timeout(12_000) }), x = await r.json(); return r.ok ? x : String(x?.error ?? "net"); } catch { return "net"; } };
 /** The address of somebody's picture. */
 export const photoOf = (p: { user: string; photo: number }) => (p.photo ? `/api/people/photo?u=${encodeURIComponent(p.user)}&v=${p.photo}` : null);

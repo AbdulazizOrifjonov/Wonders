@@ -2,40 +2,48 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { listen } from "@/lib/ring";
 import type { Call } from "@/lib/players";
 import type { Ui } from "@/lib/ui";
 import { playing } from "@/lib/useDuel";
 import { battle, follow, photoOf, useMe } from "@/lib/useMe";
 import { usePlace } from "@/lib/usePlace";
 import { chime } from "@/lib/voice";
+import { Art } from "./Art";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { nameOf } from "./PersonCard";
 
-type Words = Pick<Ui, "callsYou" | "joinGo" | "refuse" | "wordsCount" | "mixed" | "goBack" | "goBackGo">;
-const heard = new Set<string>();
-/** Somebody calls to a battle: it shows on every page while the app is open. Nobody without a username is asked about, and less often the longer a page lies open. */
+type Words = Pick<Ui, "battle" | "callsYou" | "joinGo" | "refuse" | "wordsCount" | "mixed" | "goBack" | "goBackGo">;
+/** How often each call has rung, and the calls that were answered: the server may still name them for a second or two. */
+const rung = new Map<string, number>(), done = new Set<string>();
+const USED = ["pointerdown", "keydown", "visibilitychange", "online", "pageshow"] as const;
+/** Somebody calls to a battle: the call comes down from above on every page while the app is open. Nobody without a username is asked about. */
 export function Calls({ t }: { t: Words }) {
   const me = useMe(), path = usePlace(), router = useRouter(), [calls, setCalls] = useState<Call[]>([]), fight = path === "/battle";
   useEffect(() => {
     if (!me.user) return setCalls([]);
-    let from = Date.now(), timer: ReturnType<typeof setTimeout>, gone = false;
-    const ask = async () => {
-      clearTimeout(timer); if (gone || document.hidden) return;
-      if (!playing.on) { const got = await battle<{ calls: Call[] }>("here"); if (gone) return; if (typeof got !== "string") { setCalls(got.calls); if (got.calls.some((c) => !heard.has(c.id))) { got.calls.forEach((c) => heard.add(c.id)); chime(true); navigator.vibrate?.([80, 60, 80]); } } follow(); } else setCalls([]);
-      const open = Date.now() - from; timer = setTimeout(ask, fight ? (open < 600_000 ? 3_000 : 15_000) : open < 180_000 ? 5_000 : open < 600_000 ? 12_000 : 30_000);
-    };
-    const seen = () => { if (!document.hidden) { from = Date.now(); void ask(); } };
-    timer = setTimeout(ask, 1_200); document.addEventListener("visibilitychange", seen);
-    return () => { gone = true; clearTimeout(timer); document.removeEventListener("visibilitychange", seen); };
+    let gone = false;
+    const ear = listen(async () => {
+      if (playing.on) return setCalls([]);
+      const got = await battle<{ calls: Call[] }>("here"); if (gone) return; follow(); if (typeof got === "string") return;
+      const open = got.calls.filter((c) => !done.has(c.id)); setCalls(open);
+      if (open.some((c) => (rung.get(c.id) ?? 0) < 2)) { open.forEach((c) => rung.set(c.id, (rung.get(c.id) ?? 0) + 1)); chime(true); navigator.vibrate?.([120, 80, 120, 80, 200]); }
+    }, () => document.hidden, fight ? 3_000 : 4_000);
+    ear.later(900); USED.forEach((e) => addEventListener(e, ear.touch, true));
+    return () => { gone = true; ear.stop(); USED.forEach((e) => removeEventListener(e, ear.touch, true)); };
   }, [me.user, fight]);
-  const call = calls[0], drop = () => setCalls((all) => all.filter((c) => c !== call)), box = "rise fixed inset-x-3 top-[calc(.75rem+var(--up))] z-50 mx-auto max-w-md rounded-3xl border border-line bg-card p-4 text-ink shadow-[0_24px_60px_-20px_#061a4dcc]";
+  const call = calls[0], drop = () => { done.add(call.id); setCalls((all) => all.filter((c) => c.id !== call.id)); }, place = "fixed inset-x-3 top-[calc(.75rem+var(--up))] z-50 mx-auto max-w-md";
   if (call) return (
-    <div role="alertdialog" aria-label={`${nameOf(call.from)} ${t.callsYou}`} className={box}>
-      <div className="flex items-center gap-3"><Avatar photo={photoOf(call.from)} look={call.from.card.look} className="size-14" /><p className="min-w-0 flex-1 leading-snug"><b className="font-semibold">{nameOf(call.from)}</b> {t.callsYou}<span className="mt-0.5 block text-sm text-soft">{call.from.card.name && `@${call.from.user} · `}{call.count} {t.wordsCount} · {call.level === "mix" ? t.mixed : call.level}</span></p></div>
-      <div className="mt-4 flex gap-3"><button type="button" className="btn flex-1" onClick={() => { drop(); router.push(`/battle?id=${call.id}&join=1`); }}>{t.joinGo}</button><button type="button" className="btn btn-soft flex-1" onClick={() => { drop(); void battle("no", { id: call.id }); }}>{t.refuse}</button></div>
+    <div key={call.id} role="alertdialog" aria-label={`${nameOf(call.from)} ${t.callsYou}`} className={`${place} call-in overflow-hidden rounded-[1.75rem] bg-linear-to-br from-[#2f7bf5] via-[#1450c4] to-[#0a2f86] text-white shadow-[0_28px_70px_-18px_#061a4d] ring-1 ring-white/30`}>
+      <div className="flex items-center gap-2 px-5 pt-3 text-sm font-semibold text-white/90"><Art name="battle" className="-my-1 size-8" />{t.battle}<span className="ml-auto font-medium tabular-nums">{call.count} {t.wordsCount} · {call.level === "mix" ? t.mixed : call.level}</span></div>
+      <div className="flex items-center gap-4 px-5 pt-3"><span className="halo relative isolate shrink-0 rounded-full"><Avatar photo={photoOf(call.from)} look={call.from.card.look} className="size-17" /></span>
+        <p className="min-w-0 flex-1 leading-snug"><b className="block truncate text-xl font-bold">{nameOf(call.from)}</b>{call.from.card.name && <span className="block truncate text-white/80">@{call.from.user}</span>}<span className="mt-0.5 block text-[.95rem] text-balance">{t.callsYou}</span></p></div>
+      <div className="grid grid-cols-2 gap-3 p-4 pt-4">
+        <button type="button" className="btn border-sky bg-white px-3 text-deep hover:bg-tint" onClick={() => { drop(); router.push(`/battle?id=${call.id}&join=1`); }}><Icon name="check" className="size-5" />{t.joinGo}</button>
+        <button type="button" className="btn border-white/20 bg-white/15 px-3 hover:bg-white/25" onClick={() => { drop(); void battle("no", { id: call.id }); }}><Icon name="x" className="size-5" />{t.refuse}</button></div>
     </div>
   );
-  if (me.duel && !fight) return <Link href={`/battle?id=${me.duel}`} className={`${box} flex items-center gap-3 font-semibold`}><Icon name="sparkle" className="size-6 text-blue" /><span className="flex-1">{t.goBack}</span><span className="btn min-h-10 px-4">{t.goBackGo}</span></Link>;
+  if (me.duel && !fight) return <Link href={`/battle?id=${me.duel}`} className={`${place} rise flex items-center gap-3 rounded-3xl border border-line bg-card p-4 font-semibold text-ink shadow-[0_24px_60px_-20px_#061a4dcc]`}><Icon name="sparkle" className="size-6 text-blue" /><span className="flex-1">{t.goBack}</span><span className="btn min-h-10 px-4">{t.goBackGo}</span></Link>;
   return null;
 }

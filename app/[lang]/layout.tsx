@@ -39,7 +39,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <TutorLink title={t.tutor} text={t.tutorAsk} />
         </aside>
         <main className="pt-[var(--up)] pb-[calc(6rem+var(--down))] lg:pb-10 lg:pl-68"><div className="mx-auto w-full max-w-[70rem] px-[max(1rem,var(--side))] pt-5 sm:px-[max(2rem,var(--side))] sm:pt-8"><WordHost t={wordTexts(t)} locale={locale}>{children}</WordHost></div></main>
-        <Calls t={{ callsYou: t.callsYou, joinGo: t.joinGo, refuse: t.refuse, wordsCount: t.wordsCount, mixed: t.mixed, goBack: t.goBack, goBackGo: t.goBackGo }} />
+        <Calls t={{ battle: t.battle, callsYou: t.callsYou, joinGo: t.joinGo, refuse: t.refuse, wordsCount: t.wordsCount, mixed: t.mixed, goBack: t.goBack, goBackGo: t.goBackGo }} />
         <Fresh text={t.freshReady} go={t.freshGo} />
       </body>
     </html>

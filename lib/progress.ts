@@ -15,6 +15,12 @@ export const GOALS = [10, 20, 30, 50];
 export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person", fights: [], games: 0, won: 0 };
 const DAY = 86_400_000;
 
+/** The words missed in a battle were kept in a group named "Battle" until the game got its own name. */
+function renamed(groups: Group[]): Group[] {
+  const own = "Word Battle", old = groups.filter((g) => /^(Battle|Баттл)$/.test(g.name)); if (!old.length) return groups;
+  const all = [...groups.filter((g) => g.name === own), ...old].flatMap((g) => g.words); let put = false;
+  return groups.flatMap((g) => (g.name !== own && !old.includes(g) ? [g] : put ? [] : ((put = true), [{ name: own, words: [...new Map(all.map((w) => [w.word, w])).values()] }])));
+}
 /** Reads what the browser kept. Anything damaged is dropped, never the whole list. */
 export function parse(raw: string | null): Progress {
   let data: any;
@@ -26,7 +32,7 @@ export function parse(raw: string | null): Progress {
     saved: words(data?.saved),
     cards: list(data?.cards).filter((c) => typeof c?.id === "string" && Number.isFinite(c.box) && Number.isFinite(c.due)),
     missed: list(data?.missed).filter((m) => typeof m === "string"),
-    groups: list(data?.groups).filter((g) => typeof g?.name === "string" && g.name).map((g) => ({ name: g.name, words: words(g.words) })),
+    groups: renamed(list(data?.groups).filter((g) => typeof g?.name === "string" && g.name).map((g) => ({ name: g.name, words: words(g.words) }))),
     days: Object.fromEntries(days.filter(([d, n]) => /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(n))) as Record<string, number>,
     recent: list(data?.recent).filter((r) => typeof r === "string"),
     goal: GOALS.includes(data?.goal) ? data.goal : empty.goal,

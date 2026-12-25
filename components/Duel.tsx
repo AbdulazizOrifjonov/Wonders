@@ -56,18 +56,18 @@ function Sorry({ text, t, to }: { text: string; t: Ui; to?: string }) {
   return <div role="status" className="m-auto max-w-sm text-center"><Art name="battle" className="mx-auto size-36 opacity-80" /><p className="mt-5 text-xl font-semibold text-balance">{text}</p><Link href="/battle" className="btn mt-6 border-sky bg-white text-deep hover:bg-tint">{t.battleNew}</Link>{to && <p className="mt-3 text-white/75">@{to}</p>}</div>;
 }
 /** Somebody in the battle: picture, name, and what stands below. */
-function Seat({ person, own, t, children, wait }: { person: Person | null; own?: boolean; t: Ui; children?: React.ReactNode; wait?: boolean }) {
+function Seat({ person, t, children, wait }: { person: Person | null; t: Ui; children?: React.ReactNode; wait?: boolean }) {
   return <div className="flex min-w-0 flex-1 flex-col items-center text-center"><span className={`relative isolate rounded-full ${wait ? "halo" : ""}`}>{person ? <Avatar photo={photoOf(person)} look={person.card.look} className="size-26 sm:size-34" /> : <span className="grid size-26 place-items-center rounded-full border-3 border-dashed border-white/50 bg-fill text-5xl font-bold sm:size-34">?</span>}</span>
-    <b className="mt-3 w-full truncate text-lg font-semibold sm:text-xl">{person ? nameOf(person) : "?"}</b>{person && <span className="w-full truncate text-sm text-white/75">{fill(t.levelN, person.card.level)}{own || !person.card.name ? "" : ` · @${person.user}`}</span>}{children}</div>;
+    <b className="mt-3 w-full truncate text-lg font-semibold sm:text-xl">{person ? nameOf(person) : "?"}</b>{person && <>{person.card.name && <span className="w-full truncate text-sm text-white/85">@{person.user}</span>}<span className="w-full truncate text-sm text-white/75">{fill(t.levelN, person.card.level)}</span></>}{children}</div>;
 }
 function Waiting({ view, t, leave }: { view: View; t: Ui; leave: () => void }) {
-  const [copied, setCopied] = useState(false), them = view.people[1], here = !!them && isHere(view.now - them.seen);
+  const [copied, setCopied] = useState(false), them = view.people[1], rang = !!view.friend?.rang, here = !!them && isHere(view.now - Math.max(them.seen, view.friend?.seen ?? 0));
   return (
     <div className="my-auto text-center">
-      <div className="flex items-start justify-center gap-4"><Seat person={view.people[0]} own t={t} /><Versus /><Seat person={them} t={t} wait /></div>
+      <div className="flex items-start justify-center gap-4"><Seat person={view.people[0]} t={t} /><Versus /><Seat person={them} t={t} wait /></div>
       <h1 role="status" className="mt-8 text-xl font-semibold text-balance">{them ? fill(t.waitsFor, nameOf(them)) : t.waitsAny}</h1><p className="mt-1 text-white/80"><Facts view={view} t={t} /></p>
-      {them && <p className="mx-auto mt-3 max-w-sm text-white/85">{here ? t.waitsOn : t.waitsOff}</p>}
-      <div className="mt-6 flex flex-wrap justify-center gap-3">{!here && <button type="button" className="btn border-sky bg-white text-deep hover:bg-tint" onClick={async () => setCopied(await send(t.linkText, battleLink(view.id)))}><Icon name={copied ? "check" : "share"} className="size-5" />{copied ? t.copied : t.linkGo}</button>}<button type="button" className="min-h-12 rounded-2xl px-6 font-semibold text-white/85 hover:bg-white/10" onClick={leave}>{t.callBack}</button></div>
+      {them && <p className="mx-auto mt-3 max-w-sm text-white/85">{rang ? t.waitsOn : here ? t.waitsSent : t.waitsOff}</p>}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">{!rang && <button type="button" className="btn border-sky bg-white text-deep hover:bg-tint" onClick={async () => setCopied(await send(t.linkText, battleLink(view.id)))}><Icon name={copied ? "check" : "share"} className="size-5" />{copied ? t.copied : t.linkGo}</button>}<button type="button" className="min-h-12 rounded-2xl px-6 font-semibold text-white/85 hover:bg-white/10" onClick={leave}>{t.callBack}</button></div>
     </div>
   );
 }
@@ -83,7 +83,7 @@ function Start({ view, s, duel, t }: { view: View; s: State; duel: Live; t: Ui }
   const left = useLeft(s.until, duel.now), ready = s.phase === "ready", [pressed, press] = useState(false);
   return (
     <div className="my-auto text-center">
-      <div className="flex items-start justify-center gap-4"><Seat person={view.people[0]} own={view.me === 0} t={t} /><Versus /><Seat person={view.people[1]} own={view.me === 1} t={t} /></div>
+      <div className="flex items-start justify-center gap-4"><Seat person={view.people[0]} t={t} /><Versus /><Seat person={view.people[1]} t={t} /></div>
       <div role="status" className="mt-8 flex min-h-44 flex-col items-center justify-start">
         {ready ? left * 1000 > READY - 1000 ? <p className="pop text-3xl font-bold">{t.getReady}</p> : <b key={left} className="pop text-8xl leading-none font-black tabular-nums">{left || 1}</b> : <>
           <p className="text-lg text-white/85"><Facts view={view} t={t} /></p>
