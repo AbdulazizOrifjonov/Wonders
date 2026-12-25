@@ -11,7 +11,7 @@ function phone() {
     const file = new URL(full(x)).pathname;
     if (/^\/(_next|3d|offline|ocr|emoji)\//.test(file)) {
       if (file.startsWith("/_next") && !file.startsWith(`/_next/static/${site.place}chunks/`)) return new Response("no", { status: 404 }); site.asked.push(file); if (!site.online || site.left-- <= 0) throw new TypeError("no net");
-      if (file === "/offline/list.json") return Response.json({ version: site.words, pages: ["/", "/library", "/grammar"], files: [["/3d/robot.webp", 5, "r1"], ...Array.from({ length: 10 }, (_, i) => [`/emoji/${i}.webp`, 2, `e${i}`])], parcels: [["p-1.bin", 25, 11]], camera: [["/ocr/eng.gz", 3, "e1"]], words: { size: 6, pieces: [[`${site.words}-1.bin`, 3], [`${site.words}-2.bin`, 3]], it: {} } });
+      if (file === "/offline/list.json") return Response.json({ version: site.words, pages: ["/", "/grammar/plurals", "/library", "/grammar"], files: [["/3d/robot.webp", 5, "r1"], ...Array.from({ length: 10 }, (_, i) => [`/emoji/${i}.webp`, 2, `e${i}`])], parcels: [["p-1.bin", 25, 11]], camera: [["/ocr/eng.gz", 3, "e1"]], words: { size: 6, pieces: [[`${site.words}-1.bin`, 3], [`${site.words}-2.bin`, 3]], it: {} } });
       const body = file.endsWith("p-1.bin") ? "robotE0E1E2E3E4E5E6E7E8E9" : file.startsWith("/_next") ? `code ${file} "static/${site.place}chunks/deep-${site.build[0]}.js"` : file.startsWith("/3d") ? "robot" : "abc"; return new Response(body);
     }
     if (o.cache !== "no-cache" && !/^\/app\//.test(new URL(full(x)).pathname)) return new Response(`<html lang="old">kept by the browser`); // its own store may still hold the page in another language
@@ -66,6 +66,9 @@ test("everybody can go to every page without internet, without asking for anythi
   assert.match(await p.open("/grammar"), /\/grammar$/, "not one of the main sections"); for (const x of ["page-A", "deep-A"]) assert.match((await p.file(`/_next/static/chunks/${x}.js`))!, /code/, x);
   assert.equal(await p.file("/3d/robot.webp"), "robot"); assert.equal(await p.file("/3d/640/robot.webp"), "robot", "another size of the same picture"); assert.equal(await p.file("/emoji/3.webp"), "abc", "a picture that was seen once"); await assert.rejects(p.file("/emoji/4.webp"));
   for (const x of ["/offline/one-1.bin", "/emoji/5.webp"]) assert.ok(!p.site.asked.includes(x), `${x} is only for those who ask`); assert.equal(await p.open("/word/book").then((x) => /offline\.html$/.test(x)), true);
+});
+test("the sections come before what lies inside them, for the net may go at any moment", async () => {
+  const p = phone(); await p.start(); await p.fresh(); const at = (x: string) => p.site.asked.indexOf(x); assert.ok(at("/grammar") >= 0 && at("/grammar") < at("/grammar/plurals"), p.site.asked.join(" "));
 });
 test("the core goes on after a lost connection, and a new version waits until all of it is here", async () => {
   const p = phone(); await p.start(); p.site.left = 2; await p.fresh(); p.site.online = false; assert.match(await p.open("/library"), /\/library$/); assert.match(await p.open("/grammar"), /offline\.html$/);

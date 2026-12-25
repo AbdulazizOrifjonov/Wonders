@@ -74,7 +74,8 @@ const wanted = async () => { const r = await fetch(LIST, { cache: "no-cache" });
 async function core(name) {
   const mark = "/-/core"; if ((await (await (await caches.open(name)).match(mark))?.text()) === String(WAY)) return true;
   await scripts(name); // first what the main sections need, then the other pages
-  const list = await wanted(); if (!(await pages(name, list.pages))) return false; await scripts(name);
+  const list = await wanted(), near = list.pages.filter((p) => p.split("/").length < 3); // the sections, then what lies inside them: the net may go at any moment
+  for (const some of [near, list.pages]) { if (!(await pages(name, some))) return false; await scripts(name); }
   const box = await files(), was = JSON.parse((await noted("hashes")) ?? "{}"), have = new Set((await box.keys()).map(pathOf)), some = list.files.filter(([path, , hash]) => CORE.test(path) && (!have.has(path) || was[path] !== hash));
   await pool(some, 4, async ([path, size, hash]) => { await take(box, path, size); was[path] = hash; }); await note("hashes", JSON.stringify(was));
   if (!(await wish())) await slim(was); // the pictures that came by themselves may be of the version before
