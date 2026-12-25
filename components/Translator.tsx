@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Piece } from "@/lib/gloss";
+import { target } from "@/lib/target";
 import type { Lang } from "@/lib/text";
 import type { Ui } from "@/lib/ui";
 import { useListen } from "@/lib/useListen";
@@ -11,41 +12,64 @@ import { hearing, Mic, trouble } from "./Mic";
 import { Speak } from "./Speak";
 import { WordLink } from "./WordLink";
 
-/** `voice` opens the page ready for speaking: a big microphone instead of an empty sheet. */
+const post = (path: string, body: object, signal: AbortSignal) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r; });
+
+/** The whole text by its meaning, and on request the dictionary translation under every word. `voice` opens the page ready for speaking: a big microphone instead of an empty sheet. */
 export function Translator({ t, locale, max, clear, voice }: { t: Ui; locale: string; max: number; clear: string; voice: boolean }) {
-  const [text, setText] = useState("");
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const [pieces, setPieces] = useState<Piece[] | null>(null);
-  const words = (pieces ?? []).filter((p) => p.word), source = (pieces ?? []).map((p) => p.text).join("");
-  const english = !/[Ѐ-ӿ]/.test(source) && words.filter((p) => p.word!.toLowerCase()[0] === p.text.toLowerCase()[0]).length * 2 >= words.length;
-  const under = (p: Piece) => (english ? (locale === "ru" ? p.ru || p.uz : p.uz || p.ru) : p.word);
+  const [text, setText] = useState(""), [state, setState] = useState<"idle" | "busy" | "failed" | "day">("idle");
+  const [asked, setAsked] = useState(""), [whole, setWhole] = useState(""), [pieces, setPieces] = useState<Piece[] | null>(null), [open, setOpen] = useState(false), [copied, setCopied] = useState(false);
+  const [wish, setWish] = useState<Lang | null>(null), [to, setTo] = useState<Lang>(locale === "en" ? "uz" : (locale as Lang));
+  const away = useRef<AbortController | null>(null), result = useRef<HTMLElement>(null), kept = useRef(new Map<string, string>());
+  const words = (pieces ?? []).filter((p) => p.word), english = words.length > 0 && !/[Ѐ-ӿ]/.test(asked) && words.filter((p) => p.word!.toLowerCase()[0] === p.text.toLowerCase()[0]).length * 2 >= words.length;
+  const under = (p: Piece) => (to === "en" && !english ? p.word : to === "ru" ? p.ru || p.uz : p.uz || p.ru);
   const [lang, setLang] = useState<Lang>(voice && locale !== "en" ? (locale as Lang) : "en");
-  const ear = useListen((heard, done) => { const all = heard.slice(0, max); setText(all); if (done) run(all); });
-  const run = async (text: string) => {
-    if (!text.trim()) return;
-    setState("busy");
+  const ear = useListen((heard, done) => { const all = heard.slice(0, max); setText(all); if (done) void run(all); });
+  useEffect(() => () => away.current?.abort(), []);
+  const run = async (raw: string, into: Lang | null = wish) => {
+    const text = raw.trim(); if (!text) return;
+    const to = target(text, locale as Lang, into), key = `${to} ${text}`, mine = new AbortController(); away.current?.abort(); away.current = mine;
+    setTo(to); setCopied(false); setState("busy"); setWhole(kept.current.get(key) ?? ""); if (text !== asked) { setAsked(text); setPieces(null); setOpen(false); }
+    const byWord: Promise<Piece[]> = text === asked && pieces ? Promise.resolve(pieces) : post("/api/gloss", { text }, mine.signal).then((r) => r.json());
+    void byWord.then((p) => { if (!mine.signal.aborted) setPieces(p); }, () => {});
     try {
-      const reply = await fetch("/api/gloss", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-      if (!reply.ok) throw new Error();
-      setPieces(await reply.json()); setState("idle");
-    } catch { setState("failed"); }
+      const alone = !/\s/.test(text) && (await byWord.catch(() => [])).some((p) => p.word); // one word: the dictionary knows more about it, and at once
+      if (alone) setOpen(true);
+      else if (!kept.current.has(key)) {
+        const reader = (await post("/api/translate", { text, to }, mine.signal)).body!.pipeThrough(new TextDecoderStream()).getReader(); let all = "";
+        for (let part = await reader.read(); !part.done; part = await reader.read()) { all += part.value; if (!mine.signal.aborted) setWhole(all.trimStart()); }
+        if (!all.trim()) throw new Error("empty"); kept.current.set(key, all.trim());
+      }
+      if (!mine.signal.aborted) setState("idle");
+    } catch (e) { if (mine.signal.aborted) return; setWhole(""); setOpen(true); setState((e as Error).message === "429" ? "day" : "failed"); }
   };
+  const wipe = () => { away.current?.abort(); setText(""); setAsked(""); setWhole(""); setPieces(null); setState("idle"); };
+  const copy = async () => { try { await navigator.clipboard.writeText(whole); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the text can still be marked by hand */ } };
+  /** On a phone the keyboard goes away and the translation comes into sight. */
+  const show = () => { if (!matchMedia("(pointer: coarse)").matches) return; (document.activeElement as HTMLElement | null)?.blur(); setTimeout(() => result.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 250); };
   let n = 0;
   return (
-    <div className="grid items-stretch gap-4 lg:grid-cols-2">
-      <form onSubmit={(e) => { e.preventDefault(); run(text); }} className="tile rise flex min-h-72 flex-col p-5 transition-colors focus-within:border-sky sm:p-6">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <form onSubmit={(e) => { e.preventDefault(); show(); void run(text); }} className="tile rise flex min-h-72 flex-col p-5 transition-colors focus-within:border-sky sm:p-6">
         <textarea aria-label={t.translator} value={text} maxLength={max} onChange={(e) => setText(e.target.value)} placeholder={hearing(ear, t) || t.pasteText} className="field-sizing-content min-h-40 flex-1 resize-none bg-transparent text-lg leading-relaxed placeholder:text-soft" />
         {voice && !text && <div className="pop flex flex-col items-center gap-3 pb-6"><Mic on={ear.on} busy={ear.busy || ear.opening} onClick={() => ear.toggle(lang, { long: true })} t={t} className="size-20 [&_svg]:size-9" /><p className="text-soft" role="status">{hearing(ear, t) || t.voicePress}</p></div>}
         {ear.trouble && <p role="alert" className="pop mb-1 flex items-start gap-2 text-bad"><Icon name="warning-circle" className="mt-0.5 size-5" />{trouble(ear.trouble, t)}</p>}
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-4"><LangSwitch value={lang} onPick={setLang} label={t.voiceLang} />{(!voice || text) && <Mic on={ear.on} busy={ear.busy || ear.opening} onClick={() => ear.toggle(lang, { long: true, before: text })} t={t} />}<span className="flex-1 text-right text-sm text-soft">{text.length} / {max}</span>{text && <button type="button" aria-label={clear} onClick={() => { setText(""); setPieces(null); }} className="round pop"><Icon name="x" className="size-5" /></button>}
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-4"><LangSwitch value={lang} onPick={setLang} label={t.voiceLang} className="max-sm:[&_button]:px-1.5" />{(!voice || text) && <Mic on={ear.on} busy={ear.busy || ear.opening} onClick={() => ear.toggle(lang, { long: true, before: text })} t={t} />}<span className="flex-1 text-right text-sm whitespace-nowrap text-soft">{text.length} / {max}</span>{text && <button type="button" aria-label={clear} onClick={wipe} className="round pop"><Icon name="x" className="size-5" /></button>}
           <button disabled={state === "busy" || !text.trim()} className="btn max-sm:w-full"><Icon name="translate" className={`size-5 ${state === "busy" ? "animate-spin" : ""}`} />{t.translate}</button></div>
-        {state === "failed" && <p role="alert" className="mt-3 text-bad">{t.failed}</p>}
       </form>
-      <section aria-live="polite" className="tile rise flex min-h-72 flex-col p-5 sm:p-6" style={{ "--i": 2 } as React.CSSProperties}>
-        <div className="mb-4 flex min-h-11 items-center justify-between gap-3"><h2 className="font-semibold text-soft">{t.wordByWord}</h2>{pieces && english && <Speak text={source} label={t.listen2} />}</div>
-        {pieces ? <p key={source} className="text-lg leading-loose whitespace-pre-wrap">{pieces.map((p, i) => p.word ? (
-          <WordLink key={i} word={p.word} sub={under(p) || undefined} className="rise my-1 inline-flex max-w-full flex-col rounded-xl px-1.5 align-baseline leading-snug transition-colors hover:bg-tint" style={{ "--i": Math.min(n++, 24) * 0.6 } as React.CSSProperties}><span className="font-semibold">{p.text}</span><span className="max-w-44 truncate text-sm text-blue">{under(p) || "·"}</span></WordLink>
-        ) : <span key={i}>{p.text}</span>)}</p> : <Art name="talk" className="float m-auto size-36 opacity-80" />}
+      <section ref={result} aria-busy={state === "busy"} className="tile rise flex min-h-72 scroll-mt-4 flex-col p-5 sm:p-6" style={{ "--i": 2 } as React.CSSProperties}>
+        <div className="mb-4 flex min-h-11 flex-wrap items-center gap-2"><h2 className="mr-auto font-semibold text-soft">{t.translation}</h2>
+          <LangSwitch value={to} onPick={(l) => { setWish(l); setTo(l); if (asked) void run(asked, l); }} label={t.intoLang} />
+          {whole && state !== "busy" && <span className="flex gap-2"><Speak key={whole} text={whole} lang={to} label={t.listen2} /><button type="button" aria-label={copied ? t.copiedIt : t.copyIt} title={t.copyIt} onClick={copy} className="round"><Icon name={copied ? "check" : "copy"} className="size-5" /></button></span>}</div>
+        {!asked && <Art name="talk" className="float m-auto size-36 opacity-80" />}
+        {whole ? <p aria-live="polite" lang={to} className="pop text-xl leading-relaxed font-semibold break-words whitespace-pre-wrap select-text">{whole}</p> : state === "busy" && [92, 70].map((w) => <span key={w} aria-hidden className="mt-2 mb-2 block h-5 animate-pulse rounded-full bg-tint" style={{ width: `${w}%` }} />)}
+        {(state === "failed" || state === "day") && <div role="alert" className="pop flex flex-wrap items-center gap-3"><p className="flex min-w-48 flex-1 items-start gap-2"><Icon name="warning-circle" className="mt-0.5 size-5 text-bad" />{state === "day" ? t.wholeDay : t.wholeFailed}</p>{state === "failed" && <button type="button" onClick={() => void run(asked)} className="chip"><Icon name="arrows-clockwise" className="size-5" />{t.tryAgain}</button>}</div>}
+        {whole && <p className="mt-3 text-sm text-soft">{t.translatorNote}</p>}
+        {asked && pieces && words.length > 0 && <div className="mt-5 border-t border-line pt-3">
+          <div className="flex items-center gap-2"><button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 flex-1 items-center gap-2 text-left font-semibold text-soft transition-colors hover:text-ink"><Icon name="caret-right" className={`size-5 transition-transform duration-200 ${open ? "rotate-90" : ""}`} />{t.wordByWord}</button>{open && english && <Speak text={asked} label={t.listen2} />}</div>
+          {open && <p key={asked} className="mt-1 text-lg leading-loose whitespace-pre-wrap">{pieces.map((p, i) => p.word ? (
+            <WordLink key={i} word={p.word} sub={under(p) || undefined} className="rise my-1 inline-flex max-w-full flex-col rounded-xl px-1.5 align-baseline leading-snug transition-colors hover:bg-tint" style={{ "--i": Math.min(n++, 24) * 0.6 } as React.CSSProperties}><span className="font-semibold">{p.text}</span><span className="max-w-44 truncate text-sm text-blue">{under(p) || "·"}</span></WordLink>
+          ) : <span key={i}>{p.text}</span>)}</p>}
+        </div>}
       </section>
     </div>
   );

@@ -1,8 +1,8 @@
 import { bases, exact, type Hit } from "./dictionary.ts";
+import { MAX_TEXT } from "./target.ts";
 import { norm, queryLangs } from "./text.ts";
 
 export type Piece = { text: string; word?: string; uz?: string; ru?: string };
-export const MAX_TEXT = 3000;
 // The translation listed first in a dictionary is not always the everyday one for these small words.
 export const LITTLE: Record<string, [string, string]> = {
   the: ["", ""], a: ["", ""], an: ["", ""], is: ["(-dir)", "есть"], am: ["(-man)", "есть"], are: ["(-dir)", "есть"], was: ["edi", "был"], were: ["edi", "были"], be: ["bo'lmoq", "быть"],
@@ -12,6 +12,7 @@ export const LITTLE: Record<string, [string, string]> = {
   this: ["bu", "этот"], that: ["o'sha, -ki", "тот, что"], these: ["bular", "эти"], those: ["o'shalar", "те"], do: ["qilmoq", "делать"], does: ["qiladi", "делает"], did: ["qildi", "сделал"], has: ["bor, ega", "имеет"], have: ["bor, ega", "иметь"], had: ["bor edi", "имел"],
   "don't": ["-ma-", "не"], "doesn't": ["-maydi", "не"], "didn't": ["-madi", "не"], "isn't": ["emas", "не"], "aren't": ["emas", "не"], "wasn't": ["emas edi", "не был"], "weren't": ["emas edi", "не были"], "can't": ["-a olmaydi", "не может"], "won't": ["-maydi", "не будет"],
   "i'm": ["men", "я"], "it's": ["bu", "это"], "he's": ["u", "он"], "she's": ["u", "она"], "we're": ["biz", "мы"], "you're": ["siz", "вы"], "they're": ["ular", "они"], "i've": ["men", "я"], "i'll": ["men", "я"], "i'd": ["men", "я"], "that's": ["bu", "это"], "there's": ["bor", "есть"], can: ["-a olmoq", "мочь"], could: ["-a olardi", "мог"], should: ["kerak", "следует"], must: ["shart", "должен"], may: ["mumkin", "может"], might: ["mumkin", "может"], been: ["bo'lgan", "был"],
+  what: ["nima", "что"], who: ["kim", "кто"], where: ["qayerda, qayerga", "где, куда"], when: ["qachon", "когда"], why: ["nega", "почему"], how: ["qanday, qanaqa qilib", "как"], which: ["qaysi", "который, какой"],
   will: ["(kelasi zamon)", "(будущее время)"], would: ["(-gan bo'lardi)", "бы"], there: ["u yerda", "там"], as: ["kabi, sifatida", "как"], if: ["agar", "если"], so: ["shuning uchun", "поэтому, так"],
 };
 

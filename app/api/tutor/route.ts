@@ -3,7 +3,7 @@ import { ask, close, connected, open, Stopped, sweep, type Line } from "@/lib/ag
 import { brief, exact, heard } from "@/lib/dictionary";
 import { easy, quick, wiki } from "@/lib/facts";
 import { answer, googleReady, Refused, type Turn } from "@/lib/google";
-import { daily, visitor } from "@/lib/limit";
+import { daily, foreign, visitor } from "@/lib/limit";
 import type { Saved } from "@/lib/progress";
 import { MAX_MESSAGE, onwards, reply, unanswered, type Locale } from "@/lib/tutor";
 
@@ -18,7 +18,6 @@ const cookie = { httpOnly: true, sameSite: "strict", path: "/api/tutor", maxAge:
 
 /** Messages to Claude and Gemini are counted. */
 const allowed = daily(PER_PERSON, PER_DAY);
-const foreign = (r: Request) => { const from = r.headers.get("origin"); try { return !!from && new URL(from).host !== r.headers.get("host"); } catch { return true; } };
 
 export async function POST(request: Request) {
   if (foreign(request)) return Response.json({ error: "origin" }, { status: 403 });

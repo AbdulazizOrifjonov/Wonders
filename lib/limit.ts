@@ -7,4 +7,6 @@ export function daily(perPerson: number, perDay: number) {
     used.set(who, mine + 1).set("*", all + 1); return true;
   };
 }
+/** A request that another site makes from the visitor's browser. */
+export const foreign = (r: Request) => { const from = r.headers.get("origin"); try { return !!from && new URL(from).host !== r.headers.get("host"); } catch { return true; } };
 export const visitor = (r: Request) => r.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";

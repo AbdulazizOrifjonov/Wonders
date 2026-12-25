@@ -1,5 +1,6 @@
 import { exact } from "./dictionary.ts";
-import { gloss, LITTLE, PHRASES, MAX_TEXT } from "./gloss.ts";
+import { gloss, LITTLE, PHRASES } from "./gloss.ts";
+import { MAX_TEXT } from "./target.ts";
 import { norm, queryLangs, uzToLatin } from "./text.ts";
 
 /** `seen` is how the word stands in the picture; a word that is not `sure` may be a misread letter or two. */

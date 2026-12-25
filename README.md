@@ -22,7 +22,8 @@ Keyingi o'zgarishlar `git push` dan keyin o'zi joylanadi.
 
 | Imkoniyat | Kalitsiz | `GEMINI_API_KEY` bilan |
 | --- | --- | --- |
-| So'z qidiruvi, so'z sahifalari, tarjimon, qoidalar, mashqlar, rasmdan o'qish | ishlaydi | ishlaydi |
+| So'z qidiruvi, so'z sahifalari, qoidalar, mashqlar, rasmdan o'qish | ishlaydi | ishlaydi |
+| Tarjimon | faqat so'zma-so'z, lug'atdan | butun matnni ma'nosi bilan Gemini tarjima qiladi, so'zma-so'zi ham qoladi |
 | Ovoz bilan yozish | brauzerning o'z xizmati yozadi (Chrome yoki Edge), har safar bitta til | Gemini yozadi: inglizcha, ruscha, o'zbekcha, aralash ham |
 | Ustoz javoblari | ichki yordamchi | istalgan savolga Gemini |
 | Ustoz ovozi | Microsoft ovozlari, javob bermasa qurilma ovozi | o'zbekchani Gemini o'qiydi |
@@ -32,7 +33,7 @@ Bilib qo'ying:
 - Kompyuterdagi diktofon modeli (1,6 GB) Vercel'ning bepul tarifiga mos emas, shuning uchun u yerda ovozni brauzer yoki Gemini yozadi.
 - Baza GitHub'ga sig'ishi uchun `data/db/` da siqilgan bo'laklarda turadi (56 MB). Sayt yig'ilishidan oldin `npm run unpack` uni o'zi yig'adi. `data/wonders.db` ni qayta yasasangiz, `npm run pack` qiling va bo'laklarni ham yuklang.
 - Vercel'ning bepul (Hobby) tarifi shaxsiy, notijorat saytlar uchun. Oylik chegarasi bor (4 soat protsessor vaqti, 1 million so'rov); tugasa, sayt keyingi davrgacha to'xtashi mumkin.
-- Google'ga bir kishi kuniga 300 ta ovozli gap va 40 ta xabar yubora oladi (`lib/limit.ts`). Hisob har bir server nusxasida alohida yuradi, shuning uchun bu taxminiy chegara.
+- Google'ga bir kishi kuniga 300 ta ovozli gap, 40 ta xabar va 80 ta tarjima yubora oladi (`lib/limit.ts`). Hisob har bir server nusxasida alohida yuradi, shuning uchun bu taxminiy chegara.
 
 ## Mikrofon va kamera
 
@@ -109,6 +110,7 @@ Suhbatni Anthropic serverlari yuritadi (Managed Agents, beta): token puliga sess
 - `data/uz/*.txt`, `data/fix/*.txt`, `data/curated.tsv`: qo'lda tuzatsa bo'ladigan tarjimalar. O'zgartirgandan keyin bazani qayta yig'ing (`data/uz/phrases.txt`: kundalik iboralar).
 - `data/names.txt`: Vikilug'at ko'chirmasida yo'q so'zlar: oylar, davlatlar, shaharlar, «depend on», «a lot of». Yangi so'z qo'shish uchun eng qulay joy: `so'z: o'zbekcha = ruscha = inglizcha ma'nosi`.
 - `content/`: mavzular, iboralar, rasmli lug'at. `tenses.ts`: 12 zamon, `grammar.ts` va `more-rules.ts`: qolgan qoidalar va ko'p uchraydigan xatolar (`/grammar` sahifasi va AI ustoz shulardan foydalanadi). `support.ts`: Yordam sahifasining savol-javoblari.
+- `app/api/translate/route.ts`: butun matn tarjimasi (`translate`, `lib/google.ts`); qaysi tilga ekanini `lib/target.ts` tanlaydi. `lib/gloss.ts`: so'zma-so'z tarjima.
 - `lib/tutor.ts`: ichki yordamchi. `lib/teach.ts`: bitta so'z haqidagi savollar (fe'l shakllari, ko'plik, sinonim, antonim, talaffuz) va gapdagi xatoni tuzatish. `content/forms.ts` va `content/advice.ts`: shular uchun jadvallar va maslahatlar. `lib/facts.ts`: hisob, sana va Vikipediya. `lib/google.ts`: Google. `lib/agent.ts`: Claude bilan ishlaydigan qism.
 - `lib/understand.ts`: savol nima haqidaligini topadi (qoida, zamon, taqqoslash, "nega"). `lib/lesson.ts` va `content/lessons.ts`: qoidani sababi, formulasi, misollari va mashqi bilan tushuntiradi. `lib/sentence.ts`: gapning zamonini aniqlaydi. `content/talk.ts`: suhbat, `content/school.ts`: maktab fanlaridan qisqa javoblar. Yangi savolga javob qo'shish uchun shu fayllarga yozish kifoya.
 - `lib/robot.ts`, `lib/girl.ts`, `lib/hand.ts`, `lib/mood.ts`: ikki 3D bot, qo'llari va kayfiyatlari. `/render?look&mood=happy,sorry` ularni rasmga oladi. `lib/speech.ts`: javobni ovozga tayyorlaydi. `lib/voice.ts`, `lib/listen.ts`: gapirish va tinglash. `lib/readers.ts`: ikki bot va olti ovoz. `lib/ear.ts`, `scripts/ear.ts`, `lib/tongues.ts`, `lib/mixed.ts`: diktofon. `lib/write.ts`, `lib/mixed.ts`: aytilgan gapni to'g'ri yozish. `components/LiveTalk.tsx`: jonli suhbat.

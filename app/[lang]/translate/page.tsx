@@ -1,5 +1,5 @@
 import { TranslateHome } from "@/components/TranslateHome";
-import { MAX_TEXT } from "@/lib/gloss";
+import { MAX_TEXT } from "@/lib/target";
 import { getText } from "@/lib/i18n";
 export default async function Translate() {
   const { t, locale } = await getText();

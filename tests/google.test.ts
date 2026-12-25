@@ -23,7 +23,7 @@ const server = createServer((req, res) => { let all = ""; req.on("data", (d) => 
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
 const home = mkdtempSync(join(tmpdir(), "wonders-")); mkdirSync(join(home, "data")); writeFileSync(join(home, "data", "google.json"), JSON.stringify({ key: "test-key-of-this-file" }));
 process.env.WONDERS_GOOGLE = `http://127.0.0.1:${(server.address() as { port: number }).port}`; const here = process.cwd(); process.chdir(home);
-const { googleKey, answer, googleReady, hear, say } = await import("../lib/google.ts"), { aloud } = await import("../lib/aloud.ts"), fresh = (n: number): Promise<typeof import("../lib/google.ts")> => import(`../lib/google.ts?${n}`), other = await fresh(2), third = await fresh(3), fourth = await fresh(4); process.chdir(here); // copies of their own, as if just started
+const { googleKey, answer, googleReady, hear, say, translate } = await import("../lib/google.ts"), { aloud } = await import("../lib/aloud.ts"), fresh = (n: number): Promise<typeof import("../lib/google.ts")> => import(`../lib/google.ts?${n}`), other = await fresh(2), third = await fresh(3), fourth = await fresh(4); process.chdir(here); // copies of their own, as if just started
 const all = async (message: string, past: { me: string; you: string }[] = []) => { let s = ""; for await (const x of answer(message, past, { words: ["book: kitob | книга"], site: "Poytaxt: Toshkent" }, "uz", AbortSignal.timeout(5000))) s += x; return s; };
 test.after(() => server.close());
 
@@ -34,6 +34,13 @@ test("an answer comes piece by piece, without the hidden thoughts", async () => 
   assert.deepEqual(body.input, [["user_input", "salom"], ["model_output", "Salom!"], ["user_input", "poytaxt?"]].map(([type, text]) => ({ type, content: [{ type: "text", text }] })), "the talk goes as real turns");
   assert.doesNotMatch(JSON.stringify(body), /<\/?[a-z]+>|Learner:|Teacher:/, "nothing that looks like a form to be filled in and sent back");
   assert.match(await all("belgi"), / Bo'lim, ma'no$/, "one kind of apostrophe");
+});
+test("a text to translate goes to the model as a text, not as a question to the teacher", async () => {
+  const text = "Hello bro what can I help you"; let got = ""; for await (const x of translate(text, "uz", AbortSignal.timeout(5000))) got += x;
+  assert.equal(got, "Toshkent — poytaxt (gemini-3.5-flash-lite)."); const { body } = seen.at(-1)!;
+  assert.match(body.system_instruction, /translator[\s\S]*Uzbek in Latin[\s\S]*word by word[\s\S]*never answer/i); assert.doesNotMatch(body.system_instruction, /You are the teacher/);
+  assert.equal(body.input.length, 1); assert.ok(body.input[0].content[0].text.endsWith(`\n\n${text}`)); assert.doesNotMatch(JSON.stringify(body), /<\/?[a-z]+>/);
+  for await (const _ of translate("Salom", "ru", AbortSignal.timeout(5000))); assert.match(seen.at(-1)!.body.system_instruction, /natural Russian/);
 });
 test("inner marks never reach the learner, even when the model writes them itself", async () => {
   const form = "<conversation>\nLearner: Men\n</conversation>\n<site>\n**Men** → I\n</site>\n<message>\nKimni nazarda tutyapsiz?\n</message>", clean = "Kimni nazarda tutyapsiz?";
