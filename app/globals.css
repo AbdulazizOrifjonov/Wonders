@@ -70,8 +70,10 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 .shake { animation: shake .4s; }
 .wave { animation: wave .42s ease-in-out calc(var(--i) * -.17s) infinite alternate; }
 .scan-line { background: linear-gradient(transparent 60%, rgb(110 175 255 / .55) 97%, #fff 99%, transparent); animation: scan 1.5s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
-.flash { opacity: 0; animation: flash .35s ease-out; }
-.camera-frame { --c: #fff; --w: 3px; --l: 2.2rem; background: linear-gradient(var(--c) 0 0) 0 0 / var(--l) var(--w), linear-gradient(var(--c) 0 0) 0 0 / var(--w) var(--l), linear-gradient(var(--c) 0 0) 100% 0 / var(--l) var(--w), linear-gradient(var(--c) 0 0) 100% 0 / var(--w) var(--l), linear-gradient(var(--c) 0 0) 0 100% / var(--l) var(--w), linear-gradient(var(--c) 0 0) 0 100% / var(--w) var(--l), linear-gradient(var(--c) 0 0) 100% 100% / var(--l) var(--w), linear-gradient(var(--c) 0 0) 100% 100% / var(--w) var(--l); background-repeat: no-repeat; opacity: .85; }
+.flash { pointer-events: none; opacity: 0; animation: flash .35s ease-out; }
+/* The window of the camera: clear inside, dark outside, four round corners (a border of which the mask leaves only the corners). Nothing over the camera may take the press of its buttons. */
+.camera-frame { pointer-events: none; position: relative; border-radius: 1.75rem; box-shadow: 0 0 0 200vmax rgb(5 11 28 / .7); }
+.camera-frame::after { content: ""; position: absolute; inset: -3px; border: 4px solid #fff; border-radius: 1.9rem; --l: 3.5rem; mask: linear-gradient(#000 0 0) 0 0, linear-gradient(#000 0 0) 100% 0, linear-gradient(#000 0 0) 0 100%, linear-gradient(#000 0 0) 100% 100%; mask-size: var(--l) var(--l); mask-repeat: no-repeat; }
 .ribbon { position: absolute; top: .85rem; right: -1.9rem; width: 7rem; padding: .12rem 0; transform: rotate(38deg); text-align: center; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: #fff; background: #d6294a; box-shadow: 0 3px 8px -3px rgb(120 10 40 / .6); }
 .art { transition: transform .5s var(--ease-out); }
 :is(a, button):hover > .art { transform: translateY(-8px) rotate(-6deg) scale(1.08); }
@@ -79,7 +81,7 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 /* A page that takes the whole window, like Premium: the menu steps aside. */
 body:has(.cover) { background: radial-gradient(95% 82% at 50% -8%, #2f7bf5 0%, #1450c4 34%, #0a2f86 66%, #061a4d 100%) #061a4d fixed; .pinned { display: none; } .snow { opacity: .5; } }
 /* The live talk with the teacher: the same evening blue over the whole window. */
-html:has(.talk) { overflow: hidden; }
+html:has(.talk, .camera) { overflow: hidden; }
 .talk { background: radial-gradient(70% 48% at 50% 34%, #3a86f7 0%, #1a5bd6 42%, transparent 100%), linear-gradient(#0d3a9c, #0a2c80 45%, #061a4d) #061a4d; }
 
 /* Flashcard */

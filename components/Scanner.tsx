@@ -18,7 +18,7 @@ let next = 1;
 
 /** Pictures in, flashcards out: the text is read on this device, the dictionary finds the words, the learner picks. */
 export function Scanner({ t, locale }: { t: Ui; locale: string }) {
-  const router = useRouter(), input = useRef<HTMLInputElement>(null), phone = useRef<HTMLInputElement>(null);
+  const router = useRouter(), input = useRef<HTMLInputElement>(null), phone = useRef<HTMLInputElement>(null), step = useRef(false);
   const [shots, setShots] = useState<Shot[]>([]), [camera, setCamera] = useState(false), [over, setOver] = useState(false), [lang, setLang] = useState<Lang | null>(null), [off, setOff] = useState<Record<string, boolean>>({}), [text, setText] = useState<string | null>(null);
   const change = (id: number, part: Partial<Shot>) => setShots((all) => all.map((s) => (s.id === id ? { ...s, ...part } : s)));
   const take = (files: Iterable<File> | null | undefined) => { const fresh = pictures(files).slice(0, 12).map((file): Shot => ({ id: next++, file, url: URL.createObjectURL(file), share: 0, state: "wait", text: "", words: [], unknown: [] })); if (fresh.length) setShots((all) => [...all, ...fresh]); };
@@ -44,14 +44,17 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
     router.push(`/practice?group=${encodeURIComponent(name)}&play=cards`);
   };
   const again = async () => { const found = await find(text ?? whole).catch(() => null); if (!found) return; setShots((all) => all.map((s, i) => (i ? { ...s, words: [], unknown: [], text: "" } : { ...s, words: found.words, unknown: found.unknown, text: text ?? whole }))); setText(null); };
-  const openCamera = () => ("mediaDevices" in navigator ? setCamera(true) : phone.current?.click());
+  /** The camera covers the whole screen, so the "back" key of a phone closes the camera and not the page: it has a step of its own in the history. */
+  const openCamera = () => { if (!("mediaDevices" in navigator)) return phone.current?.click(); history.pushState({ ...history.state, camera: true }, ""); step.current = true; setCamera(true); };
+  const shutCamera = () => { setCamera(false); if (step.current) { step.current = false; history.back(); } }; // once, however often the cross is pressed
+  useEffect(() => { if (!camera) return; const back = () => { step.current = false; setCamera(false); }; addEventListener("popstate", back); return () => removeEventListener("popstate", back); }, [camera]);
 
   return (
     <div className="mx-auto max-w-4xl" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
       <input ref={phone} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
 
-      {camera ? <Camera t={t} onShot={(f) => take([f])} onClose={() => setCamera(false)} /> : (
+      {camera ? <Camera t={t} last={shots.at(-1)?.url} onShot={(f) => take([f])} onClose={shutCamera} /> : (
         <section className={`tile rise relative overflow-hidden border-2 border-dashed p-5 text-center transition-colors duration-300 sm:p-7 ${over ? "border-fill bg-tint" : "border-sky"}`}>
           <Live name="camera" size={1.2} floor={-1.25} className={`mx-auto transition-transform duration-300 ${shots.length ? "h-32 w-44" : "h-52 w-72 max-w-full sm:h-60 sm:w-96"} ${over ? "scale-110" : ""}`} />
           <div className="mt-4 flex flex-wrap justify-center gap-3"><button type="button" onClick={openCamera} className="btn"><Icon name="camera" className="size-5" />{t.camOpen}</button><button type="button" onClick={() => input.current?.click()} className="btn btn-soft"><Icon name="image-square" className="size-5" />{t.camChoose}</button></div>

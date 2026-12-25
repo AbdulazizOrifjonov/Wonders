@@ -14,3 +14,8 @@ export function shrink(img: HTMLImageElement, place: Place): string {
   for (const q of [0.86, 0.74, 0.6, 0.45]) { const data = c.toDataURL("image/jpeg", q); if (data.length <= MOST) return data; }
   return c.toDataURL("image/jpeg", 0.3);
 }
+/** Which part of the camera's picture is on the screen when it covers a window of w × h: what the person sees is what gets taken. */
+export function visible(vw: number, vh: number, w: number, h: number) {
+  const scale = Math.max(w / vw, h / vh) || 1, width = w && h ? Math.min(vw, Math.round(w / scale)) : vw, height = w && h ? Math.min(vh, Math.round(h / scale)) : vh;
+  return { left: Math.round((vw - width) / 2), top: Math.round((vh - height) / 2), width, height };
+}
