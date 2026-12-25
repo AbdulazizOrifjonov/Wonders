@@ -9,7 +9,7 @@ function phone() {
   const full = (x: string | Request) => new URL(typeof x === "string" ? x : x.url, "https://w.app").href, req = (x: string | Request) => (typeof x === "string" ? new Request(full(x)) : x);
   const fetch = async (x: string | Request, o: RequestInit = {}) => {
     const file = new URL(full(x)).pathname;
-    if (/^\/(_next|3d|offline|ocr)\//.test(file)) {
+    if (/^\/(_next|3d|offline|ocr|emoji)\//.test(file)) {
       if (file.startsWith("/_next") && !file.startsWith(`/_next/static/${site.place}chunks/`)) return new Response("no", { status: 404 }); site.asked.push(file); if (!site.online || site.left-- <= 0) throw new TypeError("no net");
       if (file === "/offline/list.json") return Response.json({ version: site.words, pages: ["/", "/library", "/grammar"], files: [["/3d/robot.webp", 5, "r1"], ...Array.from({ length: 10 }, (_, i) => [`/emoji/${i}.webp`, 2, `e${i}`])], parcels: [["p-1.bin", 25, 11]], camera: [["/ocr/eng.gz", 3, "e1"]], words: { size: 6, pieces: [[`${site.words}-1.bin`, 3], [`${site.words}-2.bin`, 3]], it: {} } });
       const body = file.endsWith("p-1.bin") ? "robotE0E1E2E3E4E5E6E7E8E9" : file.startsWith("/_next") ? `code ${file} "static/${site.place}chunks/deep-${site.build[0]}.js"` : file.startsWith("/3d") ? "robot" : "abc"; return new Response(body);
@@ -57,9 +57,21 @@ test("without the net: a kept page, else the page that says so; words and mistak
   assert.match(await p.open("/library"), /\/library$/); assert.match(await p.open("/settings"), /\/settings$/); for (const x of ["/word/book", "/none", "/topics"]) assert.match(await p.open(x), /offline\.html$/, x);
 });
 test("the app leaves everything else to the browser", async () => {
-  const p = phone(); await p.start(); await p.fresh(); for (const x of ["/api/search?q=a", "/3d/robot.webp", "/_next/static/chunks/a.js"]) assert.equal(await p.send("fetch", { request: new Request(`https://w.app${x}`) }), undefined, x);
+  const p = phone(); await p.start(); await p.fresh(); for (const x of ["/api/search?q=a", "/offline/one-1.bin", "/app/wonders.apk"]) assert.equal(await p.send("fetch", { request: new Request(`https://w.app${x}`) }), undefined, x);
   assert.equal(await p.send("fetch", { request: new Request("https://w.app/api/tutor", { method: "POST", body: "x" }) }), undefined);
   for (const [, page] of readFileSync("public/sw.js", "utf8").match(/MAIN = \[([^\]]+)/)![1].matchAll(/"([^"]+)"/g)) assert.ok(existsSync(`app/[lang]${page === "/" ? "" : page}/page.tsx`), page);
+});
+test("everybody can go to every page without internet, without asking for anything", async () => {
+  const p = phone(); await p.start(); await p.fresh(); assert.ok(!p.told.length, "nothing is said about it"); await p.file("/emoji/640/3.webp"); p.site.online = false;
+  assert.match(await p.open("/grammar"), /\/grammar$/, "not one of the main sections"); for (const x of ["page-A", "deep-A"]) assert.match((await p.file(`/_next/static/chunks/${x}.js`))!, /code/, x);
+  assert.equal(await p.file("/3d/robot.webp"), "robot"); assert.equal(await p.file("/3d/640/robot.webp"), "robot", "another size of the same picture"); assert.equal(await p.file("/emoji/3.webp"), "abc", "a picture that was seen once"); await assert.rejects(p.file("/emoji/4.webp"));
+  for (const x of ["/offline/one-1.bin", "/emoji/5.webp"]) assert.ok(!p.site.asked.includes(x), `${x} is only for those who ask`); assert.equal(await p.open("/word/book").then((x) => /offline\.html$/.test(x)), true);
+});
+test("the core goes on after a lost connection, and a new version waits until all of it is here", async () => {
+  const p = phone(); await p.start(); p.site.left = 2; await p.fresh(); p.site.online = false; assert.match(await p.open("/library"), /\/library$/); assert.match(await p.open("/grammar"), /offline\.html$/);
+  p.site.online = true; p.site.left = Infinity; await p.fresh(); p.site.online = false; assert.match(await p.open("/grammar"), /AAA/);
+  p.site.online = true; p.site.build = "B".repeat(21); p.site.left = 1; await p.fresh(); assert.deepEqual(p.told, []); p.site.online = false; assert.match(await p.open("/grammar"), /AAA/, "the old one is whole");
+  p.site.online = true; p.site.left = Infinity; await p.fresh(); assert.deepEqual(p.told, ["new"]); p.site.online = false; assert.match(await p.open("/grammar"), /BBB/); assert.match((await p.file("/_next/static/chunks/page-B.js"))!, /code/);
 });
 test("everything for the time without internet: pages, pictures, scripts and the scripts behind them", async () => {
   const p = phone(); await p.start(); await p.keep("all"); assert.deepEqual([p.state()?.state, p.state()?.camera], ["ready", false]); assert.equal(p.state()!.done, p.state()!.all); p.site.online = false;
@@ -80,12 +92,13 @@ test("a new version of an app that is kept whole is taken only when all of it is
   const box = p.boxes.get("pocket-1")!; assert.ok(box.has("https://w.app/offline/two-1.bin")); assert.ok(!box.has("https://w.app/offline/one-1.bin"), "the old dictionary is thrown away");
 });
 test("what was kept can be thrown away", async () => {
-  const p = phone(); await p.start(); await p.keep("all"); await p.keep("off"); assert.equal(p.state()!.state, "off"); assert.ok(!p.boxes.has("pocket-1")); assert.equal(await p.file("/3d/robot.webp"), undefined, "the browser fetches it by itself again"); assert.ok(!p.boxes.has("pocket-1"));
+  const p = phone(); await p.start(); await p.keep("all"); await p.keep("off"); assert.equal(p.state()!.state, "off"); const box = p.boxes.get("pocket-1")!; for (const x of ["/offline/one-1.bin", "/emoji/7.webp", "/-/list", "/-/ready", "/-/wish"]) assert.ok(!box.has(`https://w.app${x}`), x);
+  p.site.online = false; assert.match(await p.open("/grammar"), /\/grammar$/, "the pages stay"); assert.match((await p.file("/_next/static/chunks/page-A.js"))!, /code/); assert.equal(await p.file("/3d/robot.webp"), "robot");
 });
 test("the scripts are found in the folder where Vercel puts them, and a copy without them is never called ready", async () => {
   const p = phone(); p.site.place = "immutable/"; await p.start(); await p.fresh(); await p.keep("all"); assert.equal(p.state()!.state, "ready");
   for (const x of ["page-A", "deep-A"]) assert.match((await p.file(`/_next/static/immutable/chunks/${x}.js`))!, /code/); p.site.online = false; assert.match((await p.file("/_next/static/immutable/chunks/deep-A.js"))!, /code/);
-  const q = phone(); q.site.place = "immutable/"; await q.start(); await q.fresh(); q.site.place = "moved/"; await q.keep("all"); assert.notEqual(q.state()!.state, "ready");
+  const q = phone(); q.site.place = "immutable/"; await q.start(); q.site.left = 0; await q.fresh(); q.site.left = Infinity; q.site.place = "moved/"; await q.keep("all"); assert.notEqual(q.state()!.state, "ready");
   const box = await p.caches.open("pocket-1"); p.site.online = true; await box.delete("/_next/static/immutable/chunks/deep-A.js"); await box.put("/-/ready", new Response("one all x")); await p.fresh(); // gathered by the first, faulty edition
   p.site.online = false; assert.match((await p.file("/_next/static/immutable/chunks/deep-A.js"))!, /code/, "mended by itself");
 });

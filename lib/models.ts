@@ -1,9 +1,8 @@
 // Every 3D object on the site, modelled for Wonders from simple shapes. The home banner draws them live;
-// the still pictures in public/3d are made from the same models on the /render page (npm run dev).
+// the still pictures in public/3d are made from the same models on the /render page (npm run dev). The people there (lib/progress.ts, lib/cast.ts) are drawn pictures.
 import * as THREE from "three";
 import { alive, all, arch, at, badge, ball, blob, box, crownEdge, crownWall, crystal, cut, cyl, dome, facets, ground, hill, joint, land, letterW, M, many, melt, mesh, PI, poly, ring, spike, tongue, tube, turned, type V } from "./parts";
 import type { Mood } from "./mood";
-import { human } from "./people";
 import { robot, type Feelings } from "./robot";
 
 const inMood = (o: THREE.Object3D, mood: Mood) => { o.userData.start = mood; return o; };
@@ -80,13 +79,6 @@ export const MODELS = {
   robotGirl: () => robot(true),
   // still pictures for the voices: the same two robots in another mood
   robotHappy: () => inMood(robot(), "happy"), robotProud: () => inMood(robot(), "proud"), robotGirlHappy: () => inMood(robot(true), "happy"), robotGirlWink: () => inMood(robot(true), "wink"),
-  person: () => human({ hair: "short", cloth: M.cloth }),
-  personDoppi: () => human({ hair: "short", cloth: M.clothWhite, trim: M.blue, hat: true }),
-  personGlasses: () => human({ hair: "side", cloth: M.clothSky, dye: M.brown, glasses: true }),
-  personGirl: () => human({ hair: "long", cloth: M.clothWhite, dye: M.brown, trim: M.sky }),
-  personBun: () => human({ hair: "bun", cloth: M.cloth, glasses: true }),
-  personScarf: () => human({ hair: "scarf", cloth: M.clothNavy }),
-
   crown: () => {
     const tips = 6, high = 1.3, r = 0.8, flare = 0.26, ringOf = (n: number, make: (a: number, i: number) => THREE.Object3D) => many(n, (i) => make((i / n) * PI * 2, i));
     const wide = (y: number) => r * (1 + flare * (y / high) ** 2);

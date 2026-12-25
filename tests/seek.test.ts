@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { READY, state } from "../lib/arena.ts";
 import { levelWords } from "../lib/dictionary.ts";
-import { duels, FOUND, WAITS, type View } from "../lib/duel.ts";
+import { FOUND } from "../lib/arena.ts";
+import { duels, WAITS, type View } from "../lib/duel.ts";
 import { players, type Person } from "../lib/players.ts";
 import { memory, type Store } from "../lib/store.ts";
 

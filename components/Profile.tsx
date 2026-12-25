@@ -12,9 +12,9 @@ import { BotArt } from "./BotArt";
 import { Count } from "./Count";
 import { Icon } from "./Icon";
 import type { Stop } from "./JourneyMap";
-import { Live } from "./Live";
 import { Rank } from "./PersonCard";
 import { PhotoPick } from "./PhotoPick";
+import { PocketAsk } from "./Pocket";
 import { day } from "./Premium";
 import { Ring } from "./Ring";
 import { Sheet } from "./Sheet";
@@ -33,7 +33,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
     <div className="mx-auto max-w-3xl">
       <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>
         <div className="relative mx-auto w-fit">
-          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]">{me.photo ? <img src={me.photo} alt="" className="pop size-full object-cover" /> : <Live key={p.look} name={p.look} className="size-full" size={1.12} />}</span></Ring>
+          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]">{me.photo ? <img src={me.photo} alt="" className="pop size-full object-cover" /> : <Art key={p.look} name={p.look} className="breathe size-48 translate-y-[5%] scale-[1.12] sm:size-55" />}</span></Ring>
           {has(p.premium, now) && <Turning name="crown" className="absolute -top-13 left-1/2 w-24 -translate-x-1/2" />}
           <button type="button" onClick={() => setEdit(true)} aria-label={t.editLook} title={t.editLook} className="round absolute right-1 bottom-3 bg-fill text-white shadow-[0_10px_20px_-8px_#0b2f83cc]"><Icon name="pencil-simple" className="size-5" /></button>
         </div>
@@ -45,6 +45,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
         <Link href="/practice" className="btn rise mt-6 w-full max-w-md text-lg" style={turn(4)}>{today ? t.goOn : t.go}<Icon name="arrow-right" className="size-5" /></Link>
       </header>
 
+      <PocketAsk t={t} />
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 
       <div className="later mt-4 grid gap-4 md:grid-cols-2">
@@ -84,8 +85,8 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
         <form className="mt-6" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
           <label className="block"><span className="mb-2 block font-medium">{t.yourName}</span><input value={p.name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => update((x) => ({ ...x, name: e.target.value }))} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /></label>
           {!me.user && <p className="mt-2 text-sm text-soft">{t.nameNote}</p>}
-          <fieldset className="mt-5"><legend className="mb-3 font-medium">{t.orLook}</legend><div className="grid grid-cols-3 gap-3">{LOOKS.map((l) => (
-            <label key={l} className={`flex cursor-pointer flex-col items-center gap-1 rounded-3xl border-2 p-2 text-center transition-colors has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill bg-tint dark:border-sky" : "border-line hover:border-sky"}`}><input type="radio" name="look" checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><Art name={l} className="size-22 sm:size-28" /><span className="text-sm leading-tight">{t[`look_${l}`]}</span></label>))}</div></fieldset>
+          <fieldset className="mt-5"><legend className="mb-3 font-medium">{t.orLook}</legend><div className="grid grid-cols-4 gap-1.5 sm:gap-3">{LOOKS.map((l) => (
+            <label key={l} className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 p-1 pb-1.5 text-center transition-colors sm:p-2 has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill bg-tint dark:border-sky" : "border-line hover:border-sky"}`}><input type="radio" name="look" checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><span className="block overflow-hidden rounded-2xl bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)]"><Art name={l} className="size-18 translate-y-[4%] scale-105 sm:size-24" /></span><span className="text-xs leading-tight sm:text-sm">{t[`look_${l}`]}</span></label>))}</div></fieldset>
           <button className="btn mt-6 w-full">{t.done}</button>
         </form>
       </Sheet>

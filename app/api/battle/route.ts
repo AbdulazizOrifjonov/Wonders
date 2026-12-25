@@ -1,5 +1,5 @@
 import { levelWords } from "@/lib/dictionary";
-import { cleanCount, cleanLevel } from "@/lib/arena";
+import { cleanCount, cleanLevel, RULES } from "@/lib/arena";
 import { draw } from "@/lib/draw";
 import { duels } from "@/lib/duel";
 import { daily, visitor } from "@/lib/limit";
@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   try {
     if (a.do === "here") { const all = await players().here(a.user, a.key); return all ? Response.json({ calls: all }, LIVE) : no("who", 401); }
     if (a.do === "bot") return calls(visitor(request)) ? Response.json(draw(words, cleanLevel(a.level), cleanCount(a.count)), LIVE) : no("many", 429); // a battle with the robot is played on the phone alone
+    if (a.v !== RULES && a.do !== "leave") return no("old", 409); // a page of a former version counts otherwise, so the two would see different games
     const game = duels(words), small = ["look", "start", "pick", "leave", "say"].includes(a.do), user = small ? await players().who(a.user, a.key) : null; // a link may be opened before one has a name
     if (a.do === "look") { const v = await game.look(a.id, user ?? undefined, !!a.full, a.memo); return v ? Response.json(v, LIVE) : no("gone", 404); }
     if (small) {

@@ -1,12 +1,13 @@
 // Keeps the app on the phone: it opens, and its sections answer a press, without waiting for a server in another country.
 // Pages change only when a new version is published, so all pages of one version and language lie in one box. A new version is fetched
 // into a box of its own while the old one is in use, and the next opening takes it whole: pages of two versions never meet.
-// Whoever wishes to have everything without internet (lib/keep.ts) gets all pages, and in the box FILES the scripts, the pictures and the dictionary.
+// Everybody gets the core by himself: every page, and in the box FILES its scripts and the pictures of the sections, so that one can go everywhere
+// without internet. Whoever wishes to have everything (lib/keep.ts) gets the dictionary and all other pictures too.
 // Whatever goes wrong here ends in an ordinary request to the net.
 const KEEP = "wonders-2", PAGE = "/app/offline.html", OWN = [PAGE, "/app/icon-192.png"];
 const MAIN = ["/", "/home", "/search", "/library", "/battle", "/journey", "/profile", "/tutor"], REST = 3000; // the phone first finishes opening the app
 const NEVER = /^\/(word|api)(\/|$)/; // there are half a million words
-const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g, PLACE = /\/_next\/static\/(?:[\w-]+\/)*?(?=(?:chunks|media)\/)/; // Vercel has them in a folder more: /_next/static/immutable/
+const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, CORE = /^\/(3d\/[\w-]+\.(webp|avif)|icons\.svg|app\/icon-48\.png)$/, PICTURE = /^\/(3d|emoji)\/(?:\d+\/)?([\w-]+\.webp)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g, PLACE = /\/_next\/static\/(?:[\w-]+\/)*?(?=(?:chunks|media)\/)/; // Vercel has them in a folder more: /_next/static/immutable/
 
 const kept = () => caches.open(KEEP), read = async (n) => (await (await kept()).match("/-/" + n))?.text(), write = async (n, v) => (await kept()).put("/-/" + n, new Response(v)), drop = async (n) => (await kept()).delete("/-/" + n);
 /** Notes that outlive a change of language, which empties the boxes of the pages: "wish" ("all" or "camera"), "ready", "list", "hashes". */
@@ -38,17 +39,17 @@ async function part(e) {
   const got = await net(e.request); if (now) e.waitUntil(keepPart(now, e.request, got.clone()).catch(() => {}));
   return got;
 }
-let wished; // unknown until the note has been read
-const wish = async () => { const w = await noted("wish"); wished = !!w; return w; };
-/** A script or a picture: from the device when everything is kept there. A script that was not foreseen is kept as it comes. */
+const wish = () => noted("wish");
+/** A script or a picture: from the device when it is there. What was not foreseen is kept as it comes. A picture that is not here in the size
+    asked for is shown in another one while there is no net. */
 async function file(e, path) {
   const plain = (r) => (e.request.destination === "worker" ? new Response(r.body, { status: r.status, headers: r.headers }) : r); // a worker takes its address from the answer, and what stands behind the # in it, which Next.js needs, would be lost
-  if (wished ?? (await wish())) {
-    const box = await files(), own = await box.match(path); if (own) return plain(own);
-    const got = await fetch(e.request); if (got.status === 200 && path.startsWith("/_next/static/")) e.waitUntil(box.put(path, got.clone()).catch(() => {}));
+  const box = await files(), own = await box.match(path); if (own) return plain(own);
+  const [, kind, name] = PICTURE.exec(path) ?? [];
+  try {
+    const got = await fetch(e.request); if (got.status === 200 && (kind || path.startsWith("/_next/static/"))) e.waitUntil(box.put(path, got.clone()).catch(() => {}));
     return plain(got);
-  }
-  return plain(await fetch(e.request));
+  } catch (lost) { if (kind) for (const size of ["", "160/", "640/", "960/"]) { const other = await box.match(`/${kind}/${size}${name}`); if (other) return other; } throw lost; }
 }
 
 /** Does `act` for every item, `width` of them at a time. */
@@ -65,10 +66,25 @@ async function scripts(name, strict = true) {
   const look = (text) => { place ??= PLACE.exec(text)?.[0] ?? "/_next/static/"; for (const [x] of text.matchAll(SCRIPT)) { const path = place + x; if (!seen.has(path)) { seen.add(path); next.push(path); } } };
   for (const r of await box.keys()) if (!new URL(r.url).search) look(await (await box.match(r)).text());
   if (strict) for (const x of next) must.add(x); // what a page itself names has to be there: a copy without it would look ready and not work
-  while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await fetch(path); if (got.status !== 200) { if (must.has(path)) throw new Error(`${path} ${got.status}`); return void seen.delete(path); } await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
+  while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await (strict ? fetch(path) : fetch(path).catch(() => ({ status: 0 }))); if (got.status !== 200) { if (must.has(path)) throw new Error(`${path} ${got.status}`); return void seen.delete(path); } await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
   return seen;
 }
 const wanted = async () => { const r = await fetch(LIST, { cache: "no-cache" }); if (!r.ok) throw new Error("list"); return r.json(); };
+/** The core for one box of pages. False when the site has published another version meanwhile; an error when the net is lost: the next time goes on from there. */
+async function core(name) {
+  const mark = "/-/core"; if ((await (await (await caches.open(name)).match(mark))?.text()) === String(WAY)) return true;
+  await scripts(name); // first what the main sections need, then the other pages
+  const list = await wanted(); if (!(await pages(name, list.pages))) return false; await scripts(name);
+  const box = await files(), was = JSON.parse((await noted("hashes")) ?? "{}"), have = new Set((await box.keys()).map(pathOf)), some = list.files.filter(([path, , hash]) => CORE.test(path) && (!have.has(path) || was[path] !== hash));
+  await pool(some, 4, async ([path, size, hash]) => { await take(box, path, size); was[path] = hash; }); await note("hashes", JSON.stringify(was));
+  if (!(await wish())) await slim(was); // the pictures that came by themselves may be of the version before
+  await (await caches.open(name)).put(mark, new Response(String(WAY))); return true;
+}
+/** Leaves the core and nothing else. `was`: the pictures whose contents are known. */
+async function slim(was = {}) {
+  const box = await files(), good = new Set(); for (const k of [await read("now"), await read("next"), ...(await caches.keys()).filter((x) => x.startsWith(KEEP + " "))]) if (k) for (const path of await scripts(k, false)) good.add(path);
+  for (const r of await box.keys()) { const path = pathOf(r); if (path.startsWith("/-/") ? /^\/-\/(wish|ready|list)$/.test(path) : !good.has(path) && !(CORE.test(path) && (path in was || !Object.keys(was).length))) await box.delete(r); }
+}
 
 let busy;
 const fresh = (rest = REST) => (busy ??= renew(rest).finally(() => { busy = undefined; }));
@@ -77,13 +93,15 @@ async function renew(rest) {
     await new Promise((r) => setTimeout(r, rest));
     if (!(await caches.match(PAGE))) await (await kept()).addAll(OWN); // a change of language empties everything
     const home = await fetch("/", { cache: "no-cache" }), name = home.ok ? version(await home.clone().text()) : null, now = await read("now"); if (!name) return;
-    if (name === now) return void (await drop("next"));
+    const small = self.navigator?.connection?.saveData && !(await wish()); // whoever saves bytes gets the main sections only
+    if (name === now) { await drop("next"); if (!small) await core(name); return; }
     if (name !== (await read("next"))) {
-      const all = now && (await wish()); if (!(await pages(name, all ? (await wanted()).pages : MAIN, home))) return void (await caches.delete(name)); if (all) await scripts(name);
+      if (!(await pages(name, MAIN, home)) || (now && !small && !(await core(name)))) return void (await caches.delete(name)); // a new version is used only when all of it is here
       if (now) for (const r of await (await caches.open(now)).keys()) if (new URL(r.url).searchParams.has("_rsc")) await net(r).then((got) => keepPart(name, r, got)).catch(() => {});
       await write(now ? "next" : "now", name); for (const k of await caches.keys()) if (k.startsWith(KEEP + " ") && k !== name && k !== now) await caches.delete(k);
     }
     if (now) await say("new"); // components/Fresh.tsx
+    else if (!small) await core(name);
   } catch { /* no net: next time */ }
 }
 
@@ -95,7 +113,7 @@ async function load(path, size) {
 }
 const put = (box, path, body, type) => box.put(path, new Response(body, { headers: { "Content-Type": type } })), take = async (box, path, size) => put(box, path, ...(await load(path, size)));
 const TYPE = { webp: "image/webp", avif: "image/avif", png: "image/png", svg: "image/svg+xml", js: "text/javascript" };
-const WAY = 2; // raised when this file has gathered something wrong: every device then looks through its copy once more and brings what is missing
+const WAY = 3; // raised when this file has gathered something wrong: every device then looks through its copy once more and brings what is missing
 let work, told, halt = new AbortController(); const LONG = 200_000; // one download at a time, and how far it is; a browser stops a worker that is busy for more than five minutes
 const gather = () => (work ??= bring(Date.now() + LONG).catch(async (e) => { if (halt.signal.aborted) return; const more = e.message === "rest"; if (!more) console.warn("offline:", e.message); await say({ keep: (told = { ...told, state: e.name === "QuotaExceededError" ? "full" : more ? "loading" : "waiting" }), more }); }).finally(() => { work = undefined; }));
 async function bring(until) {
@@ -126,7 +144,7 @@ self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((all) =>
 self.addEventListener("message", (e) => {
   if (e.data === "fresh") e.waitUntil(fresh().then(wish).then((w) => w && gather()));
   const keep = e.data?.keep; // "all", "camera": bring it; "on": go on, the page is still open; "off": throw it away
-  if (keep === "off") { halt.abort(); e.waitUntil(Promise.resolve(work).then(() => { halt = new AbortController(); return caches.delete(FILES); }).then(gather)); }
+  if (keep === "off") { halt.abort(); e.waitUntil(Promise.resolve(work).then(() => { halt = new AbortController(); return slim(); }).then(gather)); }
   else if (keep === "on") e.waitUntil(gather());
   else if (keep) e.waitUntil(note("wish", keep).then(gather).then(gather)); // the second one takes up a wish that came while the first download was going on
 });
@@ -135,5 +153,5 @@ self.addEventListener("fetch", (e) => {
   if (r.mode === "navigate" && !u.pathname.startsWith("/app/")) e.respondWith(open(e, u.pathname).catch(() => fetch(r)));
   else if (u.searchParams.has("_rsc") && r.headers.has("next-router-prefetch")) e.respondWith(part(e));
   else if (OWN.includes(u.pathname)) e.respondWith(fetch(r).catch(async () => (await caches.match(u.pathname)) ?? Response.error()));
-  else if (FILE.test(u.pathname) && wished !== false) e.respondWith(file(e, u.pathname));
+  else if (FILE.test(u.pathname)) e.respondWith(file(e, u.pathname));
 });

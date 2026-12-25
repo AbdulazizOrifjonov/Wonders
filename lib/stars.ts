@@ -19,7 +19,7 @@ const share = (words: number, hard: number) => Math.min(1, Math.max(0, (1 + Math
 /** The chance of the right answer out of four, guesses included. */
 export const chance = (words: number, level: string) => 0.25 + 0.75 * share(words, HARD[level] ?? HARD.mix);
 
-export type Result = { /** 1 won, 0.5 even, 0 lost */ won: 0 | 0.5 | 1; right: number; count: number; level: string; how: How; at: number };
+export type Result = { /** 1 won, 0.5 even, 0 lost */ won: 0 | 0.5 | 1; right: number; count: number; level: string; how: How; at: number; /** how long a right answer took, in milliseconds */ pace?: number };
 export type How = "friend" | "random" | "bot";
 /** The estimate after a battle: it moves to what the answers show, quickly in the first ten battles, then calmly. A win adds a little, but easy words never lift anybody above what they can prove. */
 export function guess(words: number, rated: number, r: Pick<Result, "won" | "right" | "count" | "level">): number {
@@ -32,7 +32,7 @@ export function guess(words: number, rated: number, r: Pick<Result, "won" | "rig
 export const starsFor = (r: Pick<Result, "won" | "right" | "count">, double = OPEN) => (r.count ? (Math.ceil(r.right / 2) + (r.won === 1 ? 5 : r.won ? 3 : 1)) * (double ? 2 : 1) : 0);
 
 type Today = { day: string; games: number; won: number; /** without a defeat, now and at best */ run: number; best: number; right: number; friends: number; long: number };
-export type Arena = { words: number; rated: number; stars: number; /** days with a battle */ days: string[]; /** prizes that were taken: "2026-12-25:run", "sure" */ got: string[]; today: Today; own: FrameId[]; frame: FrameId | ""; count: number; level: string };
+export type Arena = { words: number; rated: number; stars: number; /** days with a battle */ days: string[]; /** prizes that were taken: "2026-12-25:run", "sure" */ got: string[]; today: Today; own: FrameId[]; frame: FrameId | ""; count: number; level: string; /** how long a right answer usually takes, in milliseconds */ pace?: number; /** above 0: the learner has won the last games with AI players, below 0: lost them (lib/rival.ts) */ ai?: number };
 const morning = (day = ""): Today => ({ day, games: 0, won: 0, run: 0, best: 0, right: 0, friends: 0, long: 0 });
 export const FRAMES = [["gold", 300], ["ice", 500], ["fire", 800], ["night", 1_200], ["crystal", 2_000], ["royal", 5_000]] as const;
 export type FrameId = (typeof FRAMES)[number][0];
@@ -44,7 +44,7 @@ export function cleanArena(x: any): Arena {
   const n = (v: unknown, most = 1e7) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0)), list = (v: unknown): any[] => (Array.isArray(v) ? v : []), own = FRAMES.map(([id]) => id).filter((id) => list(x.own).includes(id)), day = x.today;
   return { words: n(x.words, MOST) < LEAST ? FIRST : n(x.words, MOST), rated: n(x.rated), stars: n(x.stars), days: [...new Set(list(x.days).filter(isDay))].sort().slice(-400), got: list(x.got).filter((g) => typeof g === "string").slice(-40),
     today: isDay(day?.day) ? { day: day.day, games: n(day.games), won: n(day.won), run: n(day.run), best: n(day.best), right: n(day.right), friends: n(day.friends), long: n(day.long) } : morning(),
-    own, frame: own.find((id) => id === x.frame) ?? "", count: Math.min(100, Math.max(5, n(x.count) || start.count)), level: x.level in HARD ? x.level : "mix" };
+    own, frame: own.find((id) => id === x.frame) ?? "", count: Math.min(100, Math.max(5, n(x.count) || start.count)), level: x.level in HARD ? x.level : "mix", ...(n(x.pace) && { pace: Math.max(300, n(x.pace, 10_000)) }), ...(Number.isFinite(x.ai) && { ai: Math.min(3, Math.max(-3, Number(x.ai))) }) };
 }
 /** What was done today; yesterday's list is gone. */
 export const todayOf = (a: Arena, now: number): Today => (a.today.day === dayKey(now) ? a.today : morning(dayKey(now)));
@@ -53,7 +53,8 @@ export const todayOf = (a: Arena, now: number): Today => (a.today.day === dayKey
 export function played(a: Arena, r: Result): { arena: Arena; stars: number } {
   if (!r.count) return { arena: a, stars: 0 };
   const t = todayOf(a, r.at), run = r.won ? t.run + 1 : 0, stars = starsFor(r), day = dayKey(r.at);
-  return { stars, arena: { ...a, words: guess(a.words, a.rated, r), rated: a.rated + 1, stars: a.stars + stars, days: a.days.includes(day) ? a.days : [...a.days, day].slice(-400),
+  const pace = r.pace ? Math.round(a.pace ? a.pace * 0.6 + r.pace * 0.4 : r.pace) : a.pace, ai = r.how === "bot" ? Math.round(((a.ai ?? 0) * 0.6 + (r.won * 2 - 1)) * 100) / 100 : a.ai;
+  return { stars, arena: { ...a, ...(pace && { pace }), ...(ai !== undefined && { ai }), words: guess(a.words, a.rated, r), rated: a.rated + 1, stars: a.stars + stars, days: a.days.includes(day) ? a.days : [...a.days, day].slice(-400),
     today: { day, games: t.games + 1, won: t.won + Number(r.won === 1), run, best: Math.max(t.best, run), right: t.right + r.right, friends: t.friends + Number(r.how !== "bot"), long: t.long + Number(r.count >= 30) } } };
 }
 

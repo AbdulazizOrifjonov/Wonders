@@ -1,4 +1,5 @@
 "use client";
+import { RULES } from "./arena";
 import { api } from "./net";
 import { useSyncExternalStore } from "react";
 import { cardOf, join, parse } from "./progress";
@@ -35,7 +36,7 @@ async function post<T>(path: string, body: object, most: number): Promise<T | st
 
 /** Takes a username, or lets its owner in: the password decides. Null when it went well. */
 export async function enter(user: string, password: string): Promise<string | null> {
-  const m = read(), copy = progress(); let key = ""; try { key = await keyOf(user, password); } catch { return "old"; }
+  const m = read(), copy = progress(); let key = ""; try { key = await keyOf(user, password); } catch { return "cannot"; }
   const got = await post<Person & { copy?: string }>("/api/people", { v: ERA, login: m.user !== user, user, key, card: card(), copy, ...(m.key && { last: m.key }), ...(m.photo && { photo: m.photo }), ...(m.user && m.user !== user && { before: m.user }) }, 25_000);
   if (typeof got === "string") return got;
   let photo = m.photo; if (got.photo && (got.copy || !photo)) photo = await picture(got) ?? photo; else if (got.copy) photo = null;
@@ -58,7 +59,7 @@ export function setPhoto(photo: string | null) { put({ photo }); if (read().user
 /** Asks about battles. If the server has forgotten this learner (it keeps names for a long time, but promises nothing), the phone says once more who it is.
     Whatever the server answers, the name stays on the phone: nobody is ever signed out by an answer. */
 export async function battle<T>(what: string, more: object = {}): Promise<T | string> {
-  const go = () => { const { user, key } = read(); return post<T>(what === "bot" ? "/api/battle?bot" : "/api/battle", { do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 6_000 : 12_000); }, got = await go();
+  const go = () => { const { user, key } = read(); return post<T>(what === "bot" ? "/api/battle?bot" : "/api/battle", { v: RULES, do: what, user, key, ...more }, what === "pick" ? 4_000 : what === "here" ? 6_000 : 12_000); }, got = await go();
   if (got !== "who" || !read().user) return got;
   if (Date.now() - refused < 600_000) return "taken"; const lost = await claim(true); if (lost === "taken") refused = Date.now();
   return lost ?? go();

@@ -6,12 +6,12 @@ import { enter, useMe } from "@/lib/useMe";
 import { Icon } from "./Icon";
 
 /** What went wrong, in words. */
-export const why = (error: string, t: Ui) => ({ taken: t.userTaken, pass: t.passShort, name: t.userRule, nobody: t.friendNone, self: t.friendSelf, gone: t.battleGone, full: t.battleFull, many: t.tooMany, net: t.noNet })[error] ?? t.notNow;
+export const why = (error: string, t: Ui) => ({ taken: t.userTaken, pass: t.passShort, name: t.userRule, nobody: t.friendNone, self: t.friendSelf, gone: t.battleGone, full: t.battleFull, many: t.tooMany, net: t.noNet, old: t.oldApp })[error] ?? t.notNow;
 
 const LEAST = 6, FIELD = "flex min-h-13 items-center rounded-2xl border-[1.5px] border-line bg-paper pr-3 pl-4 text-lg focus-within:border-sky", INPUT = "min-w-0 flex-1 bg-transparent py-2 pl-0.5 placeholder:text-soft/60";
 /** The name and the password: a new name is taken with them, and the owner of a name comes in with them, in an app installed anew or on another device. */
-export function UserName({ t, onDone }: { t: Ui; onDone?: () => void }) {
-  const me = useMe(), [text, setText] = useState<string | null>(null), [pass, setPass] = useState(""), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), [good, setGood] = useState(false);
+export function UserName({ t, first, onDone }: { t: Ui; /** a proposal */ first?: string; onDone?: () => void }) {
+  const me = useMe(), [text, setText] = useState<string | null>(first || null), [pass, setPass] = useState(""), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false), [good, setGood] = useState(false);
   const now = text ?? me.user ?? "", typed = () => { setError(null); setGood(false); };
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); if (busy) return; const name = username(now); if (!name) return setError("name"); if (pass.length < LEAST) return setError("pass");

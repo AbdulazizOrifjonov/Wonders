@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import { search } from "../lib/dictionary.ts";
 import { gloss, PAST, PHRASES } from "../lib/gloss.ts";
@@ -34,7 +34,7 @@ test("a group made from a picture gets a free name and each word once", () => {
 test("name and figure are kept, damaged ones are put right", () => {
   const back = parse(JSON.stringify({ ...empty, name: "Lola", look: "personScarf" })); assert.deepEqual([back.name, back.look], ["Lola", "personScarf"]);
   const bad = parse(JSON.stringify({ name: 5, look: "../x" })); assert.deepEqual([bad.name, bad.look], ["", "person"]); assert.equal(parse(JSON.stringify({ name: "x".repeat(99) })).name.length, MAX_NAME);
-  const models = readFileSync("lib/models.ts", "utf8"); for (const l of LOOKS) assert.ok(models.includes(`  ${l}: () =>`), l);
+  for (const l of LOOKS) for (const dir of ["", "160/", "640/", "960/"]) assert.ok(existsSync(`public/3d/${dir}${l}.webp`), l);
 });
 test("awards follow the work and a missed day does not take one away", () => {
   const now = new Date(2026, 11, 23, 15).getTime(), days = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [`2026-11-0${d}`, 3])), p: Progress = { ...empty, days };

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
-import { LIMIT, READY, SHOWN, state } from "../lib/arena.ts";
+import { FAST, LIMIT, LOST as AWAY_AFTER, POINT, READY, SHOWN, state } from "../lib/arena.ts";
 import { levelWords } from "../lib/dictionary.ts";
 import { draw } from "../lib/draw.ts";
 import { duels, type View } from "../lib/duel.ts";
@@ -69,8 +69,19 @@ test("two friends play a whole battle and see the same", async () => {
     time.now += 300; v = (await game.pick(made.id, "aziza", i, right[i], i === 1 ? 700 : 1_100))!; assert.equal((await game.pick(made.id, "aziza", i, right[i], 100))!.sides[1]!.picks.length, i + 1, "a second press changes nothing");
     time.now += SHOWN;
   }
-  const s = state(5, v.sides[0], v.sides[1], time.now); assert.deepEqual([s.phase, s.score, s.right, s.firsts, s.winner], ["over", [3, 2], [4, 5], [0, 1, 1, 0, 0], 0]);
+  const s = state(5, v.sides[0], v.sides[1], time.now); assert.deepEqual([s.phase, s.score, s.right, s.firsts, s.winner], ["over", [55, 60], [4, 5], [0, 1, 1, 0, 0], 1]);
   const last = (await game.look(made.id, "ali_01", true))!; assert.deepEqual(last.right, right); assert.deepEqual(last.sides, (await game.look(made.id, "aziza", true))!.sides);
+});
+test("each phone hears when the other one was last there, so a lost connection is told at once", async () => {
+  const { people, game, time } = world(), [ali, vali] = await Promise.all(["ali_01", "vali_01"].map((user, i) => people.claim({ user, key: K("ab"[i]), card: { name: user } }))) as Exclude<Awaited<ReturnType<typeof people.claim>>, string>[];
+  const made = await game.make(ali, "vali_01", 5, "A1") as View; await game.reply(made.id, vali, true); await game.start(made.id, "ali_01");
+  await game.look(made.id, "vali_01", false); const there = time.now, a = (await game.look(made.id, "ali_01", false))!; assert.equal(a.last, there);
+  for (let i = 0; i < 10; i++) { time.now += 1_000; await game.look(made.id, "ali_01", false); } // Vali's phone is silent now
+  const later = (await game.look(made.id, "ali_01", false))!; assert.ok(later.now - later.last! >= AWAY_AFTER, "Ali sees that Vali is away"); await game.look(made.id, "vali_01", false);
+  const back = (await game.look(made.id, "ali_01", false))!; assert.equal(back.last, time.now, "and that he is back"); assert.equal(newer(back, { ...back, last: there }).last, back.last, "an older reply does not take him away again");
+});
+test("a page of an older version is asked to renew, it never counts in another way", () => {
+  assert.match(readFileSync("app/api/battle/route.ts", "utf8"), /a\.v !== RULES && a\.do !== "leave"\) return no\("old", 409\)/); assert.match(readFileSync("lib/useMe.ts", "utf8"), /\{ v: RULES, do: /);
 });
 test("a no, a call taken back, an open link and a stranger", async () => {
   const { people, game, time } = world(), one = async (user: string, key: string) => (await people.claim({ user, key: K(key), card: { name: user } })) as Exclude<Awaited<ReturnType<typeof people.claim>>, string>;
@@ -99,7 +110,7 @@ test("a store that shows old things for a while loses no answer and turns no pho
     take(1, await game.pick(id, names[1], i, right[i], 800, seen[1].memo)); for (let n = 0; n < 12; n++) { time.now += SHOWN / 12; for (const k of [0, 1] as const) take(k, await game.look(id, names[k], false, seen[k].memo)); }
     for (const k of [0, 1] as const) assert.deepEqual(seen[k].sides.map((s) => s!.picks.length), [i + 1, i + 1], `word ${i + 1} on phone ${k}`);
   }
-  assert.ok(old > 200, `old answers were met: ${old}`); for (const v of seen) assert.deepEqual(state(N, v.sides[0], v.sides[1], time.now).score, [N, 0]);
+  assert.ok(old > 200, `old answers were met: ${old}`); for (const v of seen) assert.deepEqual(state(N, v.sides[0], v.sides[1], time.now).score, [N * (POINT + FAST), N * POINT]);
   assert.ok(!Buffer.from(made.memo, "base64url").toString("latin1").includes("picks"), "nobody can read the note, so it tells no right answer"); time.now += 10_000; assert.ok(await game.look(id, names[0], true, made.memo.slice(0, -2) + "xx"), "a forged note is passed over");
 });
 

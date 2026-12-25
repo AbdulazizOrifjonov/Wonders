@@ -7,13 +7,21 @@ export type Pick = [word: number, option: number, right: 0 | 1, took: number, at
 export type Side = { joined: number; /** the one who called began the game */ start?: number; left?: number; no?: number; picks: Pick[] };
 export type Phase = "waiting" | "refused" | "lobby" | "ready" | "ask" | "shown" | "over";
 export type Who = 0 | 1;
-export type State = { phase: Phase; /** the word, from 0 */ i: number; /** when this phase ends, 0 if nobody knows */ until: number; opens: number; /** who was first on each finished word */ firsts: (Who | null)[]; score: [number, number]; right: [number, number]; /** who went away before the end */ gone: Who | null; winner: Who | null };
+export type State = { phase: Phase; /** the word, from 0 */ i: number; /** when this phase ends, 0 if nobody knows */ until: number; opens: number; /** who was first on each finished word */ firsts: (Who | null)[]; /** points: see POINT */ score: [number, number]; /** words found */ right: [number, number]; /** who went away before the end */ gone: Who | null; winner: Who | null };
 
 export const MIN = 5, MAX = 100, COUNTS = [10, 20, 30, 50, 100] as const, LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
-/** Milliseconds. LIMIT: for one word. GRACE: after the first right answer, so that a slow connection never decides who was first. SHOWN: the right answer is looked at. READY: 3, 2, 1. WAIT: then the game begins by itself. */
-export const LIMIT = 10_000, GRACE = 1_200, SHOWN = 1_700, READY = 3_600, WAIT = 15_000;
+/** The number of these rules. A phone says by which it plays; one that still has the page of a former version is asked to take the new one (app/api/battle), or the two would see different games. */
+export const RULES = 2;
+/** A word that was found brings POINT to each of the two, and half as much again (FAST) to the quicker one. */
+export const POINT = 10, FAST = 5;
+/** Milliseconds. LIMIT: for one word. GRACE: how long the other one still has after the first right answer: enough to find it too, and a slow connection never decides who was first. SHOWN: the right answer is looked at. READY: 3, 2, 1. WAIT: then the game begins by itself. */
+export const LIMIT = 10_000, GRACE = 4_000, SHOWN = 1_700, READY = 3_600, WAIT = 15_000;
+/** Two who were brought together look at each other for so long before 3, 2, 1. */
+export const FOUND = 2_500;
 /** So many words in a row without an answer, and so long in all: that person has gone. Against somebody very quick five words pass in a few seconds, and a slower player is still there. */
-const AWAY = 5, SILENT = 24_000;
+const AWAY = 4, SILENT = 24_000;
+/** Without a sign for so long, the connection of the other one is broken: the phone says so and waits. */
+export const LOST = 9_000;
 
 /** The little pictures that two players send each other; they lie in public/emoji. */
 export const SAYS = ["👋", "👍", "🔥", "💪", "❤️", "⚡", "😴", "🤝"] as const;
@@ -38,7 +46,7 @@ export function state(count: number, host: Side, guest: Side | null, now: number
     if (left <= Math.min(now, closes)) return end(leaver);
     if (now < closes) return { ...s, i, opens, phase: "ask", until: closes };
     const first: Who | null = a?.[2] && b?.[2] ? (a[3] !== b[3] ? (a[3] < b[3] ? 0 : 1) : a[4] <= b[4] ? 0 : 1) : a?.[2] ? 0 : b?.[2] ? 1 : null;
-    s.firsts.push(first); if (first !== null) s.score[first]++; if (a?.[2]) s.right[0]++; if (b?.[2]) s.right[1]++;
+    s.firsts.push(first); [a, b].forEach((p, k) => { if (!p?.[2]) return; s.right[k]++; s.score[k] += POINT + (first === k ? FAST : 0); });
     [a, b].forEach((p, k) => { quiet[k] = p ? 0 : quiet[k] + 1; still[k] = p ? 0 : still[k] + closes - opens; }); const away = quiet.map((n, k) => n >= AWAY && still[k] >= SILENT);
     if (now < closes + SHOWN) return { ...s, i, opens, phase: "shown", until: closes + SHOWN };
     if (away[0] || away[1]) return end(away[0] && away[1] ? null : away[0] ? 0 : 1);
@@ -46,6 +54,9 @@ export function state(count: number, host: Side, guest: Side | null, now: number
   }
   return end(null);
 }
+
+/** What one word brought to one of the two. */
+export const worth = (firsts: State["firsts"], who: Who, i: number, right: boolean) => (right ? POINT + (firsts[i] === who ? FAST : 0) : 0);
 
 /** The answer of one player, or null when it comes too late, a second time or for another word. The phone says how long it took since the word
     stood on its own screen; the server believes it only as far as the way there and back can explain. */

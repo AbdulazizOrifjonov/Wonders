@@ -4,13 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ahead, broken, daily, FIRST, mend, MEND, row, SURE, SURE_PRIZE, sure, tasks, thisWeek, type TaskId } from "@/lib/stars";
 import type { Ranking } from "@/lib/players";
-import type { ModelName } from "@/lib/models";
 import type { Ui } from "@/lib/ui";
 import { follow, ranking, useMe } from "@/lib/useMe";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
 import { Bar, fill, Gift, levelName, Rules, StarPill, Take, turn } from "./Arena";
-import { Art } from "./Art";
+import { Art, type Picture } from "./Art";
 import { Avatar } from "./Avatar";
 import { BotArt } from "./BotArt";
 import { Count } from "./Count";
@@ -18,7 +17,7 @@ import { Fights } from "./Fights";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 
-const TASK_ART: Record<TaskId, ModelName> = { three: "battle", run: "flame", five: "trophy", right: "target", real: "person", long: "book" };
+const TASK_ART: Record<TaskId, Picture> = { three: "battle", run: "flame", five: "trophy", right: "target", real: "person", long: "book" };
 
 /** The front page of Word Battle: how many words the learner knows, what is left to do today, and one button that begins a game. */
 export function BattleHome({ t }: { t: Ui }) {
@@ -27,7 +26,7 @@ export function BattleHome({ t }: { t: Ui }) {
   const next = ahead(a.words), prize = daily(a, now), test = sure(a, now), run = row(a, now), days = thisWeek(a, now), names = t.weekDays.split(","), list = tasks(a, now), lost = broken(a, now), name = p.name.trim() || (me.user ? `@${me.user}` : t.you);
   const go = (href: string) => { setSheet(null); router.push(href); };
   const modes: [string, React.ReactNode, string, string][] = [["/battle?go=random", <Art key="a" name="globe" className="size-16" />, t.modeRandom, t.modeRandomText], ["/battle?go=friend", <Art key="b" name="personDoppi" className="size-16" />, t.modeFriend, t.modeFriendText], ["/battle?go=bot", <BotArt key="c" className="size-16" />, t.modeBot, t.modeBotText]];
-  const tiles: [string, ModelName, React.ReactNode, string][] = [["top", "trophy", rank?.place ? <>#<Count to={rank.place} /></> : "–", t.ranking], ["friends", "links", <Count key="f" to={p.friends.length} />, t.friends], ["games", "battle", <Count key="g" to={p.games} />, t.games]];
+  const tiles: [string, Picture, React.ReactNode, string][] = [["top", "trophy", rank?.place ? <>#<Count to={rank.place} /></> : "–", t.ranking], ["friends", "links", <Count key="f" to={p.friends.length} />, t.friends], ["games", "battle", <Count key="g" to={p.games} />, t.games]];
   return (
     <div className="mx-auto max-w-2xl">
       <header className="mb-5 flex items-center justify-between gap-3"><h1 className="rise text-2xl font-bold sm:text-3xl">{t.battle}</h1><StarPill label={t.stars} /></header>

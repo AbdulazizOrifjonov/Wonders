@@ -1,3 +1,4 @@
+import { isCast, type CastId } from "./cast.ts";
 import { DAY, dayKey, daysBack } from "./day.ts";
 import { cleanPlan, type Plan } from "./plan.ts";
 import { PLANS, type Premium } from "./plans.ts";
@@ -7,16 +8,16 @@ export { dayKey };
 
 export type Saved = { word: string; uz: string; ru: string };
 export type Group = { name: string; words: Saved[] };
-/** The 3D figures a learner can choose from; the names are models in lib/models.ts. */
-export const LOOKS = ["person", "personDoppi", "personGlasses", "personGirl", "personBun", "personScarf"] as const;
+/** The 3D figures a learner can choose from: pictures in public/3d. */
+export const LOOKS = ["person", "personDoppi", "personGlasses", "personCap", "personGirl", "personBun", "personScarf", "personCurly"] as const;
 export type Look = (typeof LOOKS)[number];
-/** The robot is no learner: it plays when nobody else is there. */
-export type Face = Look | "robot";
-/** One battle that is over: with whom, how many words each of the two took, and what it brought. */
+/** The teacher and the ten of lib/cast.ts are no learners: they play when nobody else is there. */
+export type Face = Look | CastId | "robot";
+/** One battle that is over: with whom, the points of each of the two, and what it brought. */
 export type Fight = { id: string; user: string; name: string; look: Face; photo: number; mine: number; theirs: number; won: boolean; at: number; how?: How; stars?: number; /** the size of vocabulary before and after */ from?: number; to?: number; /** words answered rightly, and all of them */ right?: number; count?: number };
 /** `days` counts the answers given on each day, `recent` keeps the last searches, `goal` is answers a day. */
 export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look; /** the last battles, and how many there were */ fights: Fight[]; games: number; won: number; /** stars, the estimate of vocabulary and the tasks of Word Battle */ arena: Arena; /** from the questions at the start */ plan: Plan | null; /** usernames */ friends: string[] };
-export const MAX_NAME = 24;
+export const MAX_NAME = 32;
 export const GOALS = [10, 20, 30, 50];
 export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person", fights: [], games: 0, won: 0, arena: start, plan: null, friends: [] };
 
@@ -44,7 +45,7 @@ export function parse(raw: string | null): Progress {
     premium: PLANS.some((x) => x.id === data?.premium?.plan) && Number.isFinite(data.premium.until) ? { plan: data.premium.plan, until: data.premium.until } : null,
     name: typeof data?.name === "string" ? data.name.slice(0, MAX_NAME) : "",
     look: LOOKS.includes(data?.look) ? data.look : empty.look,
-    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: f.look === "robot" || LOOKS.includes(f.look) ? f.look : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
+    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: f.look === "robot" || isCast(f.look) || LOOKS.includes(f.look) ? f.look : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
     games: Math.max(0, Number(data?.games) || 0), won: Math.max(0, Number(data?.won) || 0),
     arena: cleanArena(data?.arena), plan: cleanPlan(data?.plan), friends: [...new Set(list(data?.friends).filter((f) => typeof f === "string" && /^[a-z][a-z0-9_.]{3,19}$/.test(f)))].slice(0, 100) as string[],
   };
@@ -120,10 +121,10 @@ export function longest(p: Progress, now: number): number {
 }
 
 /** A battle that is over counts once, however often its page is opened; its words count as answers. `level`: how hard its words were. */
-export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean }[], level = "mix"): Progress {
+export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean; /** milliseconds */ took?: number }[], level = "mix"): Progress {
   if (p.fights.some((f) => f.id === fight.id)) return p;
   const next = words.reduce((q, w) => answer(q, w.word, w.right, fight.at), p);
-  const right = words.filter((w) => w.right).length, { arena, stars } = played(p.arena, { won: fight.won ? 1 : fight.mine === fight.theirs ? 0.5 : 0, right, count: words.length, level, how: fight.how ?? "friend", at: fight.at });
+  const right = words.filter((w) => w.right).length, times = words.flatMap((w) => (w.right && w.took ? [w.took] : [])), pace = times.length ? times.reduce((a, b) => a + b, 0) / times.length : undefined, { arena, stars } = played(p.arena, { won: fight.won ? 1 : fight.mine === fight.theirs ? 0.5 : 0, right, count: words.length, level, how: fight.how ?? "friend", at: fight.at, pace });
   return { ...next, fights: [{ ...fight, stars, from: p.arena.words, to: arena.words, right, count: words.length }, ...p.fights].slice(0, 20), games: p.games + 1, won: p.won + Number(fight.won), arena };
 }
 

@@ -14,6 +14,8 @@ import { Count } from "./Count";
 
 // Small parts that the pages of Word Battle share.
 export const fill = (text: string, n: string | number, more: Record<string, string> = {}) => Object.entries(more).reduce((x, [k, v]) => x.replace(`{${k}}`, v), text).replace("{n}", typeof n === "number" ? money(n) : n);
+/** "2,4 s" */
+export const seconds = (ms: number, t: Ui, locale: string) => fill(t.secs, (ms / 1000).toFixed(1).replace(".", locale === "en" ? "." : ","));
 export const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 /** Somebody's picture with the frame they wear; one's own comes from this phone. */

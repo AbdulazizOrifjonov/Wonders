@@ -14,6 +14,7 @@ const SOURCES = [
   ["Octanove Vocabulary Profile C1/C2 1.0, Octanove Labs", "CC BY-SA 4.0", "https://github.com/openlanguageprofiles/olp-en-cefrj"],
   ["Fluent Emoji 3D, Microsoft (word pictures)", "MIT", "https://github.com/microsoft/fluentui-emoji"],
   ["Phosphor Icons (interface icons)", "MIT", "https://phosphoricons.com"],
+  ["Canva (pictures of people)", "AI", "https://www.canva.com"],
   ["three.js (3D drawing)", "MIT", "https://threejs.org"],
   ["Tesseract.js and Tesseract core (reading words in pictures)", "Apache 2.0", "https://github.com/naptha/tesseract.js"],
   ["Tesseract.js language data for English, Uzbek and Russian", "MIT", "https://github.com/naptha/tessdata"],
