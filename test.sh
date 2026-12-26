@@ -7,4 +7,4 @@ emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu
 up=; for i in $(seq 80); do kill -0 $EMU 2>/dev/null || { echo "EMULYATOR O'CHDI"; tail -30 shots/emu.log; exit 1; }; [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { up=1; break; }; sleep 3; done
 [ -z "$up" ] && { echo "YONMADI"; exit 1; }; echo "yondi: $SECONDS s"; sleep 15
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell input keyevent 82; adb logcat -c
-timeout 600 node drive.mjs $API; adb logcat -d | grep -E "AndroidRuntime|FATAL|uz.wonders|PackageInst|chromium" | tail -150 > shots/log.txt; echo "yiqilish: $(adb logcat -d | grep -c 'FATAL EXCEPTION')"; adb logcat -d | grep -A12 'FATAL EXCEPTION' | head -30; kill $EMU
+timeout 600 node ${SCRIPT:-live.mjs} $API; adb logcat -d | grep -E "AndroidRuntime|FATAL|uz.wonders|PackageInst|chromium" | tail -150 > shots/log.txt; echo "yiqilish: $(adb logcat -d | grep -c 'FATAL EXCEPTION')"; adb logcat -d | grep -A12 'FATAL EXCEPTION' | head -30; kill $EMU
