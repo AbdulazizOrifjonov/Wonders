@@ -12,11 +12,11 @@ export type Topic = {
 
 export const topics: Topic[] = [
   {
-    id: "market", icon: "🍉", title: { uz: "Bozor va taom", ru: "Рынок и еда", en: "Market and food" },
+    id: "market", icon: "basket", title: { uz: "Bozor va taom", ru: "Рынок и еда", en: "Market and food" },
     words: [
       { en: "stall", uz: "rasta", ru: "прилавок", icon: "🏪" }, { en: "melon", uz: "qovun", ru: "дыня", icon: "🍈" },
       { en: "spice", uz: "ziravor", ru: "специя", icon: "🌶️" }, { en: "scales", uz: "tarozi", ru: "весы", icon: "⚖️" },
-      { en: "ripe", uz: "pishgan", ru: "спелый", icon: "🍑" }, { en: "bargain", uz: "savdolashmoq", ru: "торговаться", icon: "🤝" },
+      { en: "ripe", uz: "pishgan", ru: "спелый", icon: "🍑" }, { en: "bargain", uz: "savdolashmoq", ru: "торговаться", icon: "handshake" },
       { en: "dough", uz: "xamir", ru: "тесто", icon: "🥣" }, { en: "honey", uz: "asal", ru: "мёд", icon: "🍯" },
     ],
     listening: {
@@ -56,7 +56,7 @@ export const topics: Topic[] = [
     },
   },
   {
-    id: "journeys", icon: "🧭", title: { uz: "Sayohat", ru: "Путешествия", en: "Journeys" },
+    id: "journeys", icon: "airplane", title: { uz: "Sayohat", ru: "Путешествия", en: "Journeys" },
     words: [
       { en: "luggage", uz: "yuk, bagaj", ru: "багаж", icon: "🧳" }, { en: "platform", uz: "perron", ru: "платформа", icon: "🚉" },
       { en: "delay", uz: "kechikish", ru: "задержка", icon: "⏳" }, { en: "map", uz: "xarita", ru: "карта", icon: "🗺️" },

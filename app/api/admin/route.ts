@@ -1,0 +1,33 @@
+import { username } from "@/lib/arena";
+import { boss, givePass, goodPass, ready } from "@/lib/boss";
+import { daily, foreign, visitor } from "@/lib/limit";
+import { live } from "@/lib/live";
+import { news } from "@/lib/news";
+import { BOSS, ownersName } from "@/lib/owner";
+import { players } from "@/lib/players";
+import { store } from "@/lib/store";
+
+const LIVE = { headers: { "Cache-Control": "no-store" } }, tries = daily(60, 400), asks = daily(20_000, 60_000), PAGE = 50;
+const no = (error: string, status: number) => Response.json({ error }, { status, ...LIVE });
+/** Everything of the admin panel. "in" takes the username, the key made of the password, and the name; all the rest takes the pass that it gives. */
+export async function POST(request: Request) {
+  if (foreign(request)) return no("who", 403); const a = await request.json().catch(() => null), box = store(); if (!a || typeof a !== "object") return no("ask", 400);
+  try {
+    if (a.do === "in") {
+      if (username(a.user) !== BOSS) return no("who", 403); if (!ready()) return no("setup", 409); if (!tries(visitor(request))) return no("many", 429);
+      const b = await boss(box, a.key); if (typeof b === "string") return b === "many" ? no(b, 429) : no("who", 403);
+      return ownersName(a.name) ? Response.json({ pass: await givePass(box) }, LIVE) : no("name", 403);
+    }
+    if (!asks(visitor(request))) return no("many", 429); if (!(await goodPass(box, a.pass))) return no("pass", 401);
+    if (a.do === "now") return Response.json(await live().now(), LIVE);
+    if (a.do === "look") return Response.json(await live().numbers((await players().users()).length), LIVE);
+    if (a.do === "users") {
+      const ask = String(a.find ?? "").trim().toLowerCase().replace(/^@/, "").slice(0, 60), from = Math.max(0, Math.floor(Number(a.from)) || 0), all = (await players().users()).filter((u) => !ask || [u.user, u.name.toLowerCase(), u.mail ?? ""].some((x) => x.includes(ask)));
+      return Response.json({ now: Date.now(), all: all.length, users: all.slice(from, from + PAGE) }, LIVE);
+    }
+    if (a.do === "news") { const made = await news().add(a); return typeof made === "string" ? no(made, 400) : Response.json({ news: await news().all() }, LIVE); }
+    if (a.do === "drop") { await news().drop(a.id); return Response.json({ news: await news().all() }, LIVE); }
+    if (a.do === "list") return Response.json({ news: await news().all() }, LIVE);
+    return no("ask", 400);
+  } catch (e) { console.error(e); return no("store", 503); }
+}

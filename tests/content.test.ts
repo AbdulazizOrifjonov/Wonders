@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { pictures } from "../content/pictures.ts";
 import { topics } from "../content/topics.ts";
@@ -19,9 +20,9 @@ test("reading questions have three different options and a valid answer, not alw
 });
 test("ids are unique and every word has a picture, both translations and no odd characters", () => {
   assert.equal(new Set(topics.map((x) => x.id)).size, topics.length); assert.equal(new Set(pictures.map((x) => x.id)).size, pictures.length);
-  for (const g of [...topics, ...pictures]) {
+  const sheet = readFileSync("public/icons.svg", "utf8"); for (const g of [...topics, ...pictures]) {
     assert.ok(g.title.uz && g.title.ru && g.title.en); assert.equal(new Set(g.words.map((w) => w.en)).size, g.words.length, g.id);
-    for (const w of g.words) { assert.match(w.en, /^[A-Za-z -]+$/); assert.match(w.uz, /^[a-zA-Z', -]+$/, w.uz); assert.match(w.ru, /^[а-яёА-ЯЁ ,-]+$/, w.ru); assert.match(w.icon, /^\p{Extended_Pictographic}/u, w.en); }
+    for (const w of g.words) { assert.match(w.en, /^[A-Za-z -]+$/); assert.match(w.uz, /^[a-zA-Z', -]+$/, w.uz); assert.match(w.ru, /^[а-яёА-ЯЁ ,-]+$/, w.ru); assert.ok(/^\p{Extended_Pictographic}/u.test(w.icon) || sheet.includes(`<symbol id="${w.icon}"`), w.en); }
   }
 });
 test("every picture and topic word opens a word page", () => {

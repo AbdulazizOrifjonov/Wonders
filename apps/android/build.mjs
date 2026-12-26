@@ -8,7 +8,8 @@ import { join, resolve } from "node:path";
 import sharp from "sharp";
 import { android as opening } from "../opening.mjs";
 
-const VERSION = "1.2", CODE = 4; // a new APK needs a higher CODE
+// A new APK needs a higher CODE, and lib/phone.ts has to name the same version. The other values are for trying out how a version renews itself: WONDERS_APK=<file> WONDERS_APK_CODE=1 WONDERS_APK_FROM=<address> npm run apk
+const { WONDERS_APK, WONDERS_APK_FROM = "https://wonders-sigma.vercel.app/app/Wonders.apk", WONDERS_APK_CODE, WONDERS_APK_VERSION } = process.env, VERSION = WONDERS_APK_VERSION ?? "1.3", CODE = Number(WONDERS_APK_CODE ?? 5);
 const here = import.meta.dirname, home = resolve(here, "../.."), out = join(home, ".next/apk"), keys = join(home, "data/android"), art = join(here, "res/drawable-nodpi"), exe = process.platform === "win32" ? ".exe" : "";
 const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT, jdk = process.env.JAVA_HOME; if (!sdk || !jdk) throw new Error("ANDROID_HOME va JAVA_HOME kerak");
 const newest = (dir) => join(dir, readdirSync(dir).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)), tools = newest(join(sdk, "build-tools")), android = join(newest(join(sdk, "platforms")), "android.jar");
@@ -21,9 +22,11 @@ await sharp(join(home, "public/app/full-512.png")).extend({ top: 72, bottom: 72,
 // The opening is drawn from the numbers of the site.
 for (const [name, text] of Object.entries(opening(320))) { const file = join(out, "res", name); mkdirSync(join(file, ".."), { recursive: true }); writeFileSync(file, text); }
 
-const res = join(out, "res.zip"), more = join(out, "more.zip"), raw = join(out, "raw.apk"), even = join(out, "even.apk"), done = join(home, "public/app/Wonders.apk");
+mkdirSync(join(out, "res/values"), { recursive: true }); writeFileSync(join(out, "res/values/newest.xml"), `<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="newest" translatable="false">${WONDERS_APK_FROM}</string></resources>\n`);
+
+const res = join(out, "res.zip"), more = join(out, "more.zip"), raw = join(out, "raw.apk"), even = join(out, "even.apk"), done = WONDERS_APK ? resolve(WONDERS_APK) : join(home, "public/app/Wonders.apk");
 tool("aapt2", "compile", "--dir", join(here, "res"), "-o", res); tool("aapt2", "compile", "--dir", join(out, "res"), "-o", more);
-tool("aapt2", "link", "-o", raw, "-I", android, "--manifest", join(here, "AndroidManifest.xml"), "--java", join(out, "gen"), "--min-sdk-version", "26", "--target-sdk-version", "36", "--version-code", String(CODE), "--version-name", VERSION, res, more);
+tool("aapt2", "link", "-o", raw, "-I", android, "--manifest", join(here, "AndroidManifest.xml"), "--java", join(out, "gen"), "--min-sdk-version", "26", "--target-sdk-version", "36", "--version-code", String(CODE), "--version-name", VERSION, ...(WONDERS_APK ? ["--debug-mode"] : []), res, more);
 run(join(jdk, "bin/javac" + exe), "-encoding", "UTF-8", "-source", "17", "-target", "17", "-Xlint:-options", "-nowarn", "-cp", android, "-d", join(out, "classes"), ...files(join(here, "src"), ".java"), ...files(join(out, "gen"), ".java"));
 java("-cp", join(tools, "lib/d8.jar"), "com.android.tools.r8.D8", "--release", "--min-api", "26", "--lib", android, "--output", out, ...files(join(out, "classes"), ".class"));
 execFileSync(join(tools, "aapt" + exe), ["add", "raw.apk", "classes.dex"], { cwd: out, stdio: ["ignore", "ignore", "inherit"] });

@@ -1,5 +1,5 @@
 // The copy for the time without internet: all pages, pictures and the dictionary on the device. public/sw.js brings and keeps it; here the page
-// asks for it and shows how far it is. The installed apps begin by themselves on Wi-Fi; on a phone's paid internet they ask first.
+// asks for it and shows how far it is. Nobody has to press anything: an installed app begins by itself, a browser as soon as its visitor comes back another day.
 import { useSyncExternalStore } from "react";
 import type { Contents } from "./pocket.ts";
 
@@ -10,8 +10,8 @@ export const BOX = "pocket-1", LIST = "/-/list";
 /** "waiting": the connection was lost, it goes on by itself; "full": there is no room on the device. */
 export type Keep = { state: "off" | "loading" | "waiting" | "full" | "ready"; done: number; all: number; /** the reader of pictures too */ camera: boolean };
 
-const KEY = "wonders.pocket", LATER = "wonders.pocket.later", REST = 3 * 86_400_000, OFF: Keep = { state: "off", done: 0, all: 0, camera: false }, all = new Set<() => void>(); let now: Keep = OFF, awake = false, more = false; // `more`: the reader of pictures was asked for just now
-/** "ready" when everything has once been here, "on" while it comes, "no" when the visitor did not want it. */
+const KEY = "wonders.pocket", LATER = "wonders.pocket.later", CAMERA = "wonders.pocket.camera", FIRST = "wonders.first", DAY = 20 * 3_600_000, OFF: Keep = { state: "off", done: 0, all: 0, camera: false }, all = new Set<() => void>(); let now: Keep = OFF, awake = false, more = false; // `more`: the reader of pictures was asked for just now
+/** "ready" when everything has once been here, "on" while it comes, "no" when the visitor has removed it from the device. */
 export const wished = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const mark = (x: string) => { try { localStorage.setItem(KEY, x); } catch { /* private mode: asked again next time */ } };
 /** The dictionary is on this device. */
@@ -36,14 +36,21 @@ export const useKeep = (): Keep => useSyncExternalStore((tell) => { wake(); all.
 const never = () => () => {};
 /** False on the server and at the first drawing, so that both draw the same. */
 export const useCanKeep = (): boolean => useSyncExternalStore(never, canKeep, () => false);
-/** Brings everything, with `camera` the reader of pictures too. */
-export function keepAll(camera = false) { wake(); more = camera; if (!has()) mark("on"); show({ ...now, state: "loading", camera }); void navigator.storage?.persist?.().catch(() => {}); send(camera ? "camera" : "all"); }
-export function throwAway() { mark("no"); try { localStorage.removeItem(LATER); } catch { /* nothing was kept */ } show(OFF); send("off"); }
-/** "Later": nothing begins by itself, and after three days the light in the menu shows again. */
-export const refuse = () => { mark("no"); try { localStorage.setItem(LATER, String(Date.now())); } catch { /* private mode */ } show({ ...now }); };
-/** Whether the light by the profile shines: the copy for the time without internet is not here yet. Whoever has removed it from the device is left alone. */
-export const useBeacon = (): boolean => useSyncExternalStore((tell) => { wake(); all.add(tell); return () => { all.delete(tell); }; }, () => { if (!canKeep() || now.state === "ready") return false; const w = wished(); if (w !== "no") return w !== "ready"; try { const at = Number(localStorage.getItem(LATER)); return at > 0 && Date.now() - at > REST; } catch { return false; } }, () => false);
+/** Brings everything, with `camera` the reader of pictures too. `quiet`: nobody has pressed anything, so the browser is not made to ask either (Firefox would). */
+export function keepAll(camera = false, quiet = false) { wake(); more = camera; if (!has()) mark("on"); show({ ...now, state: "loading", camera }); if (!quiet) void navigator.storage?.persist?.().catch(() => {}); send(camera ? "camera" : "all"); }
+export function throwAway() { mark("no"); try { localStorage.removeItem(CAMERA); } catch { /* nothing was kept */ } show(OFF); send("off"); }
 /** How many bytes it is, without and with the camera. */
 export const sizes = async (): Promise<{ all: number; camera: number }> => { const list: List = await (await fetch("/offline/list.json")).json(), sum = (x: [unknown, number, ...unknown[]][]) => x.reduce((n, f) => n + f[1], 0); return { all: sum(list.files) + sum(list.words.pieces) + list.pages.length * 14_000 + 900_000, camera: sum(list.camera) }; };
-/** Whether the bytes cost the visitor nothing: a computer, or a phone that says it is on Wi-Fi. An iPhone does not tell. */
-export function free(): boolean { const c = (navigator as { connection?: { type?: string; saveData?: boolean } }).connection; return !c?.saveData && (c?.type === "wifi" || c?.type === "ethernet" || (!/Android|iP(hone|ad|od)/.test(navigator.userAgent) && navigator.maxTouchPoints < 2)); }
+/** The phone was told to save internet: then only the visitor may begin. */
+export const saves = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+/** Called a moment after every opening: brings the copy without a word. An app gets everything; a browser tab only on another day than its first,
+    and without the reader of pictures, so that nobody who looks in once pays for 50 MB. */
+export function begin(app: boolean) {
+  if (!canKeep()) return;
+  try {
+    if (localStorage.getItem(LATER)) { localStorage.removeItem(LATER); if (wished() === "no") localStorage.removeItem(KEY); } // "Later" was a button of the time when this was still asked
+    const first = Number(localStorage.getItem(FIRST)); if (!first) localStorage.setItem(FIRST, String(Date.now()));
+    if (saves() || (!app && !(first && Date.now() - first > DAY))) return; const w = wished();
+    if (!w) keepAll(app, !app); else if (w === "ready" && app && !localStorage.getItem(CAMERA)) send("camera"); else return; if (app) localStorage.setItem(CAMERA, "1");
+  } catch { /* private mode: nothing would stay */ }
+}

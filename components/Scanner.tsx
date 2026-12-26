@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useGo } from "@/lib/going";
+import { openable } from "@/lib/heic";
 import { makeGroup } from "@/lib/progress";
 import { pictures, read, rest, waiting, warm, words as find } from "@/lib/read";
 import type { Found } from "@/lib/scan";
@@ -13,7 +14,7 @@ import { Icon } from "./Icon";
 import { Live } from "./Live";
 import { Speak } from "./Speak";
 
-type Shot = { id: number; file: File; url: string; share: number; state: "wait" | "busy" | "done" | "bad"; text: string; words: Found[]; unknown: string[] };
+type Shot = { id: number; name: string; file: Blob; url: string; share: number; state: "wait" | "busy" | "done" | "bad"; text: string; words: Found[]; unknown: string[] };
 let next = 1;
 
 /** Pictures in, flashcards out: the text is read on this device, the dictionary finds the words, the learner picks. */
@@ -21,7 +22,7 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
   const router = useGo(), input = useRef<HTMLInputElement>(null), phone = useRef<HTMLInputElement>(null), step = useRef(false);
   const [shots, setShots] = useState<Shot[]>([]), [camera, setCamera] = useState(false), [over, setOver] = useState(false), [lang, setLang] = useState<Lang | null>(null), [off, setOff] = useState<Record<string, boolean>>({}), [text, setText] = useState<string | null>(null);
   const change = (id: number, part: Partial<Shot>) => setShots((all) => all.map((s) => (s.id === id ? { ...s, ...part } : s)));
-  const take = (files: Iterable<File> | null | undefined) => { const fresh = pictures(files).slice(0, 12).map((file): Shot => ({ id: next++, file, url: URL.createObjectURL(file), share: 0, state: "wait", text: "", words: [], unknown: [] })); if (fresh.length) setShots((all) => [...all, ...fresh]); };
+  const take = (files: Iterable<File> | null | undefined) => { const fresh = pictures(files).slice(0, 12).map((file): Shot => ({ id: next++, name: file.name, file, url: URL.createObjectURL(file), share: 0, state: "wait", text: "", words: [], unknown: [] })); if (fresh.length) setShots((all) => [...all, ...fresh]); };
 
   useEffect(() => { take(waiting.splice(0)); return rest; }, []);
   useEffect(() => {
@@ -32,7 +33,7 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
   useEffect(() => {
     const shot = shots.find((s) => s.id === turn); if (!shot) return;
     change(shot.id, { state: "busy", share: 0 });
-    read(shot.file, lang, (share) => change(shot.id, { share })).then(({ text, found }) => change(shot.id, { state: "done", share: 1, text, words: found.words, unknown: found.unknown }), () => change(shot.id, { state: "bad" }));
+    openable(shot.file).then((file) => { if (!file) throw new Error("picture"); if (file !== shot.file) change(shot.id, { file, url: URL.createObjectURL(file) }); return read(file, lang, (share) => change(shot.id, { share })); }).then(({ text, found }) => change(shot.id, { state: "done", share: 1, text, words: found.words, unknown: found.unknown }), () => change(shot.id, { state: "bad" }));
   }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loading = shots.some((s) => s.state === "busy" && !s.share), [slow, setSlow] = useState(false);
@@ -66,11 +67,11 @@ export function Scanner({ t, locale }: { t: Ui; locale: string }) {
       <div className="mt-4 flex flex-wrap items-center justify-center gap-2"><span className="text-sm text-soft">{t.scanLang}</span>{([[null, t.scanAuto], ["en", "EN"], ["uz", "UZ"], ["ru", "RU"]] as [Lang | null, string][]).map(([l, name]) => <button key={name} type="button" aria-pressed={lang === l} onClick={() => { setLang(l); if (l !== lang) setShots((all) => all.map((s) => (s.state === "busy" ? s : { ...s, state: "wait" }))); }} className="chip">{name}</button>)}</div>
 
       {shots.length > 0 && <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">{shots.map((s) => (
-        <li key={s.id} className="tile pop relative aspect-[4/3] overflow-hidden"><img src={s.url} alt={s.file.name} className="size-full object-cover" />
+        <li key={s.id} className="tile pop relative aspect-[4/3] overflow-hidden"><img src={s.url} alt={s.name} className="size-full object-cover" />
           {(s.state === "busy" || s.state === "wait") && <span className="absolute inset-0 grid place-items-center bg-navy/45 text-2xl font-bold text-white"><span aria-hidden className="scan-line absolute inset-x-0 top-0 h-full" /><span role="status">{Math.round(s.share * 100)}%</span></span>}
           {s.state === "bad" && <span role="alert" className="absolute inset-0 grid place-items-center bg-navy/75 p-3 text-center text-sm text-white">{t.scanBad}</span>}
           {s.state === "done" && <span className="absolute bottom-2 left-2 rounded-full bg-card px-2.5 py-1 text-sm font-semibold">{s.words.length} {t.wordsCount}</span>}
-          <button type="button" aria-label={`${t.remove}: ${s.file.name}`} onClick={() => { URL.revokeObjectURL(s.url); setShots((all) => all.filter((x) => x.id !== s.id)); }} className="round absolute top-2 right-2 size-9 bg-card/90"><Icon name="x" className="size-4" /></button></li>))}</ul>}
+          <button type="button" aria-label={`${t.remove}: ${s.name}`} onClick={() => { URL.revokeObjectURL(s.url); setShots((all) => all.filter((x) => x.id !== s.id)); }} className="round absolute top-2 right-2 size-9 bg-card/90"><Icon name="x" className="size-4" /></button></li>))}</ul>}
 
       {slow && <p role="status" className="rise mt-4 flex items-center justify-center gap-2 text-center text-soft"><Icon name="download-simple" className="size-5" />{t.scanFirst}</p>}
 

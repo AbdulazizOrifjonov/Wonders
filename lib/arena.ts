@@ -23,8 +23,8 @@ const AWAY = 4, SILENT = 24_000;
 /** Without a sign for so long, the connection of the other one is broken: the phone says so and waits. */
 export const LOST = 9_000;
 
-/** The little pictures that two players send each other; they lie in public/emoji. */
-export const SAYS = ["👋", "👍", "🔥", "💪", "❤️", "⚡", "😴", "🤝"] as const;
+/** The signs that two players send each other: icons of public/icons.svg, each in its colour. */
+export const SAYS = [["hand-waving", "#ffd166"], ["thumbs-up", "#8fd3ff"], ["fire", "#ff9f5a"], ["barbell", "#c9d8ff"], ["heart", "#ff8a9d"], ["lightning", "#ffe066"], ["moon", "#c3b2ff"], ["handshake", "#86e5bf"]] as const;
 export const cleanCount = (n: unknown) => Math.min(MAX, Math.max(MIN, Math.round(Number(n)) || 30));
 export const cleanLevel = (l: unknown): string => LEVELS.find((x) => x === l) ?? "mix";
 

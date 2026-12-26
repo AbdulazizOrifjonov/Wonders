@@ -17,6 +17,7 @@ Loyiha tayyor, sozlash shart emas. Kerak: GitHub hisobi va vercel.com da bepul h
 3. **Ixtiyoriy: Google kaliti.** https://aistudio.google.com/apikey da bepul kalit oching. Vercel'da loyihani oching, chap menyuda «Environment Variables», «Add Environment Variable»: turi Secret, nomi `GEMINI_API_KEY`, qiymati kalit. Keyin Deployments, oxirgi joylash, «Redeploy». Kalitni kodga yoki chatga yozmang.
 
 4. **Ixtiyoriy: username'lar uchun doimiy baza.** Vercel'da loyiha, Storage, «Upstash Redis» (bepul tarifi bor), «Connect Project», keyin «Redeploy». Sayt uni o'zi topadi (`KV_REST_API_URL` va `KV_REST_API_TOKEN`). Bazasiz ham Word Battle ishlaydi, lekin username va rasmlar Vercel'ning vaqtinchalik xotirasida turadi: ular o'chib ketsa, telefon ilova ochilganda o'z username'ini qaytadan band qiladi (orada boshqa odam olib qo'yishi mumkin).
+5. **Admin panel.** Vercel'da loyiha, Settings, «Environment Variables»: nomi `ADMIN_PASSWORD`, qiymati o'zingizning parolingiz, keyin «Redeploy». Shundan keyin `abdulaziz` username'ini faqat shu parol bilan olish mumkin (`lib/owner.ts`), profilda «Admin panel» chiqadi (`/admin`): hozir nechta odam ilovada, foydalanuvchilar ro'yxati, yangilik qo'shish. Parolni kodga yozmang: ombor hammaga ochiq. Olti soatda 15 ta noto'g'ri urinishdan keyin parol bilan kirish yopiladi.
 
 Keyingi o'zgarishlar `git push` dan keyin o'zi joylanadi.
 
@@ -64,14 +65,14 @@ saytdagi yangilik ularda ham darrov ko'rinadi, faylni qayta o'rnatish shart emas
 
 - **Imzo kaliti `data/android/` da turadi va GitHub'ga chiqmaydi. Papkadan nusxa olib qo'ying:** u yo'qolsa, yangi APK eskisining ustiga o'rnatilmaydi.
 - Yangi APK chiqarishda `apps/android/build.mjs` dagi `CODE` ni bittaga oshiring.
-- Belgi va ochilish ilovaning o'zida turadi, saytdan yangilanmaydi. Eski ilovada «Ilovaning yangi versiyasi» kartasi chiqadi: yangi versiyada `lib/phone.ts` dagi `oldApp` ni ham oshiring. APK ni telefonsiz sinash: vaqtinchalik `apk-test` tarmog'i, GitHub Actions'dagi Android emulyatori.
+- Belgi va ochilish ilovaning o'zida turadi, saytdan yangilanmaydi. 1.3 dan boshlab ilova yangi versiyani o'zi yuklab o'rnatadi (`Renewal.java`, `Wonders.cs`, `lib/renew.ts`): yangi versiyada `VERSION`, `CODE`, `Wonders.cs` dagi `Version` va `lib/phone.ts` dagi `NEWEST` birga oshiriladi. 1.3 dan eski Android ilova faylni GitHub manzilidan oladi, chunki saytning o'z manzilini Android yana ilovaga qaytaradi. APK ni telefonsiz sinash: vaqtinchalik `apk-test` tarmog'i, GitHub Actions'dagi Android emulyatori.
 - Apple faylni to'g'ridan-to'g'ri o'rnatishga yo'l qo'ymaydi. App Store yoki TestFlight uchun pullik Apple Developer hisobi va Mac kerak.
 - Ilova va brauzer so'zlarni alohida saqlaydi. Ko'chirish uchun: Yordam sahifasi, «Nusxa olish», keyin ilovada shu faylni tiklash.
 - `Telefon.cmd` bergan mahalliy havoladan ilova o'rnatilmaydi, brauzer uning sertifikatiga ishonmaydi.
 
 ## Internetsiz ishlash
 
-Sozlamalardagi «Internetsiz ishlash» oynasi hamma sahifa, rasm va ixcham lug'atni (354 000 so'z, tarjimasi bor hammasi) qurilmaga yuklaydi: 37 MB atrofida, rasmdan o'qish bilan yana 17 MB. O'rnatilgan ilova Wi-Fi yoki kompyuterda buni o'zi boshlaydi, mobil internetda va iPhone'da avval so'raydi. Ilova kamida bir marta internet bilan ochilishi kerak.
+Sozlamalardagi «Internetsiz ishlash» oynasi hamma sahifa, rasm va ixcham lug'atni (354 000 so'z, tarjimasi bor hammasi) qurilmaga yuklaydi: 37 MB atrofida, rasmdan o'qish bilan yana 17 MB. O'rnatilgan ilova hammasini o'zi, so'ramasdan yuklaydi (telefonda «Internetni tejash» yoqilgan bo'lsa, profildagi tugma chiqadi). Brauzerda faqat boshqa kuni qaytib kelganlarga, rasmdan o'qishsiz: har kim bir kirganda 55 MB olsa, Vercel'ning bepul oyiga 100 GB trafigi tez tugaydi. Ilova kamida bir marta internet bilan ochilishi kerak.
 
 | Internetsiz | Qanday ishlaydi |
 |---|---|

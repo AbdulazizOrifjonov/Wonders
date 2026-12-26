@@ -7,6 +7,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -19,7 +20,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Wonders")]
 [assembly: AssemblyProduct("Wonders")]
 [assembly: AssemblyDescription("Lug'at, mashqlar va AI ustoz")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 static class Texts {
   static readonly int I = Pick();
@@ -37,7 +38,7 @@ static class Texts {
 }
 
 static class Program {
-  public const string Host = "wonders-sigma.vercel.app", Home = "https://" + Host + "/", Version = "1.2";
+  public const string Host = "wonders-sigma.vercel.app", Home = "https://" + Host + "/", Version = "1.3", Newest = Home + "app/Wonders-Setup.exe";
   static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
   public static readonly string Place = Path.Combine(Local, "Programs", "Wonders"), Data = Path.Combine(Local, "Wonders"), Installed = Path.Combine(Place, "Wonders.exe");
   static readonly string[] Links = { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Wonders.lnk"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Wonders.lnk") };
@@ -57,6 +58,7 @@ static class Program {
     string first = args.Length > 0 ? args[0] : "";
     if (first == "--remove") { Remove(); return; }
     if (first == "--install") { try { Install(); } catch (Exception e) { Console.Error.WriteLine(e.Message); Environment.ExitCode = 1; } return; }
+    if (first == "--update" && args.Length > 1) { Over(args[1], args.Length > 2); return; }
     bool here = string.Equals(Application.ExecutablePath, Installed, StringComparison.OrdinalIgnoreCase);
     if (!here && first != "--open") {
       using (Setup s = new Setup()) { DialogResult r = s.ShowDialog(); if (r == DialogResult.Yes) { AllowSetForegroundWindow(-1); Process.Start(Installed); return; } if (r != DialogResult.OK) return; }
@@ -88,6 +90,12 @@ static class Program {
       k.SetValue("DisplayName", "Wonders"); k.SetValue("DisplayVersion", Version); k.SetValue("DisplayIcon", Installed); k.SetValue("Publisher", "Wonders"); k.SetValue("InstallLocation", Place); k.SetValue("URLInfoAbout", Home);
       k.SetValue("UninstallString", "\"" + Installed + "\" --remove"); k.SetValue("NoModify", 1); k.SetValue("NoRepair", 1); k.SetValue("EstimatedSize", (int)(new FileInfo(Installed).Length / 1024));
     }
+  }
+  /** A newer program puts itself in the place of the one that has just closed (Renewal). Windows lets go of its file a moment later than the window. */
+  static void Over(string old, bool open) {
+    try { using (Process p = Process.GetProcessById(int.Parse(old))) p.WaitForExit(20000); } catch (Exception) { /* it is gone already */ }
+    for (int i = 0; ; i++) try { Install(); break; } catch (Exception) { if (i == 20) break; Thread.Sleep(500); }
+    if (open && File.Exists(Installed)) { AllowSetForegroundWindow(-1); Process.Start(Installed); }
   }
   static void Remove() {
     if (MessageBox.Show(Texts.Remove, "Wonders", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
@@ -162,7 +170,9 @@ class Setup : Form {
 class Window : Form {
   readonly WebView2 web = new WebView2(); readonly Cover cover = new Cover(); FormWindowState before; bool whole;
   static readonly string Memory = Path.Combine(Program.Data, "window.txt");
+  readonly Renewal renewal;
   public Window() {
+    renewal = new Renewal(this, delegate(string how, int share) { if (web.CoreWebView2 != null) web.CoreWebView2.ExecuteScriptAsync("window.wondersRenew&&wondersRenew('" + how + "'," + share + ")"); }); FormClosed += delegate { renewal.Closed(); };
     Text = "Wonders"; Icon = Look.Sign; float z; using (Graphics g = CreateGraphics()) z = g.DpiX / 96f; Rectangle area = Screen.PrimaryScreen.WorkingArea;
     MinimumSize = new Size((int)(380 * z), (int)(520 * z)); Size = new Size(Math.Min((int)(1280 * z), area.Width), Math.Min((int)(820 * z), area.Height)); StartPosition = FormStartPosition.CenterScreen; Remembered();
     web.Dock = cover.Dock = DockStyle.Fill; web.DefaultBackgroundColor = Color.FromArgb(0xee, 0xf4, 0xff); Controls.Add(cover); Controls.Add(web); cover.BringToFront(); cover.Again += delegate { cover.Trouble(false); web.CoreWebView2.Navigate(Program.Home); };
@@ -177,6 +187,7 @@ class Window : Form {
     core.NavigationCompleted += delegate(object o, CoreWebView2NavigationCompletedEventArgs e) { if (e.IsSuccess || e.HttpStatusCode >= 400) cover.Finish(); else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) cover.Trouble(true); };
     core.ContentLoading += delegate(object o, CoreWebView2ContentLoadingEventArgs e) { if (!e.IsErrorPage) cover.Finish(); };
     core.DocumentTitleChanged += delegate { Text = core.DocumentTitle.Contains("Wonders") ? core.DocumentTitle : "Wonders"; }; // the browser's own error page would show an address
+    core.WebMessageReceived += delegate(object o, CoreWebView2WebMessageReceivedEventArgs e) { if (!Ours(e.Source)) return; string m; try { m = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; } if (m == "update") renewal.Press(); else if (m == "prepare") renewal.Prepare(); };
     core.ContainsFullScreenElementChanged += delegate { Whole(core.ContainsFullScreenElement); };
     core.ProcessFailed += delegate(object o, CoreWebView2ProcessFailedEventArgs e) { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) core.Reload(); else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { Process.Start(Application.ExecutablePath, "--open"); Environment.Exit(0); } };
     core.Navigate(Program.Home);
@@ -190,6 +201,27 @@ class Window : Form {
   }
   protected override void OnFormClosing(FormClosingEventArgs e) { if (!whole) try { Rectangle r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds; Directory.CreateDirectory(Program.Data); File.WriteAllText(Memory, string.Join(" ", r.X, r.Y, r.Width, r.Height, WindowState == FormWindowState.Maximized ? 1 : 0)); } catch (IOException) { } base.OnFormClosing(e); }
   protected override void WndProc(ref Message m) { if (m.Msg == Program.Show) { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); } base.WndProc(ref m); }
+}
+
+/** The program renews itself: the newest one comes from the site and takes the place of this one when the window closes. Words and results lie in another folder and stay. */
+class Renewal {
+  readonly Window at; readonly Action<string, int> tell; bool busy, pressed; string ready;
+  static readonly string File_ = Path.Combine(Program.Data, "next", "Wonders-Setup.exe");
+  public Renewal(Window at, Action<string, int> tell) { this.at = at; this.tell = tell; }
+  static bool Installed { get { return string.Equals(Application.ExecutablePath, Program.Installed, StringComparison.OrdinalIgnoreCase); } }
+  /** The visitor pressed the button: the window closes and comes back new. */
+  public void Press() { pressed = true; if (ready != null) { at.Close(); return; } tell("load", 0); Bring(); }
+  /** There is something newer: it is fetched, and put in when the window is closed. */
+  public void Prepare() { if (ready == null && Installed) Bring(); }
+  async void Bring() {
+    if (busy) return; busy = true; string got = null;
+    try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; Directory.CreateDirectory(Path.GetDirectoryName(File_)); using (WebClient web = new WebClient()) { web.DownloadProgressChanged += delegate(object o, DownloadProgressChangedEventArgs e) { if (pressed) tell("load", e.ProgressPercentage); }; await web.DownloadFileTaskAsync(Program.Newest, File_); } if (Newer(File_)) got = File_; }
+    catch (Exception) { /* told below */ }
+    busy = false; ready = got; if (!pressed) return; if (got == null) { pressed = false; tell("fail", 0); } else at.Close();
+  }
+  static bool Newer(string file) { FileVersionInfo v = FileVersionInfo.GetVersionInfo(file); Version new_, old; return v.ProductName == "Wonders" && Version.TryParse(v.FileVersion, out new_) && Version.TryParse(Program.Version, out old) && new_ > old; }
+  /** The window has closed. */
+  public void Closed() { if (ready == null) return; try { Process.Start(new ProcessStartInfo(ready, Installed ? "--update " + Process.GetCurrentProcess().Id + (pressed ? " open" : "") : "") { UseShellExecute = false }); } catch (Exception) { /* next time */ } }
 }
 
 /** What is seen until the page has come, and when it cannot come. */

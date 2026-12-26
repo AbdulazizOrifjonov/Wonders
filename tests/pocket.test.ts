@@ -47,3 +47,14 @@ test("a broken file is not taken", async () => {
   const { load } = await import("../lib/pocket.ts"), it = JSON.parse(readFileSync(join(dir, "it.json"), "utf8")), file = new Uint8Array(readFileSync(join(dir, "file.bin")));
   await assert.rejects(load(file.subarray(0, file.length - 9), it)); const bad = file.slice(); bad.fill(7, 100, 400); await assert.rejects(load(bad, it));
 });
+test("the copy begins by itself: in an app at once and whole, in a browser only on another day and without the reader of pictures, never against the visitor's wish", async () => {
+  const kept = new Map<string, string>(), sent: string[] = [], was = Object.getOwnPropertyDescriptor(globalThis, "navigator"), every = globalThis.setInterval, mode = process.env.NODE_ENV, g = globalThis as Record<string, unknown>; let saving = false;
+  const worker = { ready: Promise.resolve({ active: { postMessage: (m: { keep: string }) => sent.push(m.keep) } }), addEventListener() {} };
+  Object.defineProperty(globalThis, "navigator", { value: { serviceWorker: worker, onLine: true, get connection() { return { saveData: saving }; } }, configurable: true }); Object.assign(g, { caches: {}, addEventListener() {}, setInterval: () => 0, localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } }); (process.env as Record<string, string>).NODE_ENV = "production";
+  const { begin } = await import("../lib/keep.ts"), run = async (app: boolean, with_: Record<string, string> = {}) => { kept.clear(); for (const k in with_) kept.set(k, with_[k]); sent.length = 0; begin(app); await new Promise((r) => setTimeout(r, 1)); return sent.join(); }, days = (n: number) => String(Date.now() - n * 86_400_000);
+  try {
+    assert.equal(await run(true), "camera", "an app brings everything"); assert.equal(await run(false), "", "a first visit in a browser costs nothing"); assert.ok(kept.get("wonders.first")); assert.equal(await run(false, { "wonders.first": days(0.2) }), ""); assert.equal(await run(false, { "wonders.first": days(2) }), "all");
+    assert.equal(await run(true, { "wonders.pocket": "no" }), "", "whoever has removed it is left in peace"); assert.equal(await run(true, { "wonders.pocket": "no", "wonders.pocket.later": days(1) }), "camera", "a former \"later\" is no refusal");
+    assert.equal(await run(true, { "wonders.pocket": "ready" }), "camera", "an older copy gets the reader of pictures"); assert.equal(await run(true, { "wonders.pocket": "ready", "wonders.pocket.camera": "1" }), ""); saving = true; assert.equal(await run(true), "", "a phone that saves internet is asked first");
+  } finally { if (was) Object.defineProperty(globalThis, "navigator", was); globalThis.setInterval = every; (process.env as Record<string, string | undefined>).NODE_ENV = mode; for (const k of ["caches", "addEventListener", "localStorage"]) delete g[k]; }
+});

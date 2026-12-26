@@ -14,7 +14,7 @@ import { useMe } from "@/lib/useMe";
 import { meaning } from "@/lib/useWords";
 import { chime } from "@/lib/voice";
 import { Face, fill, seconds } from "./Arena";
-import { Art, Pic } from "./Art";
+import { Art } from "./Art";
 import { Bone } from "./Bones";
 import { Icon } from "./Icon";
 import { isHere, nameOf, PersonCard } from "./PersonCard";
@@ -90,7 +90,7 @@ function Start({ view, s, duel, t }: { view: View; s: State; duel: Live; t: Ui }
   const left = useLeft(s.until, duel.now), ready = s.phase === "ready", [pressed, press] = useState(false);
   return (
     <div className="my-auto text-center">
-      <div className="flex items-start justify-center gap-4">{([0, 1] as const).map((who) => <Fragment key={who}>{who === 1 && <Versus />}<div className="relative min-w-0 flex-1"><Seat person={view.people[who]} t={t} /><Heard said={duel.said[who === view.me ? 0 : 1]} now={duel.now} className="absolute top-0 right-2 size-14" /></div></Fragment>)}</div>
+      <div className="flex items-start justify-center gap-4">{([0, 1] as const).map((who) => <Fragment key={who}>{who === 1 && <Versus />}<div className="relative min-w-0 flex-1"><Seat person={view.people[who]} t={t} /><Heard t={t} said={duel.said[who === view.me ? 0 : 1]} now={duel.now} className="absolute top-0 right-2 size-14" /></div></Fragment>)}</div>
       <div role="status" className="mt-8 flex min-h-44 flex-col items-center justify-start">
         {ready ? left * 1000 > READY - 1000 ? <p className="pop text-3xl font-bold">{t.getReady}</p> : <b key={left} className="pop text-8xl leading-none font-black tabular-nums">{left || 1}</b> : <>
           <p className="text-lg text-white/85"><Facts view={view} t={t} /></p>
@@ -115,7 +115,7 @@ function Play({ view, s, duel, t, locale }: { view: View; s: State; duel: Live; 
         <span className="order-2 shrink-0 text-sm font-semibold text-white/85 tabular-nums">{i + 1}/{view.count}</span></div>
       <div aria-hidden className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/15"><span key={i} className={`time-left block h-full rounded-full bg-sky ${shown ? "opacity-0" : ""}`} style={{ animationDuration: `${LIMIT}ms`, animationDelay: `${Math.min(0, s.opens - duel.now())}ms` }} /></div>
       <div className="relative my-4 grid min-h-36 flex-1 place-items-center rounded-[2rem] bg-white p-5 text-center text-[#0a1b40] shadow-[0_30px_60px_-30px_#030c26]">
-        {duel.said.map((x, k) => <Heard key={k} said={x} now={duel.now} className={`absolute top-3 size-16 ${k ? "right-3" : "left-3"}`} />)}
+        {duel.said.map((x, k) => <Heard key={k} t={t} said={x} now={duel.now} className={`absolute top-3 size-16 ${k ? "right-3" : "left-3"}`} />)}
         <div key={i} className="pop"><h1 lang="en" className={`font-bold break-words ${ask.word.length > 14 ? "text-3xl sm:text-4xl" : "text-5xl sm:text-6xl"}`}>{ask.word}</h1></div>
         <div className="self-end"><p role="status" className={`text-lg font-semibold ${shown && first === me ? "text-[#0c7a4c]" : "text-[#4d5f88]"}`}>{say}</p>
           <p className="mt-1.5 flex min-h-9 items-center justify-center gap-3">{shown && ([[me, own], [rival, theirs]] as const).map(([who, x]) => <span key={who} className={`pop flex items-center gap-1.5 rounded-full py-0.5 pr-3 pl-0.5 text-sm font-semibold tabular-nums ${first === who ? "bg-[#dfeaff] text-[#1450c4]" : "bg-[#eef2fa] text-[#4d5f88]"}`}><Face person={view.people[who]!} className="size-8" />{x ? seconds(x[3], t, locale) : "–"}{x?.[2] ? <b className="font-bold">+{worth(s.firsts, who, i, true)}</b> : null}</span>)}</p></div></div>
@@ -129,14 +129,14 @@ function Play({ view, s, duel, t, locale }: { view: View; s: State; duel: Live; 
   );
 }
 
-/** The little pictures that can be sent to the other one. */
+/** The signs that can be sent to the other one. */
 function Says({ duel, t }: { duel: Live; t: Ui }) {
   const [rest, setRest] = useState(false), send = (n: number) => { if (rest) return; duel.say(n); setRest(true); setTimeout(() => setRest(false), 1_500); };
-  return <div role="group" aria-label={t.reactions} className={`mx-auto mt-1 grid w-full max-w-md grid-cols-8 pb-1 transition-opacity ${rest ? "opacity-50" : ""}`}>{SAYS.map((x, n) => <button key={x} type="button" aria-label={`${t.reactions} ${n + 1}`} aria-disabled={rest} onClick={() => send(n)} className="grid min-h-11 place-items-center rounded-xl transition-transform hover:bg-white/10 active:scale-90"><Pic icon={x} className="size-8" /></button>)}</div>;
+  return <div role="group" aria-label={t.reactions} className={`mx-auto mt-1 grid w-full max-w-md grid-cols-8 pb-1 transition-opacity ${rest ? "opacity-50" : ""}`}>{SAYS.map(([icon, color], n) => <button key={icon} type="button" aria-label={t.says.split("|")[n]} style={{ color }} aria-disabled={rest} onClick={() => send(n)} className="grid min-h-11 place-items-center rounded-xl transition-transform hover:bg-white/10 active:scale-90"><Icon name={icon} className="size-8" /></button>)}</div>;
 }
-/** A picture that has just been sent: it is seen for three seconds. */
-function Heard({ said, now, className }: { said: Said | null; now: () => number; className: string }) {
+/** A sign that has just been sent: it is seen for three seconds. */
+function Heard({ t, said, now, className }: { t: Ui; said: Said | null; now: () => number; className: string }) {
   const at = said?.[1] ?? 0, [seen, setSeen] = useState(0);
   useEffect(() => { if (!at || now() - at > 6_000) return; setSeen(at); const timer = setTimeout(() => setSeen(0), 3_000); return () => clearTimeout(timer); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  return seen && said ? <span key={at} className={`pop pointer-events-none z-10 ${className}`}><Pic icon={SAYS[said[0]]} className="float size-full" /></span> : null;
+  return seen && said ? <span key={at} role="img" aria-label={t.says.split("|")[said[0]]} className={`pop pointer-events-none z-10 grid place-items-center rounded-full bg-[#0c2a72] shadow-lg ring-2 ring-white/25 ${className}`} style={{ color: SAYS[said[0]][1] }}><Icon name={SAYS[said[0]][0]} className="size-[68%]" /></span> : null;
 }

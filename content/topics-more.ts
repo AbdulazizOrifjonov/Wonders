@@ -3,11 +3,11 @@ import type { Topic } from "./topics.ts";
 
 export const moreTopics: Topic[] = [
   {
-    id: "home", icon: "🏡", title: { uz: "Uy va oila", ru: "Дом и семья", en: "Home and family" },
+    id: "home", icon: "house", title: { uz: "Uy va oila", ru: "Дом и семья", en: "Home and family" },
     words: [
       { en: "roof", uz: "tom", ru: "крыша", icon: "🏠" }, { en: "key", uz: "kalit", ru: "ключ", icon: "🔑" },
-      { en: "garden", uz: "bog'", ru: "сад", icon: "🌷" }, { en: "neighbour", uz: "qo'shni", ru: "сосед", icon: "👋" },
-      { en: "grandmother", uz: "buvi", ru: "бабушка", icon: "👵" }, { en: "sofa", uz: "divan", ru: "диван", icon: "🛋️" },
+      { en: "garden", uz: "bog'", ru: "сад", icon: "🌷" }, { en: "neighbour", uz: "qo'shni", ru: "сосед", icon: "houses" },
+      { en: "grandmother", uz: "buvi", ru: "бабушка", icon: "grandmother" }, { en: "sofa", uz: "divan", ru: "диван", icon: "🛋️" },
       { en: "candle", uz: "sham", ru: "свеча", icon: "🕯️" }, { en: "broom", uz: "supurgi", ru: "веник", icon: "🧹" },
     ],
     listening: {
@@ -47,12 +47,12 @@ export const moreTopics: Topic[] = [
     },
   },
   {
-    id: "health", icon: "🩺", title: { uz: "Salomatlik", ru: "Здоровье", en: "Health" },
+    id: "health", icon: "first-aid", title: { uz: "Salomatlik", ru: "Здоровье", en: "Health" },
     words: [
       { en: "medicine", uz: "dori", ru: "лекарство", icon: "💊" }, { en: "bandage", uz: "bint", ru: "бинт", icon: "🩹" },
-      { en: "tooth", uz: "tish", ru: "зуб", icon: "🦷" }, { en: "sleep", uz: "uyqu", ru: "сон", icon: "😴" },
-      { en: "fever", uz: "isitma", ru: "жар", icon: "🤒" }, { en: "exercise", uz: "jismoniy mashq", ru: "упражнение", icon: "🏋️" },
-      { en: "heart", uz: "yurak", ru: "сердце", icon: "❤️" }, { en: "nurse", uz: "hamshira", ru: "медсестра", icon: "👩‍⚕️" },
+      { en: "tooth", uz: "tish", ru: "зуб", icon: "🦷" }, { en: "sleep", uz: "uyqu", ru: "сон", icon: "moon" },
+      { en: "fever", uz: "isitma", ru: "жар", icon: "thermometer" }, { en: "exercise", uz: "jismoniy mashq", ru: "упражнение", icon: "barbell" },
+      { en: "heart", uz: "yurak", ru: "сердце", icon: "❤️" }, { en: "nurse", uz: "hamshira", ru: "медсестра", icon: "nurse" },
     ],
     listening: {
       title: "At the clinic",
@@ -91,11 +91,11 @@ export const moreTopics: Topic[] = [
     },
   },
   {
-    id: "learning", icon: "🎓", title: { uz: "O'qish va maktab", ru: "Учёба и школа", en: "School and learning" },
+    id: "learning", icon: "graduation-cap", title: { uz: "O'qish va maktab", ru: "Учёба и школа", en: "School and learning" },
     words: [
       { en: "notebook", uz: "daftar", ru: "тетрадь", icon: "📓" }, { en: "pencil", uz: "qalam", ru: "карандаш", icon: "✏️" },
       { en: "library", uz: "kutubxona", ru: "библиотека", icon: "📚" }, { en: "exam", uz: "imtihon", ru: "экзамен", icon: "📝" },
-      { en: "ruler", uz: "chizg'ich", ru: "линейка", icon: "📏" }, { en: "teacher", uz: "o'qituvchi", ru: "учитель", icon: "👩‍🏫" },
+      { en: "ruler", uz: "chizg'ich", ru: "линейка", icon: "📏" }, { en: "teacher", uz: "o'qituvchi", ru: "учитель", icon: "teacher" },
       { en: "backpack", uz: "ryukzak", ru: "рюкзак", icon: "🎒" }, { en: "bell", uz: "qo'ng'iroq", ru: "звонок", icon: "🔔" },
     ],
     listening: {
@@ -135,12 +135,12 @@ export const moreTopics: Topic[] = [
     },
   },
   {
-    id: "work", icon: "💼", title: { uz: "Ish va kasblar", ru: "Работа и профессии", en: "Work and jobs" },
+    id: "work", icon: "briefcase", title: { uz: "Ish va kasblar", ru: "Работа и профессии", en: "Work and jobs" },
     words: [
-      { en: "farmer", uz: "dehqon", ru: "фермер", icon: "👨‍🌾" }, { en: "tailor", uz: "tikuvchi", ru: "портной", icon: "🧵" },
-      { en: "salary", uz: "maosh", ru: "зарплата", icon: "💵" }, { en: "meeting", uz: "yig'ilish", ru: "собрание", icon: "👥" },
+      { en: "farmer", uz: "dehqon", ru: "фермер", icon: "farmer" }, { en: "tailor", uz: "tikuvchi", ru: "портной", icon: "🧵" },
+      { en: "salary", uz: "maosh", ru: "зарплата", icon: "💵" }, { en: "meeting", uz: "yig'ilish", ru: "собрание", icon: "users" },
       { en: "tool", uz: "asbob", ru: "инструмент", icon: "🛠️" }, { en: "office", uz: "idora", ru: "офис", icon: "🏢" },
-      { en: "cook", uz: "oshpaz", ru: "повар", icon: "👨‍🍳" }, { en: "contract", uz: "shartnoma", ru: "договор", icon: "📄" },
+      { en: "cook", uz: "oshpaz", ru: "повар", icon: "chef-hat" }, { en: "contract", uz: "shartnoma", ru: "договор", icon: "📄" },
     ],
     listening: {
       title: "The first day",
@@ -179,7 +179,7 @@ export const moreTopics: Topic[] = [
     },
   },
   {
-    id: "nature", icon: "🌿", title: { uz: "Tabiat va ob-havo", ru: "Природа и погода", en: "Nature and weather" },
+    id: "nature", icon: "leaf", title: { uz: "Tabiat va ob-havo", ru: "Природа и погода", en: "Nature and weather" },
     words: [
       { en: "river", uz: "daryo", ru: "река", icon: "🏞️" }, { en: "storm", uz: "bo'ron", ru: "буря", icon: "⛈️" },
       { en: "leaf", uz: "barg", ru: "лист", icon: "🍃" }, { en: "mountain", uz: "tog'", ru: "гора", icon: "🏔️" },
@@ -223,7 +223,7 @@ export const moreTopics: Topic[] = [
     },
   },
   {
-    id: "technology", icon: "💡", title: { uz: "Texnologiya", ru: "Технологии", en: "Technology" },
+    id: "technology", icon: "desktop", title: { uz: "Texnologiya", ru: "Технологии", en: "Technology" },
     words: [
       { en: "screen", uz: "ekran", ru: "экран", icon: "🖥️" }, { en: "battery", uz: "batareya", ru: "батарея", icon: "🔋" },
       { en: "password", uz: "parol", ru: "пароль", icon: "🔒" }, { en: "keyboard", uz: "klaviatura", ru: "клавиатура", icon: "⌨️" },

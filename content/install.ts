@@ -7,7 +7,7 @@ export type Way = { name: string; file?: string; size?: T3; steps: { icon: strin
 const DOWNLOAD: T3 = ["«Yuklab olish» ni bosing.", "Нажмите «Скачать».", "Press Download."];
 export const ways: Record<Device, Way> = {
   android: {
-    name: "Android", file: "/app/Wonders.apk", size: ["85 KB", "85 КБ", "85 KB"],
+    name: "Android", file: "/app/Wonders.apk", size: ["93 KB", "93 КБ", "93 KB"],
     steps: [
       { icon: "download-simple", text: DOWNLOAD },
       { icon: "folder-simple", text: ["Yuklangan faylni oching. Telefon so'rasa, brauzerga yoki Telegram'ga ilova o'rnatishga ruxsat bering.", "Откройте скачанный файл. Если телефон спросит, разрешите браузеру или Telegram устанавливать приложения.", "Open the downloaded file. If the phone asks, allow the browser or Telegram to install apps."] },

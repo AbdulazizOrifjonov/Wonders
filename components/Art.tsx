@@ -1,6 +1,7 @@
 import { fileOf, picFile, sharp, SHOT, shownAt } from "@/lib/art";
 import type { ModelName } from "@/lib/models";
 import type { Look } from "@/lib/looks";
+import { Icon } from "./Icon";
 
 /** What lies in public/3d: the objects of lib/models.ts, and the people. */
 export type Picture = ModelName | Look;
@@ -20,5 +21,5 @@ export function Turning({ name, className = "" }: { name: "crown"; className?: s
   );
 }
 
-/** The 3D picture of a word. */
-export const Pic = ({ icon, className = "size-14" }: { icon: string; className?: string }) => <img {...sharp("emoji", picFile(icon), shownAt(className))} width={320} height={320} loading="lazy" className={`art select-none object-contain ${className}`} />;
+/** The 3D picture of a word; a person, or a word that has no thing to show, gets an icon of public/icons.svg on a light tile. */
+export const Pic = ({ icon, className = "size-14" }: { icon: string; className?: string }) => /^[a-z]/.test(icon) ? <span aria-hidden className={`grid shrink-0 place-items-center rounded-[24%] bg-linear-to-b from-tint to-haze text-blue dark:to-tint ${className}`}><Icon name={icon} className="size-[64%]" /></span> : <img {...sharp("emoji", picFile(icon), shownAt(className))} width={320} height={320} loading="lazy" className={`art select-none object-contain ${className}`} />;

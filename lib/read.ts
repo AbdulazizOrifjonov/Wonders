@@ -6,7 +6,7 @@ import type { Lang } from "./text";
 
 /** Pictures dropped on another page, waiting for the scan page to open. */
 export const waiting: File[] = [];
-export const pictures = (list: Iterable<File> | null | undefined) => [...(list ?? [])].filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp|avif|heic)$/i.test(f.name));
+export const pictures = (list: Iterable<File> | null | undefined) => [...(list ?? [])].filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(f.name));
 
 const CODE: Record<Lang, string> = { en: "eng", uz: "uzb", ru: "rus" };
 const workers = new Map<Lang, Promise<Worker>>();

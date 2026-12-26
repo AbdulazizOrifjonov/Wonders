@@ -10,6 +10,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -67,12 +68,12 @@ public final class MainActivity extends Activity {
   private static final int FILES = 1, ALLOW = 2, PHOTO = 3, SAVE = 4, OLDEST = 111; // the site's styles need Chromium 111
   private final Handler later = new Handler(Looper.getMainLooper());
   private FrameLayout root; private WebView web; private LinearLayout cover; private ImageView sign; private TextView name, title, more; private ObjectAnimator breath; private Button again;
-  private ValueCallback<Uri[]> files; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed, begun; private long when, opened;
+  private ValueCallback<Uri[]> files; private boolean pictures; private Renewal renewal; private PermissionRequest asked; private Uri photo; private String saving; private boolean failed, begun; private long when, opened;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
     root = new FrameLayout(this); setContentView(root); root.setBackgroundColor(Color.TRANSPARENT);
-    Photo.clear(this); wide(); cover();
+    Photo.clear(this); renewal = new Renewal(this, getString(R.string.newest), (how, share) -> { if (web != null) web.evaluateJavascript("window.wondersRenew&&wondersRenew('" + how + "'," + share + ")", null); }); wide(); cover();
     if (Build.VERSION.SDK_INT >= 31) { getSplashScreen().setOnExitAnimationListener(v -> { v.remove(); begin(); }); root.post(() -> later.postDelayed(this::begin, 900)); } else root.post(this::begin); // the star waits until the phone's own start screen is gone, or it would fly behind it; when there is none, nobody says so
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
   }
@@ -133,6 +134,7 @@ public final class MainActivity extends Activity {
   private void retry() { trouble(false); String at = web.getUrl(); web.loadUrl(ours(at == null ? null : Uri.parse(at)) ? at : HOME); }
 
   private void page() {
+    if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true); // only the copies for trying things out (build.mjs)
     web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT); web.setOverScrollMode(View.OVER_SCROLL_NEVER); root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
     WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setSupportZoom(false);
     s.setUserAgentString(s.getUserAgentString() + " WondersApp/" + version());
@@ -148,9 +150,9 @@ public final class MainActivity extends Activity {
       @Override public void onPermissionRequest(PermissionRequest r) { runOnUiThread(() -> allow(r)); }
       @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (r == asked) asked = null; }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams how) {
-        if (files != null) files.onReceiveValue(null); files = done;
+        if (files != null) files.onReceiveValue(null); files = done; pictures = false;
         if (how.isCaptureEnabled()) { if (may(Manifest.permission.CAMERA)) camera(); else ask(PHOTO, Manifest.permission.CAMERA); return true; }
-        Intent i = how.createIntent(); if (i.getType() == null || !i.getType().startsWith("image/")) i.setType("*/*"); // phones do not agree on what a .json file is
+        Intent i = how.createIntent(); pictures = i.getType() != null && i.getType().startsWith("image/"); if (!pictures) i.setType("*/*"); // phones do not agree on what a .json file is
         return open(i, FILES);
       }
     });
@@ -189,10 +191,15 @@ public final class MainActivity extends Activity {
   }
   @Override protected void onActivityResult(int code, int result, Intent data) {
     boolean ok = result == RESULT_OK;
-    if (code == FILES) give(ok ? chosen(data) : null); else if (code == PHOTO) give(ok && photo != null ? new Uri[] { photo } : null);
+    if (code == FILES) { Uri[] got = ok ? chosen(data) : null; if (got == null || !pictures) give(got); else readable(got); } else if (code == PHOTO) give(ok && photo != null ? new Uri[] { photo } : null);
     else if (code == SAVE) { String text = saving; saving = null; if (ok && text != null && data != null && data.getData() != null) write(data.getData(), text); }
   }
   private void write(Uri to, String text) { try (OutputStream o = getContentResolver().openOutputStream(to, "wt")) { if (o != null) o.write(text.getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show(); } }
+  /** Any picture the phone itself can open is good (Photo.java). */
+  private void readable(Uri[] got) {
+    ValueCallback<Uri[]> to = files; files = null; if (to == null) return;
+    new Thread(() -> { for (int i = 0; i < got.length; i++) got[i] = Photo.plain(this, got[i]); runOnUiThread(() -> to.onReceiveValue(got)); }, "pictures").start();
+  }
   private static Uri[] chosen(Intent d) {
     if (d == null) return null; if (d.getClipData() == null) return d.getData() == null ? null : new Uri[] { d.getData() };
     Uri[] all = new Uri[d.getClipData().getItemCount()]; for (int i = 0; i < all.length; i++) all[i] = d.getClipData().getItemAt(i).getUri(); return all;
@@ -234,6 +241,9 @@ public final class MainActivity extends Activity {
     /** The voices as a list, or nothing while the phone is still making them ready. */
     @JavascriptInterface public String voices() { runOnUiThread(MainActivity.this::listVoices); return voices; }
     @JavascriptInterface public void say(String id, String text, String voice, String lang, float rate, float pitch) { runOnUiThread(() -> MainActivity.this.say(id, text, voice, lang, rate, pitch)); }
+    /** A newer version of this app: the first puts it in at once, the second as soon as nobody is looking, if this phone allows that (true). */
+    @JavascriptInterface public void update() { runOnUiThread(() -> renewal.press()); }
+    @JavascriptInterface public boolean prepare() { return renewal.prepare(); }
     @JavascriptInterface public void hush() { runOnUiThread(() -> { if (mouth != null) mouth.stop(); }); }
   }
 
@@ -244,9 +254,16 @@ public final class MainActivity extends Activity {
     new AlertDialog.Builder(this).setMessage(R.string.old).setPositiveButton(R.string.update, (d, w) -> outside(Uri.parse("https://play.google.com/store/apps/details?id=" + p.packageName))).setNegativeButton(R.string.later, null).show();
   }
 
-  private void back() { if (web != null && web.canGoBack() && !failed) web.goBack(); else moveTaskToBack(true); }
+  /** The "back" of the phone first closes a window of the page, as it does in a browser, and only then leaves the page. */
+  private void back() {
+    if (web == null || failed) { leave(); return; }
+    boolean[] told = { false }; Runnable slow = () -> { if (!told[0]) { told[0] = true; leave(); } }; later.postDelayed(slow, 500); // the page is busy: no answer
+    web.evaluateJavascript("(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();if(!d)return 0;if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return 1})()", v -> { if (told[0]) return; told[0] = true; later.removeCallbacks(slow); if (!"1".equals(v)) leave(); });
+  }
+  private void leave() { if (web != null && web.canGoBack() && !failed) web.goBack(); else moveTaskToBack(true); }
   @Override public void onBackPressed() { back(); }
   @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
-  @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
-  @Override protected void onDestroy() { if (mouth != null) { mouth.shutdown(); mouth = null; } later.removeCallbacksAndMessages(null); if (breath != null) breath.cancel(); if (web != null) { root.removeView(web); web.destroy(); } super.onDestroy(); }
+  @Override protected void onResume() { super.onResume(); renewal.seen(); if (web != null) web.onResume(); }
+  @Override protected void onStop() { renewal.hidden(files == null && saving == null && asked == null); super.onStop(); }
+  @Override protected void onDestroy() { renewal.end(); if (mouth != null) { mouth.shutdown(); mouth = null; } later.removeCallbacksAndMessages(null); if (breath != null) breath.cancel(); if (web != null) { root.removeView(web); web.destroy(); } super.onDestroy(); }
 }

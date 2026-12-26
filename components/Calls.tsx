@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useGo } from "@/lib/going";
-import { listen } from "@/lib/ring";
+import { due, present, signed } from "@/lib/presence";
+import { listen, QUICK } from "@/lib/ring";
 import type { Call } from "@/lib/players";
 import type { Ui } from "@/lib/ui";
 import { playing } from "@/lib/useDuel";
@@ -26,13 +27,14 @@ export function Calls({ t }: { t: Words }) {
     let gone = false;
     const ear = listen(async () => {
       if (playing.on) return void setCalls([]);
-      const got = await battle<{ calls: Call[] }>("here"); if (gone) return; follow(); if (typeof got === "string") return got !== "net";
+      const sign = due(), got = await battle<{ calls: Call[] }>("here", { sign }); if (sign && typeof got !== "string") signed(sign); if (gone) return; follow(); if (typeof got === "string") return got !== "net";
       const open = got.calls.filter((c) => !done.has(c.id)); setCalls(open);
       if (open.some((c) => (rung.get(c.id) ?? 0) < 2)) { open.forEach((c) => rung.set(c.id, (rung.get(c.id) ?? 0) + 1)); chime(true); navigator.vibrate?.([120, 80, 120, 80, 200]); }
-    }, () => document.hidden, fight ? 3_000 : 4_000);
+    }, () => document.hidden, fight ? 3_000 : QUICK);
     ear.later(900); USED.forEach((e) => addEventListener(e, ear.touch, true));
     return () => { gone = true; ear.stop(); USED.forEach((e) => removeEventListener(e, ear.touch, true)); };
   }, [me.user, fight]);
+  useEffect(present, []);
   const call = calls[0], drop = () => { done.add(call.id); setCalls((all) => all.filter((c) => c.id !== call.id)); }, place = "fixed inset-x-3 top-[calc(.75rem+var(--up))] z-50 mx-auto max-w-md";
   if (call) return (
     <div key={call.id} role="alertdialog" aria-label={`${nameOf(call.from)} ${t.callsYou}`} className={`${place} call-in overflow-hidden rounded-[1.75rem] bg-linear-to-br from-[#2f7bf5] via-[#1450c4] to-[#0a2f86] text-white shadow-[0_28px_70px_-18px_#061a4d] ring-1 ring-white/30`}>

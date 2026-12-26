@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomInt } from "node:c
 import { both, cleanCount, cleanLevel, FOUND, press, SAYS, state, WAIT, type Ask, type Side, type State, type Who } from "./arena.ts";
 import { draw, type Word } from "./draw.ts";
 import { players, type Person } from "./players.ts";
-import { store, type Store } from "./store.ts";
+import { brief, type Store } from "./store.ts";
 
 /** What never changes once a battle is made. */
 type Match = { /** the two do not know each other: they were brought together */ random?: true; id: string; host: Person; /** nobody yet: whoever opens the link */ guest: Person | null; count: number; level: string; asks: Ask[]; right: number[]; made: number; /** locks the notes that the phones carry */ lock: string };
@@ -32,8 +32,8 @@ const unseal = (m: Match, memo: unknown): (Seat | null)[] => {
 
 /** Matches never change, so one that was read is kept: every phone asks for its battle once a second. */
 const seen = new Map<string, Match>(), called = new Map<string, number>(), signed = new Map<string, number>();
-export function duels(words: (level: string) => Word[], box: Store = store(), clock: () => number = Date.now) {
-  const people = players(box, clock), seat = (id: string, who: Who) => `seat:${id}:${who}`;
+export function duels(words: (level: string) => Word[], own?: Store, clock: () => number = Date.now) {
+  const box = own ?? brief(), people = players(own, clock), seat = (id: string, who: Who) => `seat:${id}:${who}`;
   const match = async (id: unknown): Promise<Match | null> => { if (typeof id !== "string" || !/^[a-z0-9]{8}$/.test(id)) return null; const m = seen.get(id) ?? (await box.get<Match>(`match:${id}`)); if (m) { if (seen.size > 60) seen.clear(); seen.set(id, m); } return m; };
   const save = (id: string, who: Who, s: Seat) => box.set(seat(id, who), s, KEEP);
   const whole = async (id: unknown, memo: unknown) => { const m = await match(id); if (!m) return null; const [a, b] = await Promise.all([box.get<Seat>(seat(m.id, 0)), box.get<Seat>(seat(m.id, 1))]), late = unseal(m, memo), host = both(a, late[0]) ?? { joined: m.made, picks: [] }, guest = both(b, late[1]); return { m, host, guest }; };

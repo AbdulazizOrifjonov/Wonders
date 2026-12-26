@@ -64,7 +64,7 @@ const hash = (b: Buffer | string) => createHash("sha256").update(b).digest("hex"
 /** Every page that is made ahead of time, as in app/[lang]; the page of a word is not one of them. */
 export function pages(): string[] {
   const each: Record<string, string[]> = { "/grammar/[id]": rules.map((x) => x.id), "/topics/[id]": topics.map((x) => x.id), "/pictures/[id]": pictures.map((x) => x.id), "/frequent/[level]": [...LEVEL] };
-  return walk("app/[lang]").filter((f) => f.endsWith("/page.tsx")).map((f) => f.slice("app/[lang]".length, -"/page.tsx".length) || "/").filter((p) => !p.startsWith("/word/") && !p.includes("[..."))
+  return walk("app/[lang]").filter((f) => f.endsWith("/page.tsx")).map((f) => f.slice("app/[lang]".length, -"/page.tsx".length) || "/").filter((p) => !p.startsWith("/word/") && p !== "/admin" && !p.includes("[..."))
     .flatMap((p) => { if (!p.includes("[")) return [p]; const all = each[p]; if (!all) throw new Error(`which pages has ${p}?`); return all.map((x) => p.replace(/\[\w+\]/, x)); }).sort();
 }
 

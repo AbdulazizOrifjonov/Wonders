@@ -90,7 +90,7 @@ test("a no, a call taken back, an open link and a stranger", async () => {
   const b = await game.make(ali, "vali_01", 10, "A2") as View; await game.leave(b.id, "ali_01"); assert.equal((await people.here("vali_01", K("b")))!.length, 0, "a call taken back rings no more");
   const c = await game.make(ali, null, 10, "A2") as View; assert.equal((await game.look(c.id, undefined, false))!.me, null); assert.equal((await game.reply(c.id, gani, true) as View).me, 1); assert.equal(await game.reply(c.id, vali, true), "full"); assert.equal((await game.look(c.id, "ali_01", false))!.people[1]!.user, "gani_01");
   time.now += 60_000; assert.equal(await game.pick(c.id, "vali_01", 0, 0, 500), null, "a stranger does not play"); for (const id of [null, "zzzzzzzz", "../../x", 5]) assert.equal(await game.look(id, "ali_01", true), null);
-  await game.make(ali, "vali_01", 10, "A2"); time.now += 181_000; assert.equal((await people.here("vali_01", K("b")))!.length, 0, "an old call is forgotten"); assert.ok(time.now - (await people.find("gani_01"))!.seen > HERE); void LIMIT;
+  await game.make(ali, "vali_01", 10, "A2"); time.now += 181_000; assert.equal((await people.here("vali_01", K("b")))!.length, 0, "an old call is forgotten"); time.now += 60_000; assert.ok(time.now - (await people.find("gani_01"))!.seen > HERE); void LIMIT;
 });
 test("with a database connected the same words go to Redis", async () => {
   const all = new Map<string, string>(), asked: string[] = [], server = createServer((q, r) => { let body = ""; q.on("data", (d) => (body += d)).on("end", () => { const [c, k, v, ex, s] = JSON.parse(body); asked.push(`${c} ${k} ${ex ?? ""} ${s ?? ""} ${q.headers.authorization}`); if (k === "broken") r.statusCode = 500; if (c === "SET") all.set(k, v); if (c === "DEL") all.delete(k); r.end(JSON.stringify({ result: c === "GET" ? (all.get(k) ?? null) : "OK" })); }); });
@@ -118,11 +118,11 @@ test("asking for calls goes on after a question that never got its answer", asyn
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 }); const run = async (ms: number) => { for (let i = 0; i < ms; i += 100) { t.mock.timers.tick(100); for (let k = 0; k < 6; k++) await Promise.resolve(); } };
   let asked = 0, dead = true, away = false; const ear = listen(() => { asked++; return dead ? new Promise(() => {}) : Promise.resolve(); }, () => away);
   ear.later(500); await run(600); assert.equal(asked, 1); await run(LOST + 4_000); assert.equal(asked, 2, "the lost question is given up"); dead = false; await run(LOST + 4_100); const before = asked;
-  await run(20_000); assert.ok(asked - before >= 4 && asked - before <= 6, `every four seconds while the app is used: ${asked - before}`);
+  await run(20_000); assert.ok(asked - before >= 1 && asked - before <= 2, `every fifteen seconds while the app is used: ${asked - before}`);
   away = true; await run(30_000); const hidden = asked; await run(30_000); assert.equal(asked, hidden, "a hidden page is silent"); away = false; ear.touch(); await run(200); assert.equal(asked, hidden + 1, "and asks at once when it is seen again");
-  await run(1_200_000); const slow = asked; await run(60_000); assert.ok(asked - slow <= 4, `an app that only lies open asks seldom: ${asked - slow}`); ear.touch(); await run(200); assert.equal(asked, slow + (asked - slow)); const now = asked; await run(12_100); assert.ok(asked - now >= 2, "a touch makes it quick again");
+  await run(1_200_000); const slow = asked; await run(60_000); assert.ok(asked - slow <= 4, `an app that only lies open asks seldom: ${asked - slow}`); ear.touch(); await run(200); assert.equal(asked, slow + (asked - slow)); const now = asked; await run(32_000); assert.ok(asked - now >= 2, "a touch makes it quick again");
   let tries = 0; const poor = listen(() => { tries++; return Promise.resolve(false); }, () => false); poor.later(0); await run(3_500); assert.equal(tries, 4, "a broken net is tried again at once"); await run(8_000); assert.ok(tries <= 6, `but not for ever: ${tries}`); poor.stop();
-  ear.stop(); const end = asked; await run(60_000); assert.equal(asked, end); assert.deepEqual([pause(0), pause(200_000), pause(2_000_000)], [4_000, 10_000, 20_000]);
+  ear.stop(); const end = asked; await run(60_000); assert.equal(asked, end); assert.deepEqual([pause(0), pause(200_000), pause(2_000_000), pause(0, 3_000)], [15_000, 45_000, 90_000, 3_000]);
 });
 test("the one who calls sees whether it rings, and a friend who comes later hears it too", async () => {
   const { people, game, time } = world(), ali = await people.claim({ user: "ali_01", key: K("a"), card: { name: "Ali" } }); await people.claim({ user: "vali_01", key: K("b"), card: { name: "Vali" } }); assert.ok(typeof ali === "object");

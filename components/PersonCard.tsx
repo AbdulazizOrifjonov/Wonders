@@ -9,7 +9,7 @@ import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 
 /** Without a sign for so long, somebody is no longer in the app (lib/players.ts knows the same number). */
-const HERE = 90_000;
+const HERE = 270_000;
 export const seenText = (ago: number, t: Ui) => { const m = Math.max(2, Math.round(ago / 60_000)); return ago < HERE ? t.hereNow : m < 60 ? t.hereMin.replace("{n}", String(m)) : m < 1440 ? t.hereHour.replace("{n}", String(Math.round(m / 60))) : t.hereDay.replace("{n}", String(Math.round(m / 1440))); };
 export const isHere = (ago: number) => ago < HERE;
 export const nameOf = (p: Person) => p.card.name || `@${p.user}`;

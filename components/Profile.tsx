@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { active, has, OPEN } from "@/lib/plans";
 import { badges, GOALS, MAX_NAME, pickLook, standing, streak, week } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
-import { useMe } from "@/lib/useMe";
+import { BOSS } from "@/lib/owner";
+import { follow, setMail, useMe } from "@/lib/useMe";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
 import { Art, Turning } from "./Art";
@@ -16,7 +17,7 @@ import { Person } from "./Live";
 import { LIGHT, Looks } from "./Looks";
 import { Rank } from "./PersonCard";
 import { PhotoPick } from "./PhotoPick";
-import { PocketAsk } from "./Pocket";
+import { PocketStuck } from "./Pocket";
 import { day } from "./Premium";
 import { Ring } from "./Ring";
 import { Sheet } from "./Sheet";
@@ -24,13 +25,29 @@ import { UserName } from "./UserName";
 
 const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 
+/** The name and the surname are kept as one line: what comes after the first word is the surname. */
+function Names({ name, t }: { name: string; t: Ui }) {
+  const [both, setBoth] = useState(() => { const [first, ...rest] = name.trim().split(/\s+/); return [first, rest.join(" ")]; });
+  const put = (i: number, text: string) => { const next = both.map((x, k) => (k === i ? text : x)); setBoth(next); update((x) => ({ ...x, name: next.map((s) => s.trim()).filter(Boolean).join(" ").slice(0, MAX_NAME) })); };
+  return <div className="grid gap-3 sm:grid-cols-2">{[t.yourName, t.yourSurname].map((label, i) => <label key={label}><span className="mb-2 block font-medium">{label}</span><input value={both[i]} maxLength={i ? 24 : 20} autoComplete={i ? "family-name" : "given-name"} onChange={(e) => put(i, e.target.value)} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /></label>)}</div>;
+}
+
+/** Nobody has to give an address. It is sent once it is whole. */
+function Mail({ t }: { t: Ui }) {
+  const { mail } = useMe(), [text, setText] = useState(mail), [bad, setBad] = useState(false);
+  const save = () => { const x = text.trim(), good = !x || /^[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}$/.test(x); setBad(!good); if (good) setMail(x.toLowerCase()); };
+  const last = useRef(save); last.current = save; useEffect(() => () => last.current(), []); // the window may close without the field being left
+  return <label className="mt-4 block"><span className="mb-2 block font-medium">{t.yourMail}</span><input type="email" value={text} maxLength={80} autoComplete="email" aria-invalid={bad} onChange={(e) => { setText(e.target.value); setBad(false); }} onBlur={save} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /><span className={`mt-2 block text-sm ${bad ? "text-bad" : "text-soft"}`}>{bad ? t.mailBad : t.mailNote}</span></label>;
+}
+
 export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey: string; t: Ui; locale: "uz" | "ru" | "en" }) {
   const p = useProgress(), now = useNow(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
   const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
   const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), rank = standing(p);
+  const shut = () => { setEdit(false); follow(true); }; // others see the new name at once
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
-  const rows: [string, string, string, string?][] = [["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  const rows: [string, string, string, string?][] = [["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/news", "megaphone", t.news], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
   return (
     <div className="mx-auto max-w-3xl">
       <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>
@@ -47,7 +64,8 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
         <Link href="/practice" className="btn rise mt-6 w-full max-w-md text-lg" style={turn(4)}>{today ? t.goOn : t.go}<Icon name="arrow-right" className="size-5" /></Link>
       </header>
 
-      <PocketAsk t={t} />
+      {me.user === BOSS && <Link href="/admin" className="tile tap rise mt-7 flex items-center gap-4 p-4 pr-5"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="shield-check" className="size-8 text-blue" /></span><b className="flex-1 text-xl font-semibold">Admin panel</b><Icon name="caret-right" className="size-5 text-soft" /></Link>}
+      <PocketStuck t={t} />
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 
       <div className="later mt-4 grid gap-4 md:grid-cols-2">
@@ -81,11 +99,12 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
       <Link href="/tutor" className="tile tap mt-4 flex items-center gap-4 overflow-hidden p-4 pr-5"><BotArt className="-my-2 size-20 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t.tutor}</b><span className="text-soft">{t.tutorAsk}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
       <ul className="later mt-3 space-y-3">{rows.map(([href, icon, name, value]) => <li key={name}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}</ul>
 
-      <Sheet open={edit} onClose={() => setEdit(false)} title={t.editLook} close={t.close}>
+      <Sheet open={edit} onClose={shut} title={t.editLook} close={t.close} full>
         <PhotoPick t={t} />
         <section className="mt-6"><h3 className="mb-2 font-medium">{me.user ? "Username" : t.userPick}</h3><UserName t={t} /></section>
-        <form className="mt-6" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
-          <label className="block"><span className="mb-2 block font-medium">{t.yourName}</span><input value={p.name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => update((x) => ({ ...x, name: e.target.value }))} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /></label>
+        <form className="mt-6" noValidate onSubmit={(e) => { e.preventDefault(); shut(); }}>
+          {edit && <Names name={p.name} t={t} />}
+          {edit && me.user && <Mail key={me.user} t={t} />}
           {!me.user && <p className="mt-2 text-sm text-soft">{t.nameNote}</p>}
           <fieldset className="mt-5"><legend className="mb-3 font-medium">{t.orLook}</legend>
             {me.photo ? <p className="mb-3 text-sm text-soft">{t.lookHidden}</p> : edit && <div className={`mb-3 overflow-hidden rounded-3xl ${LIGHT}`}><Person name={p.look} mood="hello" className="mt-2 h-44" /></div>}

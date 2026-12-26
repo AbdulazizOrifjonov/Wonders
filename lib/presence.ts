@@ -1,0 +1,15 @@
+"use client";
+// A sign once a minute that this device has Wonders open, so that the owner sees how many people use it (lib/live.ts). The device calls itself by a random number; who it is stays unknown.
+export type Sign = { device: string; /** the first one on this day */ first: boolean };
+const KEY = "wonders.device", EVERY = 60_000; let id = "", day = "", last = 0;
+const now = () => new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10); // the same day as in lib/live.ts
+/** The sign, when it is time for one. Whoever has a username asks about calls anyway, and it travels with that question. */
+export function due(): Sign | undefined {
+  if (document.hidden || !navigator.onLine || Date.now() - last < EVERY - 5_000) return; last = Date.now();
+  if (!id) { try { [id = "", day = ""] = (localStorage.getItem(KEY) ?? "").split(" "); } catch { /* private mode: a new one each time */ } if (!/^[0-9a-f]{16}$/.test(id)) id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+  return { device: id, first: day !== now() };
+}
+/** It has arrived. */
+export function signed(sign: Sign) { if (!sign.first) return; day = now(); try { localStorage.setItem(KEY, `${id} ${day}`); } catch { /* private mode */ } }
+async function send() { const sign = due(); if (sign && (await fetch("/api/live", { method: "POST", body: JSON.stringify(sign), signal: AbortSignal.timeout(8_000) }).then((r) => r.ok, () => false))) signed(sign); }
+export function present(): () => void { const soon = setTimeout(send, 3_500), timer = setInterval(send, EVERY), seen = () => void send(); document.addEventListener("visibilitychange", seen); return () => { clearTimeout(soon); clearInterval(timer); document.removeEventListener("visibilitychange", seen); }; }

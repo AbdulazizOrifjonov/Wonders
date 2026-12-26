@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { android, corners, TIMES, windows } from "../apps/opening.mjs";
 import { INTRO } from "../lib/intro.ts";
-import { newApp, oldApp } from "../lib/phone.ts";
+import { NEWEST, newApp, oldApp } from "../lib/phone.ts";
 import { FACETS, LETTER, RIM } from "../lib/star.ts";
 
 function page(agent: string, path = "/", kept: Record<string, string> = {}) {
@@ -27,12 +27,12 @@ test("the apps draw the star of the site", () => {
 });
 test("no app shows a turning wheel under its star", () => {
   assert.ok(!readFileSync("apps/android/src/uz/wonders/app/MainActivity.java", "utf8").includes("ProgressBar")); const version = (file: string, r: RegExp) => r.exec(readFileSync(file, "utf8"))?.[1];
-  assert.equal(version("apps/android/build.mjs", /VERSION = "([\d.]+)"/), version("apps/windows/Wonders.cs", /Version = "([\d.]+)"/));
+  assert.equal(version("apps/android/build.mjs", /VERSION = [^,]*"([\d.]+)"/), NEWEST); assert.equal(NEWEST, version("apps/windows/Wonders.cs", /Version = "([\d.]+)"/));
 });
-test("an app from before 1.2 is offered the new file, and a newer one is left in peace", () => {
+test("an app from before 1.3 is offered the new file, by an address that Android does not lead back into the app, and a newer one is left in peace", () => {
   const was = Object.getOwnPropertyDescriptor(globalThis, "navigator"), as = (userAgent: string) => Object.defineProperty(globalThis, "navigator", { value: { userAgent }, configurable: true }); (globalThis as { location?: unknown }).location = { host: "wonders.example" };
   try {
-    as("Android WondersApp/1.1"); assert.ok(oldApp()); assert.equal(newApp("/app/Wonders.apk"), "http://wonders.example/app/Wonders.apk"); as("Windows WondersApp/1.0"); assert.ok(oldApp()); assert.equal(newApp("/app/Wonders-Setup.exe"), "/app/Wonders-Setup.exe");
-    for (const agent of ["Android WondersApp/1.2", "Android WondersApp/1.10", "Android Chrome"]) { as(agent); assert.equal(oldApp(), false, agent); }
+    as("Android WondersApp/1.1"); assert.ok(oldApp()); assert.equal(newApp("/app/Wonders.apk"), "https://raw.githubusercontent.com/AbdulazizOrifjonov/Wonders/main/public/app/Wonders.apk"); as("Android WondersApp/1.2"); assert.ok(oldApp()); as("Windows WondersApp/1.0"); assert.ok(oldApp()); assert.equal(newApp("/app/Wonders-Setup.exe"), "/app/Wonders-Setup.exe");
+    for (const agent of ["Android WondersApp/1.3", "Android WondersApp/1.10", "Windows WondersApp/2.0", "Android Chrome"]) { as(agent); assert.equal(oldApp(), false, agent); }
   } finally { if (was) Object.defineProperty(globalThis, "navigator", was); }
 });
