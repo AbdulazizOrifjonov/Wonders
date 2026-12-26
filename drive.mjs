@@ -3,7 +3,7 @@ const API = Number(process.argv[2]), PKG = "uz.wonders.app", t0 = Date.now(), wa
 const adb = (...a) => { try { return execFileSync("adb", a, { timeout: 60_000, maxBuffer: 1e8 }).toString(); } catch (e) { return String(e.stdout ?? "") + String(e.stderr ?? e.message); } }, sh = (...a) => adb("shell", ...a);
 const say = (...x) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...x), shot = (name) => { try { writeFileSync(`shots/${String(++n).padStart(2, "0")}-${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 30_000, maxBuffer: 1e8 })); } catch { say("rasm olinmadi", name); } };
 const version = () => /versionName=(\S+)/.exec(sh("dumpsys", "package", PKG))?.[1] ?? "yo'q", top = () => /(?:mResumedActivity|topResumedActivity)[^\n]*?u0 (\S+)/.exec(sh("dumpsys", "activity", "activities"))?.[1] ?? "?";
-const screen = () => { sh("uiautomator", "dump", "/sdcard/u.xml"); return [...sh("cat", "/sdcard/u.xml").matchAll(/<node [^>]*>/g)].map(([x]) => { const g = (k) => new RegExp(` ${k}="([^"]*)"`).exec(x)?.[1] ?? "", b = g("bounds").match(/\d+/g)?.map(Number) ?? [0, 0, 0, 0]; return { text: g("text"), desc: g("content-desc"), id: g("resource-id"), cls: g("class"), checked: g("checked"), on: g("enabled") === "true", x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, w: b[2] - b[0] }; }); };
+const screen = () => { sh("uiautomator", "dump", "/sdcard/u.xml"); return [...sh("cat", "/sdcard/u.xml").matchAll(/<node [^>]*>/g)].map(([x]) => { const g = (k) => (new RegExp(` ${k}="([^"]*)"`).exec(x)?.[1] ?? "").replaceAll("&amp;", "&"), b = g("bounds").match(/\d+/g)?.map(Number) ?? [0, 0, 0, 0]; return { text: g("text"), desc: g("content-desc"), id: g("resource-id"), cls: g("class"), checked: g("checked"), on: g("enabled") === "true", x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, w: b[2] - b[0] }; }); };
 const press = async (re, { times = 8, quiet = false, by = (o) => o.text || o.desc } = {}) => { for (let i = 0; i < times; i++) { const o = screen().find((x) => re.test(by(x)) && x.w > 0); if (o) { sh("input", "tap", String(Math.round(o.x)), String(Math.round(o.y))); say("bosildi:", o.text || o.desc || o.id); return true; } await wait(1000); } if (!quiet) { say("topilmadi:", String(re), "| ekranda:", screen().map((x) => x.text || x.desc).filter(Boolean).slice(0, 14).join(" / ")); } return false; };
 /** The page inside the app. */
 async function page() {
@@ -21,7 +21,7 @@ const start = () => sh("am", "start", "-W", "-n", `${PKG}/.MainActivity`);
 
 say("== rasm tanlash (yangi ilova)"); say(adb("install", "a.apk").trim().split("\n").at(-1), version());
 for (const f of ["grid.heic", "turned.heic"]) adb("push", f, `/sdcard/Pictures/${f}`); sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Pictures/grid.heic"); sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary");
-start(); let p = await page(); await wait(6000); shot("ochildi");
+start(); let p = await page(); await wait(6000); await press(/^later$/i, { times: 1, quiet: true }); shot("ochildi");
 if (p) {
   say("WebView", await p.js("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"), "| update:", await p.js("typeof WondersPhone.update"), "| prepare:", await p.js("WondersPhone.prepare()"));
   say("HEVC WebCodecs:", await p.js("typeof VideoDecoder==='undefined'?'yo`q':VideoDecoder.isConfigSupported({codec:'hvc1.1.6.L93.B0',codedWidth:512,codedHeight:512}).then(x=>x.supported,e=>String(e))"));
@@ -31,8 +31,8 @@ if (p) {
   await wait(3000); await press(/^(Add|Done|Select|Open)\b/i, { times: 2, quiet: true }); await wait(4000); shot("tanlandi"); say("rasm:", await p.js("window.got"), "|", top());
   if (!(await p.js("window.got"))) { sh("input", "keyevent", "4"); await wait(1500); }
 
-  say("== bitta bosishda yangilash"); await p.js("window.wondersRenew=(s,n)=>{(window.steps??=[]).push(s+n)};WondersPhone.update();1"); await wait(7000); shot("yangilash-bosildi"); say("qadamlar:", JSON.stringify(await p.js("window.steps")), "|", top());
-  if (await press(/^settings$/i, { times: 6 })) { await wait(2500); shot("ruxsat"); const sw = screen().find((x) => /Switch/.test(x.cls)); if (sw) sh("input", "tap", String(Math.round(sw.x)), String(Math.round(sw.y))); else await press(/allow from this source/i); await wait(1500); shot("ruxsat-berildi"); sh("input", "keyevent", "4"); await wait(3000); shot("ruxsatdan-keyin"); say(top()); }
+  say("== bitta bosishda yangilash"); await p.js("window.wondersRenew=(s,n)=>{(window.steps=window.steps||[]).push(s+n)};WondersPhone.update();1"); await wait(7000); shot("yangilash-bosildi"); say("qadamlar:", JSON.stringify(await p.js("window.steps")), "|", top());
+  if (await press(/^settings$/i, { times: 6 })) { await wait(2500); shot("ruxsat"); const sw = screen().find((x) => /Switch/.test(x.cls)); if (sw) sh("input", "tap", String(Math.round(sw.x)), String(Math.round(sw.y))); else await press(/allow from this source/i); await wait(3000); shot("ruxsat-berildi"); say(top()); }
   if (await press(/^(update|install)$/i, { times: 8 })) { await wait(9000); shot("o'rnatildi"); }
   if (/play protect/i.test(screen().map((x) => x.text).join(" "))) await press(/install anyway|don't send|ok/i, { times: 2, quiet: true });
   say("versiya:", version()); p.close(); await press(/^open$/i, { times: 6 }); await wait(4000);
@@ -40,7 +40,9 @@ if (p) {
 if (!sh("pidof", PKG).trim()) start(); p = await page(); await wait(5000); shot("yangi-versiya");
 if (p) {
   say("saqlangan ma'lumot:", await p.js("localStorage.getItem('sinov')"), "|", await p.js("navigator.userAgent.match(/WondersApp\\S+/)[0]"));
-  say("== o'zi, hech narsa bosmasdan"); say("prepare:", await p.js("WondersPhone.prepare()")); await wait(6000); p.close(); sh("input", "keyevent", "3"); for (let i = 0; i < 14 && version() === "1.4"; i++) await wait(5000); say("versiya:", version()); start(); p = await page(); await wait(4000); shot("ozi-yangilandi"); if (p) { say("saqlangan ma'lumot:", await p.js("localStorage.getItem('sinov')")); p.close(); }
+  await press(/^later$/i, { times: 1, quiet: true });
+  await p.js("var d=document.querySelector('dialog[open]')||document.body.appendChild(document.createElement('dialog'));if(!d.open)d.showModal();history.pushState({},'','/uz?sinov');1"); sh("input", "keyevent", "4"); await wait(2500); say("orqaga: oyna", await p.js("document.querySelectorAll('dialog[open]').length"), "manzil", await p.js("location.pathname+location.search"), top());
+  say("== o'zi, hech narsa bosmasdan"); const was = version(); say("prepare:", await p.js("WondersPhone.prepare()"), "| versiya:", was); await wait(6000); p.close(); sh("input", "keyevent", "3"); for (let i = 0; i < 14 && version() === was; i++) await wait(5000); say("versiya:", version()); start(); p = await page(); await wait(4000); shot("ozi-yangilandi"); if (p) { say("saqlangan ma'lumot:", await p.js("localStorage.getItem('sinov')")); p.close(); }
 }
 
 say("== hozirgi 1.2: eski va yangi manzil"); adb("uninstall", PKG); say(adb("install", "old.apk").trim().split("\n").at(-1), version()); start(); await wait(12_000);
