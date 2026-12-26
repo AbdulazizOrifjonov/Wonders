@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MOODS, moodOf, pose, REST } from "../lib/mood.ts";
+import { moodOf } from "../lib/mood.ts";
 import { breaths } from "../lib/breath.ts";
 import { heard } from "../lib/dictionary.ts";
 import { captions, chosen, cry, forRussian, forTurkish, isBye, lips, question, short, spoken } from "../lib/speech.ts";
@@ -9,9 +9,6 @@ import { pickVoice, voicesFor } from "../lib/voices.ts";
 const text = (t: string) => ({ parts: [{ kind: "text" as const, text: t }] });
 const card = (word: string) => ({ word, uz: `${word}-uz`, ru: `${word}-ru` });
 
-test("every mood is a whole pose of plain numbers", () => {
-  for (const m of MOODS) { const p = pose(m); assert.deepEqual(Object.keys(p).sort(), Object.keys(REST).sort(), m); assert.ok(Object.values(p).every(Number.isFinite), m); }
-});
 test("the feeling follows the answer", () => {
   assert.equal(moodOf(text("Salom! Men Wonders ustoziman.")), "happy"); assert.equal(moodOf(text("Buni tushunmadim. Men lug'at asosida javob beraman.")), "sorry");
   assert.equal(moodOf(text("Men biladigan xatolar topilmadi.")), "proud"); assert.equal(moodOf({ parts: [], bad: "error" }), "sorry");

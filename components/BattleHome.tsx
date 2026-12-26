@@ -11,7 +11,7 @@ import { update, useProgress } from "@/lib/useProgress";
 import { Bar, fill, Gift, levelName, Rules, StarPill, Take, turn } from "./Arena";
 import { Art, type Picture } from "./Art";
 import { Avatar } from "./Avatar";
-import { BotArt } from "./BotArt";
+import { BotArt, Round } from "./BotArt";
 import { Count } from "./Count";
 import { Fights } from "./Fights";
 import { Icon } from "./Icon";
@@ -25,7 +25,7 @@ export function BattleHome({ t }: { t: Ui }) {
   useEffect(() => { follow(true); let gone = false; void ranking().then((r) => { if (!gone && typeof r !== "string") setRank(r); }); return () => { gone = true; }; }, [me.user]);
   const next = ahead(a.words), prize = daily(a, now), test = sure(a, now), run = row(a, now), days = thisWeek(a, now), names = t.weekDays.split(","), list = tasks(a, now), lost = broken(a, now), name = p.name.trim() || (me.user ? `@${me.user}` : t.you);
   const go = (href: string) => { setSheet(null); router.push(href); };
-  const modes: [string, React.ReactNode, string, string][] = [["/battle?go=random", <Art key="a" name="globe" className="size-16" />, t.modeRandom, t.modeRandomText], ["/battle?go=friend", <Art key="b" name="personDoppi" className="size-16" />, t.modeFriend, t.modeFriendText], ["/battle?go=bot", <BotArt key="c" className="size-16" />, t.modeBot, t.modeBotText]];
+  const modes: [string, React.ReactNode, string, string][] = [["/battle?go=random", <Art key="a" name="globe" className="size-16" />, t.modeRandom, t.modeRandomText], ["/battle?go=friend", <Round key="b" name="personDoppi" className="size-16" />, t.modeFriend, t.modeFriendText], ["/battle?go=bot", <BotArt key="c" className="size-16" />, t.modeBot, t.modeBotText]];
   const tiles: [string, Picture, React.ReactNode, string][] = [["top", "trophy", rank?.place ? <>#<Count to={rank.place} /></> : "–", t.ranking], ["friends", "links", <Count key="f" to={p.friends.length} />, t.friends], ["games", "battle", <Count key="g" to={p.games} />, t.games]];
   return (
     <div className="mx-auto max-w-2xl">

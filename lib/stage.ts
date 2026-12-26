@@ -2,23 +2,21 @@
 // so they have weight: they gather speed, lean into the turn and settle. Nothing is drawn while it cannot be seen.
 // It runs in a worker (lib/stage.worker.ts) and knows nothing of the page: lib/useStage.ts tells it what it has to know.
 import * as THREE from "three";
-import { build, feels, lives, type ModelName } from "./models";
-import type { Mood } from "./mood";
+import { build, lives, type ModelName } from "./models";
 import { prepare } from "./studio";
 
 /** A weight on a spring. `stiff` pulls it to the goal, `damp` is the friction. */
 const spring = (value: number, stiff: number, damp: number) => ({ value, speed: 0, pull(goal: number, step: number) { this.speed += ((goal - this.value) * stiff - this.speed * damp) * step; this.value += this.speed * step; return this.value; } });
 
-/** `shade` is how dark the shadow on the floor is: strong on the navy banner, soft on a white card. `alone` shows one object at a
-    time: the others are not even built until they are asked for, and then one twirls away while the next twirls in. */
-export type Options = { fog?: string; spin?: number; size?: number; floor?: number; shade?: number; alone?: boolean };
+/** `shade` is how dark the shadow on the floor is: strong on the navy banner, soft on a white card. */
+export type Options = { fog?: string; spin?: number; size?: number; floor?: number; shade?: number };
 /** `weak`: a phone. It saves from the start, and draws no more than 60 pictures a second on a screen that could show 120. */
-export type Setup = { names: ModelName[]; start: number; options: Options; weak: boolean };
+export type Setup = { /** null: an empty place, the page shows something of its own there */ names: (ModelName | null)[]; start: number; options: Options; weak: boolean };
 /** The place on the page: its size, `exact` in the pixels of the screen where the browser knows it, and whether somebody sees it. */
 export type View = { width: number; height: number; exact?: [number, number]; ratio: number; seen: boolean };
 /** "tired": even the most thrifty drawing is too slow here, a still picture serves better. */
 export type Say = "ready" | "tired";
-export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, start, options: { fog, spin = 0, size: big = 1.06, floor = -1.5, shade = 0.5, alone = false }, weak }: Setup, view: View, say: (say: Say) => void) {
+export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, start, options: { fog, spin = 0, size: big = 1.06, floor = -1.5, shade = 0.5 }, weak }: Setup, view: View, say: (say: Say) => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   // The drawing always has at least the pixels of the screen, one to one, so the edges are sharp. A plain screen gets twice as many.
   // A weak graphics card saves elsewhere: first these extra pixels, then the shadows move every other frame, then the whole scene does.
@@ -32,10 +30,9 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
   ground.rotation.x = -Math.PI / 2; ground.position.y = floor; ground.receiveShadow = true; scene.add(rail, ground);
 
   const n = names.length;
-  type Item = { holder: THREE.Group; moves: ((t: number) => void)[]; feel: ReturnType<typeof feels>; born: number };
-  let feeling: Mood | undefined;
+  type Item = { holder: THREE.Group; moves: ((t: number) => void)[]; born: number };
   const items: (Item | undefined)[] = [];
-  const make = (i: number) => { if (items[i]) return; const model = build(names[i]), holder = new THREE.Group().add(model); holder.visible = false; rail.add(holder); items[i] = { holder, moves: lives(model), feel: feels(model), born: -1 }; if (feeling) items[i].feel?.mood(feeling); };
+  const make = (i: number) => { if (items[i]) return; const name = names[i], model = name ? build(name) : new THREE.Group(), holder = new THREE.Group().add(model); holder.visible = false; rail.add(holder); items[i] = { holder, moves: lives(model), born: -1 }; };
   const place = spring(start, 62, 11.5), yaw = spring(0, 40, 8), pitch = spring(0, 40, 9);
   let goal = start, dragged = 0, turnBy = 0, whirl = 0, made = false, frame = 0, last = 0, slow = 0.016, calm = 0, count = 0, dead = false, clock = 0, since = 0, drawn = 0, crawl = 0, shown = false, first: WebGLSync | null = null;
   const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -72,11 +69,11 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
     items.forEach((item, i) => {
       if (!item) return;
       const turn = (((i - place.value) % n) + n) % n, d = turn > n / 2 ? turn - n : turn, away = Math.min(1, Math.abs(d)), { holder } = item;
-      holder.visible = alone ? away < 0.93 : Math.abs(d) < 1.7; if (!holder.visible) return;
-      if (item.born < 0) item.born = alone && away ? clock - 9 : clock; // one that twirls in is already growing
+      holder.visible = Math.abs(d) < 1.7; if (!holder.visible) return;
+      if (item.born < 0) item.born = clock;
       const age = clock - item.born, grown = 1 - Math.exp(-age * 5) * Math.cos(age * 9); // springs up when it first appears
       const breath = clock * 0.9 + i * 1.7;
-      const [side, deep, twist, large] = alone ? [0.5, 1, 1.5, big * Math.cos((away * Math.PI) / 2)] : [2.15, 2.1, 0.75, big - away * 0.32];
+      const [side, deep, twist, large] = [2.15, 2.1, 0.75, big - away * 0.32];
       holder.position.set(d * side, Math.sin(breath) * 0.075 - away * 0.1, -Math.abs(d) * deep);
       holder.rotation.set(pitch.value + Math.sin(breath * 0.7) * 0.05, d * Math.PI * twist + turnBy + (yaw.value + Math.sin(breath * 0.62) * 0.3) * (1 - away * 0.6) + (1 - Math.min(1, grown)) * 2, -place.speed * 0.07 * (1 - away * 0.5));
       holder.scale.setScalar(large * Math.max(0.01, grown));
@@ -90,18 +87,14 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
 
   // The other models are built one by one while the browser has nothing better to do; the shaders are made ready ahead of time.
   const pause = typeof document === "undefined" ? 0 : 40;
-  const later = (i: number) => { if (dead) return; if (i < n && !alone) { make((start + i) % n); setTimeout(later, pause, i + 1); return; } renderer.compileAsync(scene, camera).then(() => { if (dead) return; made = true; run(); }); };
+  const later = (i: number) => { if (dead) return; if (i < n) { make((start + i) % n); setTimeout(later, pause, i + 1); return; } renderer.compileAsync(scene, camera).then(() => { if (dead) return; made = true; run(); }); };
   setTimeout(later, pause, 1);
 
   return {
     /** The place has another size now, or came into sight, or went out of it. */
     view(next: View) { const old = view; view = next; if (old.width !== next.width || old.height !== next.height || old.ratio !== next.ratio || String(old.exact) !== String(next.exact)) { size(); if (made && next.seen) renderer.render(scene, camera); } if (old.seen !== next.seen) run(); }, // a new size empties the canvas
     go(i: number) { if (!items[i]) { make(i); if (made) renderer.compile(scene, camera); } const turn = (((i - goal) % n) + n) % n; goal += turn > n / 2 ? turn - n : turn; dragged = 0; },
-    look(x: number, y: number) { aim.x = x; aim.y = y; items.forEach((item) => item?.feel?.look(x, y)); },
-    /** Only the robot has a face: what it feels, the shape of its mouth while it speaks, and a nod. */
-    mood(name: Mood) { feeling = name; items.forEach((item) => item?.feel?.mood(name)); },
-    talk(open: number, round: number, wide = 0, bite = 0) { items.forEach((item) => item?.feel?.talk(open, round, wide, bite)); },
-    nod() { items.forEach((item) => item?.feel?.nod()); },
+    look(x: number, y: number) { aim.x = x; aim.y = y; },
     /** The finger carries the objects along; letting go hands them back to the spring. */
     drag(share: number) { dragged = -share; },
     /** Sets the object spinning; it slows down by itself. */

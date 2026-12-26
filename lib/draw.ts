@@ -1,4 +1,4 @@
-// The questions of a Word Battle. The server draws them for two people, and for a game with the robot the device itself can do it (lib/offline.ts).
+// The questions of a Word Battle. The server draws them for two people, and for a game with an AI player the device itself can do it (lib/offline.ts).
 import { LEVELS, type Ask } from "./arena.ts";
 import { shuffle } from "./practice.ts";
 import { norm } from "./text.ts";

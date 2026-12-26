@@ -9,6 +9,7 @@ import type { Ui } from "@/lib/ui";
 import { fill, turn } from "./Arena";
 import { Rich } from "./Answer";
 import { Art } from "./Art";
+import { BotArt } from "./BotArt";
 import { Icon } from "./Icon";
 
 type Own = { was: string; now: string; note: string }[];
@@ -31,7 +32,7 @@ export function Essay({ level, topic, words, t, locale, done }: { level: keyof t
       <textarea lang="en" value={text} maxLength={MAX_ESSAY} rows={8} aria-label={t.essayHere} placeholder={t.essayHere} readOnly={state === "wait"} onChange={(e) => setText(e.target.value)} className="mt-3 w-full resize-y rounded-3xl border-[1.5px] border-line bg-card p-4 text-lg leading-relaxed outline-none placeholder:text-soft/70 focus:border-sky" />
       <p className="mt-1 flex justify-between gap-3 text-sm text-soft"><span>{n > 0 && n < need ? fill(t.essayShort, need) : ""}</span><span className={`tabular-nums ${n >= need ? "font-semibold text-good" : ""}`}>{fill(t.essayLength, n, { m: String(need) })}</span></p>
       <div ref={out}>
-        {state === "wait" && !marks && <p role="status" className="mt-4 flex items-center justify-center gap-3 font-medium"><Art name="robot" className="float size-14" />{t.essayWait}</p>}
+        {state === "wait" && !marks && <p role="status" className="mt-4 flex items-center justify-center gap-3 font-medium"><BotArt className="float size-14" />{t.essayWait}</p>}
         {marks && <section aria-live="polite" className="tile rise mt-4 p-5 sm:p-6"><h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><Icon name="sparkle" className="size-5 text-blue" />{t.essayMarks}</h2><Rich text={marks} /></section>}
         {state === "own" && <section role="status" className="tile rise mt-4 p-5 sm:p-6"><p className="font-medium text-pretty">{away ? t.essayAway : t.essayOwn}</p>{own.length ? <ul className="mt-3 space-y-3">{own.map((x, i) => <li key={x.was} className="rise rounded-2xl bg-tint p-3.5" style={turn(i)}><s className="block text-bad">{x.was}</s><b className="block font-semibold text-good">{x.now}</b><span className="mt-1 block text-sm text-soft">{x.note}</span></li>)}</ul> : <p className="mt-2 text-soft">{t.essayNoSlips}</p>}<p className="mt-3 text-sm">{fill(t.essayUsed, mine.length)}</p></section>}
         {state === "net" && <p role="alert" className="mt-4 text-bad">{t.noNet}</p>}

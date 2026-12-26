@@ -9,7 +9,7 @@ import { battleLink, send } from "@/lib/share";
 import type { Ui } from "@/lib/ui";
 import { useDuel, type Duel as Live } from "@/lib/useDuel";
 import type { CastId } from "@/lib/cast";
-import { isAi, useBotDuel } from "@/lib/useBotDuel";
+import { BOT, isAi, useBotDuel } from "@/lib/useBotDuel";
 import { useMe } from "@/lib/useMe";
 import { meaning } from "@/lib/useWords";
 import { chime } from "@/lib/voice";
@@ -65,7 +65,7 @@ function Sorry({ text, t, to, old }: { text: string; t: Ui; to?: string; /** thi
 /** Somebody in the battle: picture, name, and what stands below. */
 function Seat({ person, t, children, wait }: { person: Person | null; t: Ui; children?: React.ReactNode; wait?: boolean }) {
   return <div className="flex min-w-0 flex-1 flex-col items-center text-center"><span className={`relative isolate rounded-full ${wait ? "halo" : ""}`}>{person ? <Face person={person} className="size-26 sm:size-34" /> : <span className="grid size-26 place-items-center rounded-full border-3 border-dashed border-white/50 bg-fill text-5xl font-bold sm:size-34">?</span>}</span>
-    <b className="mt-3 w-full truncate text-lg font-semibold sm:text-xl">{person ? nameOf(person) : "?"}</b>{person && <>{person.card.name && person.user && person.card.look !== "robot" && <span className="w-full truncate text-sm text-white/85">@{person.user}</span>}<span className="w-full text-sm text-balance text-white/75">{isAi(person.user) && <span className="block">{t.aiPlayer}</span>}{person.card.rated ? fill(t.wordsN, person.card.words) : !isAi(person.user) && fill(t.levelN, person.card.level)}</span></>}{children}</div>;
+    <b className="mt-3 w-full truncate text-lg font-semibold sm:text-xl">{person ? nameOf(person) : "?"}</b>{person && <>{person.card.name && person.user && person.user !== BOT && <span className="w-full truncate text-sm text-white/85">@{person.user}</span>}<span className="w-full text-sm text-balance text-white/75">{isAi(person.user) && <span className="block">{t.aiPlayer}</span>}{person.card.rated ? fill(t.wordsN, person.card.words) : !isAi(person.user) && fill(t.levelN, person.card.level)}</span></>}{children}</div>;
 }
 function Waiting({ view, t, leave }: { view: View; t: Ui; leave: () => void }) {
   const [copied, setCopied] = useState(false), them = view.people[1], rang = !!view.friend?.rang, here = !!them && isHere(view.now - Math.max(them.seen, view.friend?.seen ?? 0));

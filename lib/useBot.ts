@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import type { Teacher } from "./readers";
+import type { Look } from "./looks";
 import { onVoice, teacherChoice } from "./choice";
 
 /** The chosen teacher: it changes at once wherever it is seen, also in another tab. */
-export const useBot = (): Teacher => useSyncExternalStore<Teacher>(onVoice, teacherChoice, () => "robotGirl");
+export const useBot = (): Look => useSyncExternalStore<Look>(onVoice, teacherChoice, () => "personScarf");

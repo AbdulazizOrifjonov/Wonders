@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FOUND, press, SAYS, state, WAIT, type Pick, type Side } from "./arena";
 import { CAST, castOf, castPerson, type CastId } from "./cast";
+import { teacherChoice } from "./choice";
 import type { Said, View } from "./duel";
 import type { Person } from "./players";
 import { cardOf } from "./progress";
@@ -25,7 +26,7 @@ export function useBotDuel(count: number, level: string, who: CastId | null, nam
     setError(null); let got: { asks: Game["asks"]; right: number[] } | string = "net"; for (let n = 0; n < 3 && got === "net"; n++) got = await battle("bot", { count, level }); if (typeof got === "string") return setError(got);
     const card = cardOf(p, Date.now()), at = Date.now();
     live.current = { id: `bot-${at.toString(36)}`, ...got, sides: [{ joined: at, ...(!who && { start: at }), picks: [] }, { joined: who ? at - WAIT + FOUND : at, picks: [] }], mind: mind(p.arena, level, who ? CAST[who].quick : 1), plan: [],
-      people: [{ user: me.user ?? "", photo: me.v, seen: at, card: { ...card, name: card.name || (me.user ? "" : names.you) } }, who ? castPerson(who, card, at) : { user: BOT, photo: 0, seen: at, card: { ...card, name: names.teacher, look: "robot", frame: "", rated: 0 } }] };
+      people: [{ user: me.user ?? "", photo: me.v, seen: at, card: { ...card, name: card.name || (me.user ? "" : names.you) } }, who ? castPerson(who, card, at) : { user: BOT, photo: 0, seen: at, card: { ...card, name: names.teacher, look: teacherChoice(), frame: "", rated: 0 } }] };
     setGame(live.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the battle is made once
   useEffect(() => { void load(); }, [load]);
@@ -37,13 +38,13 @@ export function useBotDuel(count: number, level: string, who: CastId | null, nam
   }, [count]);
   useEffect(() => { if (!until) return; const t = setTimeout(show, Math.max(16, until - now() + 8)); return () => clearTimeout(t); }, [until, phase, i, game, now]);
   useEffect(() => { if (phase === "ask" && since.current.i !== i) since.current = { i, at: performance.now() }; }, [phase, i]);
-  const robotDone = !!game?.sides[1].picks.some((x) => x[0] === i), hurry = !!own;
+  const answered = !!game?.sides[1].picks.some((x) => x[0] === i), hurry = !!own;
   useEffect(() => { // when the learner has answered, it is already settled who was quicker: then nobody has to wait for long
-    if (phase !== "ask" || robotDone) return; const g = live.current!, r = g.right[i];
+    if (phase !== "ask" || answered) return; const g = live.current!, r = g.right[i];
     if (!g.plan[i]) { const it = plan(g.mind, count, i, g.sides, state(count, g.sides[0], g.sides[1], now()).firsts); g.plan[i] = [it.right ? r : (r + 1 + Math.floor(Math.random() * 3)) % 4, it.wait]; }
     const [option, wait] = g.plan[i], gone = performance.now() - since.current.at, left = hurry ? Math.min(wait - gone, some(450, 1_900)) : wait - gone;
     const t = setTimeout(() => { put(1, i, option, performance.now() - since.current.at); }, Math.max(60, left)); return () => clearTimeout(t);
-  }, [phase, i, robotDone, hurry, put, count, now]);
+  }, [phase, i, answered, hurry, put, count, now]);
   const on = phase === "ready" || phase === "ask" || phase === "shown"; useEffect(() => { playing.on = on; return () => { playing.on = false; }; }, [on]);
   const over = phase === "over", known = (n: number) => over || n < i || (n === i && (phase === "shown" || !!own));
   const view: View | null = game && { id: game.id, now: now(), me: 0, ...(who && { random: true }), count, level, people: game.people, asks: game.asks, memo: "", right: game.right.map((r, n) => (known(n) ? r : -1)), sides: [game.sides[0], { ...game.sides[1], picks: game.sides[1].picks.map((x) => (known(x[0]) ? x : [x[0], -1, x[2], x[3], x[4]])) }] };

@@ -41,7 +41,7 @@ export function offline(address: string, sent: string | null, l: Lang): Said | n
     case "essay": return text.trim() ? json({ own: check(text, LANGS.find((x) => x === body.locale) ?? l) }) : null;
     case "translate": { const to = LANGS.find((x) => x === body.to), said = text && to ? rough(text.slice(0, MAX_TEXT), to) : null; return said ? { text: said + END, type: "text/plain" } : null; }
     case "tutor": return teacher(body, l);
-    case "battle": return body.do === "bot" ? json(draw((level) => levelWords(level, 300), cleanLevel(body.level), cleanCount(body.count))) : null; // a game with the robot is played on the device alone, with a person never
+    case "battle": return body.do === "bot" ? json(draw((level) => levelWords(level, 300), cleanLevel(body.level), cleanCount(body.count))) : null; // a game with an AI player is played on the device alone, with a person never
     default: return null;
   }
 }

@@ -1,4 +1,4 @@
-// Everything the site says aloud goes through here: one queue, the chosen person, and the mouth of the robot. The sound is
+// Everything the site says aloud goes through here: one queue, the chosen person, and the mouth of the teacher. The sound is
 // made by /api/voice; when that cannot be reached, the voices of the device read instead.
 import { voiceChoice } from "./choice";
 import { breaths, type Breath } from "./breath";
@@ -119,7 +119,7 @@ function utter(say: Say, voice: Voice | undefined, { pitch, rate, mouth, mute, s
   });
 }
 
-/** Two soft notes: rising when it is your turn to speak, falling when the robot has heard you. */
+/** Two soft notes: rising when it is your turn to speak, falling when the teacher has heard you. */
 export function chime(up: boolean) {
   try {
     sound ??= new AudioContext(); void sound.resume(); const now = sound.currentTime;

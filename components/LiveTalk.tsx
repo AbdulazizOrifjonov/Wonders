@@ -4,7 +4,7 @@ import { deaf, listen, type Listening, type ListenTrouble } from "@/lib/listen";
 import { moodOf, type Mood } from "@/lib/mood";
 import { phone } from "@/lib/phone";
 import { captions, chosen, cry, isBye, question, result, short, spoken, verdict, type Say } from "@/lib/speech";
-import type { Stage } from "@/lib/useStage";
+import type { Speaker } from "@/lib/useFace";
 import type { Lang } from "@/lib/text";
 import type { Answered } from "@/lib/turns";
 import type { Locale } from "@/lib/tutor";
@@ -14,7 +14,7 @@ import { chime, hush, tell } from "@/lib/voice";
 import { keep, meaning, optionLook, type Question } from "./Answer";
 import { Icon } from "./Icon";
 import { LangSwitch } from "./LangSwitch";
-import { Live } from "./Live";
+import { Person } from "./Live";
 import { trouble as why } from "./Mic";
 import { Sheet } from "./Sheet";
 import { Bars, Voices } from "./Voices";
@@ -27,17 +27,17 @@ const tongue = (q: Question, locale: Locale): Lang => (q.options.every((o) => /^
 /** A conversation by voice over the whole screen: the teacher listens, thinks, answers aloud and listens again.
     `run` numbers the flow: whatever comes back late from an interrupted one is ignored. */
 export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t: Ui; locale: Locale; lang: Lang; setLang: (lang: Lang) => void; ask: (question: string, spoken?: boolean) => Promise<Answered | null>; cancel: () => void; onClose: () => void }) {
-  const bot = useBot(), box = useRef<HTMLDialogElement>(null), robot = useRef<Stage | null>(null), run = useRef(0), ear = useRef<Listening | null>(null), quiet = useRef(0), typed = useRef(false), nodded = useRef(0), game = useRef<Game | null>(null), speech = useRef(lang), close = useRef(onClose);
+  const bot = useBot(), box = useRef<HTMLDialogElement>(null), face = useRef<Speaker | null>(null), run = useRef(0), ear = useRef<Listening | null>(null), quiet = useRef(0), typed = useRef(false), nodded = useRef(0), game = useRef<Game | null>(null), speech = useRef(lang), close = useRef(onClose);
   const [phase, setPhase] = useState<Phase>("speak"), [mood, setMood] = useState<Mood>("hello"), [mine, setMine] = useState(""), [line, setLine] = useState(""), [said, setSaid] = useState(0), [turn, setTurn] = useState<Answered | null>(null), [play, setPlay] = useState<Game | null>(null), [trouble, setTrouble] = useState<ListenTrouble | null>(null), [typing, setTyping] = useState(false), [draft, setDraft] = useState(""), [voices, setVoices] = useState(false), [mute, setMute] = useState(false);
   speech.current = lang; close.current = onClose;
   const put = (g: Game | null) => { game.current = g; setPlay(g); };
 
   /** Stops everything and opens a new flow. */
-  const halt = () => { ear.current?.drop(); ear.current = null; hush(); cancel(); robot.current?.talk(0, 0); return ++run.current; };
+  const halt = () => { ear.current?.drop(); ear.current = null; hush(); cancel(); face.current?.talk(0, 0); return ++run.current; };
   const rest = () => { setPhase("rest"); setMood("calm"); };
   const say = async (items: Say[], id: number) => {
     if (items.length) { const all = short(items), lines = captions(all); let now = lines[0], shown = -1; setPhase("speak");
-      const heard = await tell(all, { piece: (s, i) => { if (run.current !== id) return; now = lines[i]; shown = -1; setLine(now.line); setSaid(now.before); if (s.mood) setMood(s.mood); }, mouth: (open, round, share, wide, bite) => { if (run.current !== id) return; robot.current?.talk(open, round, wide, bite); const n = now.before + Math.min(now.words, Math.floor(share * now.words) + 1); if (n !== shown) { shown = n; setSaid(n); } } });
+      const heard = await tell(all, { piece: (s, i) => { if (run.current !== id) return; now = lines[i]; shown = -1; setLine(now.line); setSaid(now.before); if (s.mood) setMood(s.mood); }, mouth: (open, round, share, wide, bite) => { if (run.current !== id) return; face.current?.talk(open, round, wide, bite); const n = now.before + Math.min(now.words, Math.floor(share * now.words) + 1); if (n !== shown) { shown = n; setSaid(n); } } });
       if (run.current === id) { setMute(!heard); await new Promise((r) => setTimeout(r, 220)); } // the last sound must not reach the microphone
     }
     return run.current === id;
@@ -47,7 +47,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
     const cannot = deaf(); if (cannot) { setTrouble(cannot); setTyping(true); return rest(); }
     const g = game.current; setPhase("listen"); setMood("listen"); setMine(""); setTrouble(null); chime(true);
     ear.current = listen(g ? tongue(g.items[g.at], locale) : speech.current, {
-      text: (heard) => { if (run.current !== id) return; setMine(heard); if (Date.now() - nodded.current > 900) { nodded.current = Date.now(); robot.current?.nod(); } },
+      text: (heard) => { if (run.current !== id) return; setMine(heard); if (Date.now() - nodded.current > 900) { nodded.current = Date.now(); face.current?.nod(); } },
       busy: () => { if (run.current === id) setPhase("think"); },
       end: (heard, bad) => {
         if (run.current !== id) return; ear.current = null;
@@ -70,7 +70,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
     const g = game.current;
     if (g) { const i = chosen(heard, g.items[g.at].options); if (i >= 0) return judge(i, id); if (heard.split(/\s+/).length < 4) { if (await say([{ text: t.liveAgain, lang: locale, mood: "explain" }], id)) hear(id); return; } put(null); } // more than a few words are a new question, not an answer
     setPhase("think"); setMood("think"); setLine(""); setTurn(null);
-    let hum: Promise<boolean> | undefined; const slow = setTimeout(() => { if (run.current === id) hum = tell(cry("wait", locale), { mouth: (o, r, _, wide, bite) => robot.current?.talk(o, r, wide, bite) }); }, 2500);
+    let hum: Promise<boolean> | undefined; const slow = setTimeout(() => { if (run.current === id) hum = tell(cry("wait", locale), { mouth: (o, r, _, wide, bite) => face.current?.talk(o, r, wide, bite) }); }, 2500);
     const got = await ask(heard, true); clearTimeout(slow); if (hum && run.current === id) await Promise.race([hum, new Promise((r) => setTimeout(r, 2000))]); /* "Hmm, let me think" is not cut off in the middle */ if (run.current !== id || !got) return;
     setTurn(got); const feel = moodOf(got), quiz = got.parts.find((p) => p.kind === "quiz"), words = got.bad ? [{ text: got.bad === "busy" ? t.tutorBusy : t.tutorError, lang: locale, mood: "sorry" } as Say] : spoken(got, locale);
     if (!(await say([...(got.engine === "own" && (feel === "sorry" || (feel === "happy" && got.parts.some((p) => p.kind === "cards"))) ? cry(feel, locale) : []), ...words], id))) return;
@@ -96,7 +96,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
 
         <button type="button" aria-label={phase === "speak" ? t.liveCut : t.voiceStart} onClick={press} className="relative isolate min-h-0 w-full flex-1 cursor-pointer outline-offset-[-3px]">
           <span aria-hidden className={`pointer-events-none absolute inset-0 -z-10 m-auto aspect-square h-[72%] max-w-full rounded-full bg-sky/10 transition-transform duration-500 ease-out ${phase === "listen" ? "halo scale-110 after:bg-white/15!" : phase === "speak" ? "scale-105" : "scale-90"}`} />
-          <Live name={bot} mood={mood} hold={robot} size={1.04} bust={1.22} floor={-1.62} shade={0.4} className="size-full" />
+          <Person name={bot} mood={mood} hold={face} bust={1.22} className="size-full" />
         </button>
 
         <div className="flex min-h-28 flex-col items-center justify-end gap-2 text-center">

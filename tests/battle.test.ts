@@ -45,7 +45,7 @@ test("no answer of the server signs anybody out", () => {
 });
 test("only a small real JPEG becomes a picture, and a damaged card harms nobody", () => {
   assert.ok(cleanPhoto(JPEG)); for (const bad of [null, "", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/jpeg;base64,PHNjcmlwdD4=", `data:image/jpeg;base64,${"A".repeat(100_000)}`, JPEG + "<"]) assert.equal(cleanPhoto(bad), null);
-  for (const x of [null, 5, "x", { week: 3, level: -4, name: { a: 1 } }]) { const c = cleanCard(x); assert.deepEqual([c.level, c.week.length, c.look, c.won], [1, 7, "person", 0]); }
+  for (const x of [null, 5, "x", { week: 3, level: -4, name: { a: 1 } }]) { const c = cleanCard(x); assert.deepEqual([c.level, c.week.length, c.look, c.won], [1, 7, "personDoppi", 0]); }
 });
 test("a word has four different answers and only one of them is right", () => {
   for (const level of ["A1", "A2", "B1", "B2", "C1", "C2", "mix"]) {

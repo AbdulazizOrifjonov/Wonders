@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import test from "node:test";
 import { firstOf, placeWords, ssml } from "../lib/aloud.ts";
 import { guess, placeAt, shapeOf } from "../lib/clip.ts";
-import { botOf, isWho, PEOPLE, person, shiftOf } from "../lib/readers.ts";
+import { isWho, PEOPLE, person, shiftOf } from "../lib/readers.ts";
 import { sayUzbek } from "../lib/say-uz.ts";
 import { spoken } from "../lib/speech.ts";
 import { LANGS } from "../lib/text.ts";
@@ -16,10 +15,9 @@ test("six different people read in three languages", () => {
     for (const l of LANGS) assert.ok(p.sample[l].length > 40); }
   assert.deepEqual([...new Set(all.map((w) => person(w as never).sex))].sort(), ["f", "m"]);
 });
-test("three voices belong to each of the two robots, and every robot has its picture", () => {
-  const all = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]; assert.deepEqual(all.filter((w) => botOf(w) === "robotGirl"), ["madina", "lola", "nilufar"]); assert.deepEqual(all.filter((w) => botOf(w) === "robot"), ["sardor", "ali", "botir"]);
-  assert.equal(new Set(all.map((w) => person(w).takes.uz.google)).size, 6); assert.equal(new Set(all.map((w) => person(w).look)).size, 6);
-  for (const w of all) { assert.ok(person(w).look.startsWith(botOf(w))); for (const dir of ["", "160/", "640/", "960/"]) assert.ok(existsSync(`public/3d/${dir}${person(w).look}.webp`)); }
+test("three voices belong to the girls and three to the boys among the teachers", () => {
+  const all = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]; assert.deepEqual(all.filter((w) => person(w).sex === "f"), ["madina", "lola", "nilufar"]); assert.deepEqual(all.filter((w) => person(w).sex === "m"), ["sardor", "ali", "botir"]);
+  assert.equal(new Set(all.map((w) => person(w).takes.uz.google)).size, 6);
   for (const w of all) for (const l of LANGS) assert.ok(Math.abs(person(w).takes[l].pitch ?? 0) <= 10, "a voice bent further than this sounds like a machine");
 });
 test("the words of a sound without marks are guessed from its loudness", () => {

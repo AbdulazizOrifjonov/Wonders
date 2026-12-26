@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Piece, Quiz } from "@/components/Answer";
+import { BotArt } from "@/components/BotArt";
 import { Icon } from "@/components/Icon";
 import { PageHead } from "@/components/PageHead";
 import { Speak } from "@/components/Speak";
@@ -38,7 +39,7 @@ export default async function RulePage({ params }: Props) {
         <section className={box} style={turn(3)}><h2 className={head}>{t.ruleExamples}</h2><ul className="divide-y divide-line">{examples.map((e) => <li key={e[0]} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"><span className="min-w-0 flex-1"><span className="block text-lg font-medium">{e[0]}</span>{i < 2 && <span className="block text-soft">{e[i + 1]}</span>}</span><Speak text={e[0]} label={t.listen2} /></li>)}</ul></section>
         <section className={box} style={turn(4)}>{tense && <><h2 className={head}>{t.mindIt}</h2><p className="mb-6 leading-relaxed">{tense.note[i]}</p></>}<h2 className={head}>{t.usualMistake}</h2><Piece part={{ kind: "fix", wrong: (tense ?? rule).wrong, right: (tense ?? rule).right }} t={t} locale={locale} /></section>
         {tense && <section className={box} style={turn(5)}><h2 className={head}>{t.drill}</h2><Quiz items={questions(tense.id)} t={t} /></section>}
-        <Link href={`/tutor?ask=${encodeURIComponent(rule.title[i])}`} className="tile tap flex items-center gap-3 p-4 sm:px-5"><Icon name="robot" className="size-6 text-blue" /><b className="flex-1 font-semibold">{t.askTutor}</b><Icon name="caret-right" className="size-5 text-soft" /></Link>
+        <Link href={`/tutor?ask=${encodeURIComponent(rule.title[i])}`} className="tile tap flex items-center gap-3 p-4 sm:px-5"><BotArt className="-my-2 size-12" /><b className="flex-1 font-semibold">{t.askTutor}</b><Icon name="caret-right" className="size-5 text-soft" /></Link>
         <nav className="flex gap-3">{step(order[at - 1], false)}{step(order[at + 1], true)}</nav>
       </div>
     </div>

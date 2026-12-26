@@ -13,11 +13,11 @@ import { useAsked } from "@/lib/useAsked";
 import { useBot } from "@/lib/useBot";
 import { useListen } from "@/lib/useListen";
 import { useProgress } from "@/lib/useProgress";
-import type { Stage } from "@/lib/useStage";
+import type { Speaker } from "@/lib/useFace";
 import { hush, tell, wake } from "@/lib/voice";
 import { Piece } from "./Answer";
 import { Icon } from "./Icon";
-import { Live } from "./Live";
+import { Person } from "./Live";
 import { hearing, Mic, trouble } from "./Mic";
 import { Sheet } from "./Sheet";
 import { Bars, Voices } from "./Voices";
@@ -31,7 +31,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
   const progress = useProgress(), router = useGo();
   const [turns, setTurns] = useState<Turn[] | null>(null), [text, setText] = useState(""), [busy, setBusy] = useState(false), [lang, setLang] = useState<Lang>(locale);
   const [live, setLive] = useState(false), [voices, setVoices] = useState(false), [aloud, setAloud] = useState(false), [reading, setReading] = useState(-1), [feel, setFeel] = useState<Mood>("calm");
-  const box = useRef<HTMLTextAreaElement>(null), head = useRef<HTMLElement>(null), asking = useRef<HTMLLIElement>(null), stop = useRef<AbortController | null>(null), asked = useRef(false), robot = useRef<Stage | null>(null), speakWith = (open: number, round: number, _share: number, wide: number, bite: number) => robot.current?.talk(open, round, wide, bite), reads = useRef(0), calm = useRef<ReturnType<typeof setTimeout>>(undefined), past = useRef<Turn[]>([]);
+  const box = useRef<HTMLTextAreaElement>(null), head = useRef<HTMLElement>(null), asking = useRef<HTMLLIElement>(null), stop = useRef<AbortController | null>(null), asked = useRef(false), speaker = useRef<Speaker | null>(null), speakWith = (open: number, round: number, _share: number, wide: number, bite: number) => speaker.current?.talk(open, round, wide, bite), reads = useRef(0), calm = useRef<ReturnType<typeof setTimeout>>(undefined), past = useRef<Turn[]>([]);
   const ear = useListen((heard, done) => { setText(heard.slice(0, MAX)); if (done) box.current?.focus(); });
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
   useEffect(() => { const q = asking.current; if (!live && turns?.length && q) scrollTo({ top: Math.min(document.documentElement.scrollHeight - innerHeight, q.getBoundingClientRect().top + scrollY - 24 - (head.current?.offsetHeight ?? 0)), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [turns, live]);
   useEffect(() => { const b = box.current; if (b) { b.style.height = "auto"; b.style.height = `${Math.min(b.scrollHeight, 160)}px`; } }, [text]);
 
-  /** Shows a feeling; after a while the robot is calm again. */
+  /** Shows a feeling; after a while the speaker is calm again. */
   const show = (mood: Mood, seconds = 5) => { setFeel(mood); clearTimeout(calm.current); calm.current = setTimeout(() => setFeel("calm"), seconds * 1000); };
   const cancel = () => { if (!stop.current) return; stop.current.abort(); stop.current = null; setBusy(false); setTurns((all) => { const x = all?.at(-1); return x && "parts" in x && !x.parts.length && !x.bad ? all!.slice(0, -1) : all; }); };
   /** Sends a question and returns the whole answer; null when it was stopped. */
@@ -73,7 +73,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
     const i = (turns?.length ?? 0) + 1; ear.drop(); hush(); if (aloud) wake(); setText("");
     const got = await ask(question); if (!got) return; show(moodOf(got)); if (aloud && !got.bad) void read(got, i);
   };
-  const marked = (ok: boolean) => { show(ok ? "proud" : "sorry", 3); robot.current?.nod(); if (aloud) void tell(cry(ok ? "right" : "wrong", locale), { mouth: speakWith }); };
+  const marked = (ok: boolean) => { show(ok ? "proud" : "sorry", 3); speaker.current?.nod(); if (aloud) void tell(cry(ok ? "right" : "wrong", locale), { mouth: speakWith }); };
   useEffect(() => { if (first && turns && !asked.current) { asked.current = true; router.replace("/tutor", { scroll: false }); void send(first); } }, [first, turns]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = () => { cancel(); hush(); ear.drop(); past.current = []; setTurns([]); setText(""); setFeel("calm"); try { sessionStorage.removeItem(KEY); } catch { /* nothing kept */ } void fetch("/api/tutor", { method: "DELETE" }).catch(() => {}); box.current?.focus(); };
   const speakOut = () => { const on = !aloud; setAloud(on); if (on) wake(); else hush(); try { localStorage.setItem(ALOUD, on ? "on" : "off"); } catch { /* for this page only */ } };
@@ -81,7 +81,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
 
   const chat = !!turns?.length, answers = (turns ?? []).filter((x) => "parts" in x), engine = answers.findLast((x) => x.engine)?.engine, final = turns?.at(-1);
   const chips = !busy && final && "parts" in final ? final.next : [], mood: Mood = ear.on ? "listen" : busy ? "think" : feel;
-  const face = (className: string) => (live ? <div className={className} /> : <Live name={bot} mood={mood} hold={robot} className={className} size={1.05} />); // one 3D scene at a time: the live talk has its own
+  const face = (className: string) => (live ? <div className={className} /> : <Person name={bot} mood={mood} hold={speaker} className={className} />); // one 3D scene at a time: the live talk has its own
   const status = busy ? `${t.thinking}...` : hearing(ear, t) ? hearing(ear, t) : reading >= 0 ? t.liveSpeak : t.tutorAsk;
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-8.5rem-var(--up)-var(--down))] max-w-3xl flex-col lg:min-h-[calc(100dvh-4.5rem)]">

@@ -3,14 +3,12 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useGo } from "@/lib/going";
 import { dated } from "@/lib/day";
-import type { ModelName } from "@/lib/models";
-import type { Face } from "@/lib/readers";
 import { active, cost, ends, money, OPEN, PLANS, type PlanId } from "@/lib/plans";
 import type { Ui } from "@/lib/ui";
 import { useBot } from "@/lib/useBot";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
-import { Art } from "./Art";
+import { Art, type Picture } from "./Art";
 import { Crown } from "./Crown";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
@@ -26,7 +24,7 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
   const layers = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const names = { month: t.planMonth, half: t.planHalf, year: t.planYear }, plan = picked ?? on?.plan ?? "year", at = PLANS.findIndex((p) => p.id === plan), chosen = PLANS[at], until = ends(now, chosen.months);
   const bot = useBot();
-  const gains: [ModelName | Face, Gain, string | null][] = [[bot, "tutor", "/tutor"], ["battle", "play", "/battle"], ["book", "words", "/search"], ["talk", "ai", "/translate"], ["camera", "scan", "/library/scan"], ["cards", "topics", "/topics"], ["folder", "groups", "/library"], ["rocket", "offline", "/settings"], ["star", "noAds", null], ["gear", "system", "/settings"]], [seen, setSeen] = useState<Gain | null>(null), [more, setMore] = useState(false), shown = gains.find((g) => g[1] === seen);
+  const gains: [Picture, Gain, string | null][] = [[bot, "tutor", "/tutor"], ["battle", "play", "/battle"], ["book", "words", "/search"], ["talk", "ai", "/translate"], ["camera", "scan", "/library/scan"], ["cards", "topics", "/topics"], ["folder", "groups", "/library"], ["rocket", "offline", "/settings"], ["star", "noAds", null], ["gear", "system", "/settings"]], [seen, setSeen] = useState<Gain | null>(null), [more, setMore] = useState(false), shown = gains.find((g) => g[1] === seen);
   const row = "flex items-baseline justify-between gap-4 py-3";
   return (
     <div className="cover absolute inset-x-0 top-0 z-40 min-h-dvh overflow-x-clip text-white"

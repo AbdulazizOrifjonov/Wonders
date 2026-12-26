@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import { search } from "../lib/dictionary.ts";
 import { gloss, PAST, PHRASES } from "../lib/gloss.ts";
-import { answer, badges, empty, longest, LOOKS, makeGroup, MAX_NAME, parse, type Progress } from "../lib/progress.ts";
+import { LOOKS } from "../lib/looks.ts";
+import { answer, badges, empty, join, longest, makeGroup, MAX_NAME, parse, pickLook, type Progress } from "../lib/progress.ts";
 import { fileOf } from "../lib/art.ts";
 import { MAX_SCAN, scan } from "../lib/scan.ts";
 
@@ -33,8 +34,10 @@ test("a group made from a picture gets a free name and each word once", () => {
   assert.deepEqual([one.name, two.name, one.next.groups[0].words.length], ["Rasm 23.12", "Rasm 23.12 2", 1]); assert.equal(empty.groups.length, 0);
 });
 test("name and figure are kept, damaged ones are put right", () => {
-  const back = parse(JSON.stringify({ ...empty, name: "Lola", look: "personScarf" })); assert.deepEqual([back.name, back.look], ["Lola", "personScarf"]);
-  const bad = parse(JSON.stringify({ name: 5, look: "../x" })); assert.deepEqual([bad.name, bad.look], ["", "person"]); assert.equal(parse(JSON.stringify({ name: "x".repeat(99) })).name.length, MAX_NAME);
+  const back = parse(JSON.stringify({ ...pickLook(empty, "personScarf"), name: "Lola" })); assert.deepEqual([back.name, back.look], ["Lola", "personScarf"]);
+  assert.equal(parse(JSON.stringify({ look: "person" })).look, "personDoppi", "nobody had chosen the one who stood there before"); assert.equal(parse(JSON.stringify(empty)).picked, false); const hoodie = parse(JSON.stringify(pickLook(empty, "person"))); assert.equal(hoodie.look, "person", "now somebody has");
+  assert.equal(join({ ...empty, name: "A" }, hoodie).look, "person", "a choice made on another phone is not lost");
+  const bad = parse(JSON.stringify({ name: 5, look: "../x" })); assert.deepEqual([bad.name, bad.look, bad.picked], ["", "personDoppi", false]); assert.equal(parse(JSON.stringify({ name: "x".repeat(99) })).name.length, MAX_NAME);
   assert.equal(LOOKS.length, 18, "all the figures of the picture"); for (const l of LOOKS) for (const dir of ["", "160/", "640/", "960/"]) assert.ok(existsSync(`public/3d/${dir}${fileOf(l)}`), l);
 });
 test("awards follow the work and a missed day does not take one away", () => {

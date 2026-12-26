@@ -23,7 +23,7 @@ import { lessonOf, MORE, named, ruleIn, TELL, tensesIn, twoIn, WHY, whyOf } from
 
 export type Locale = "uz" | "ru" | "en";
 export type Block =
-  | { kind: "text"; text: string; /** what a voice reads instead of the text; empty: nothing */ say?: string; /** how the robot feels about it */ feel?: Mood; /** which of its words are English, for a text the site did not write itself */ heard?: Heard }
+  | { kind: "text"; text: string; /** what a voice reads instead of the text; empty: nothing */ say?: string; /** how the teacher feels about it */ feel?: Mood; /** which of its words are English, for a text the site did not write itself */ heard?: Heard }
   | { kind: "examples"; items: [en: string, own: string][]; /** a story: read to its end */ whole?: boolean }
   | { kind: "fix"; wrong: string; right: string }
   | { kind: "cards"; title: string; words: Saved[] }

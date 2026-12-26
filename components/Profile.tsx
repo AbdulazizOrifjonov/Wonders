@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { active, has, OPEN } from "@/lib/plans";
-import { badges, GOALS, LOOKS, MAX_NAME, standing, streak, week } from "@/lib/progress";
+import { badges, GOALS, MAX_NAME, pickLook, standing, streak, week } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
 import { useMe } from "@/lib/useMe";
 import { useNow } from "@/lib/useNow";
@@ -12,6 +12,8 @@ import { BotArt } from "./BotArt";
 import { Count } from "./Count";
 import { Icon } from "./Icon";
 import type { Stop } from "./JourneyMap";
+import { Person } from "./Live";
+import { LIGHT, Looks } from "./Looks";
 import { Rank } from "./PersonCard";
 import { PhotoPick } from "./PhotoPick";
 import { PocketAsk } from "./Pocket";
@@ -33,7 +35,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
     <div className="mx-auto max-w-3xl">
       <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>
         <div className="relative mx-auto w-fit">
-          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className="block size-48 overflow-hidden rounded-full bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] bg-origin-border sm:size-55 dark:bg-[radial-gradient(90%_90%_at_50%_15%,#3f74dc_0%,#1c47a0_55%,#0f2a68_100%)]">{me.photo ? <img src={me.photo} alt="" className="pop size-full object-cover" /> : <Art key={p.look} name={p.look} className="breathe size-48 translate-y-[5%] scale-[1.12] sm:size-55" />}</span></Ring>
+          <Ring share={today / p.goal} width={4} className="pop mx-auto size-56 sm:size-64"><span className={`block size-48 overflow-hidden rounded-full sm:size-55 ${LIGHT}`}>{me.photo ? <img src={me.photo} alt="" className="pop size-full rounded-full object-cover" /> : edit ? <Art name={p.look} className="size-48 translate-y-[5%] scale-[1.12] sm:size-55" /> : <Person name={p.look} mood="hello" className="top-[1%] -left-[7%] size-[114%]" />}</span></Ring>
           {has(p.premium, now) && <Turning name="crown" className="absolute -top-13 left-1/2 w-24 -translate-x-1/2" />}
           <button type="button" onClick={() => setEdit(true)} aria-label={t.editLook} title={t.editLook} className="round absolute right-1 bottom-3 bg-fill text-white shadow-[0_10px_20px_-8px_#0b2f83cc]"><Icon name="pencil-simple" className="size-5" /></button>
         </div>
@@ -85,8 +87,9 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
         <form className="mt-6" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
           <label className="block"><span className="mb-2 block font-medium">{t.yourName}</span><input value={p.name} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => update((x) => ({ ...x, name: e.target.value }))} className="min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-lg focus:border-sky" /></label>
           {!me.user && <p className="mt-2 text-sm text-soft">{t.nameNote}</p>}
-          <fieldset className="mt-5"><legend className="mb-3 font-medium">{t.orLook}</legend><div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{LOOKS.map((l) => (
-            <label key={l} className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 p-1 pb-1.5 text-center transition-colors sm:p-2 has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill bg-tint dark:border-sky" : "border-line hover:border-sky"}`}><input type="radio" name="look" checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><span className="block overflow-hidden rounded-2xl bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] bg-origin-border"><Art name={l} className="size-22 translate-y-[4%] scale-105 sm:size-18" /></span><span className="text-xs leading-tight">{t[`look_${l}`]}</span></label>))}</div></fieldset>
+          <fieldset className="mt-5"><legend className="mb-3 font-medium">{t.orLook}</legend>
+            {me.photo ? <p className="mb-3 text-sm text-soft">{t.lookHidden}</p> : edit && <div className={`mb-3 overflow-hidden rounded-3xl ${LIGHT}`}><Person name={p.look} mood="hello" className="mt-2 h-44" /></div>}
+            <Looks value={p.look} onPick={(l) => update((x) => pickLook(x, l))} group="look" t={t} /></fieldset>
           <button className="btn mt-6 w-full">{t.done}</button>
         </form>
       </Sheet>

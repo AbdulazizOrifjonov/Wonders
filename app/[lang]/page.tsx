@@ -34,7 +34,7 @@ export default async function Home() {
       <Install t={t} />
       <PocketCard t={t} />
       <Hero label={t.slides} prev={t.prev} next={t.next} slides={[
-        { art: "star", ghost: "WORD", title: t.heroWord, text: t.heroWordText, button: t.heroWordGo, href: "/search" }, { art: "battle", ghost: "BATTLE", title: t.heroBattle, text: t.heroBattleText, button: t.heroBattleGo, href: "/battle" }, { art: "robot", ghost: "TUTOR", title: t.heroTutor, text: t.heroTutorText, button: t.askTutor, href: "/tutor" },
+        { art: "star", ghost: "WORD", title: t.heroWord, text: t.heroWordText, button: t.heroWordGo, href: "/search" }, { art: "battle", ghost: "BATTLE", title: t.heroBattle, text: t.heroBattleText, button: t.heroBattleGo, href: "/battle" }, { art: "teacher", ghost: "TUTOR", title: t.heroTutor, text: t.heroTutorText, button: t.askTutor, href: "/tutor" },
         { art: "calendar", ghost: "TENSE", title: t.heroGrammar, text: t.heroGrammarText, button: t.heroGrammarGo, href: "/grammar" },
         { art: "camera", ghost: "SNAP", title: t.heroScan, text: t.heroScanText, button: t.heroScanGo, href: "/library/scan" }, { art: "globe", ghost: "WORLD", title: t.heroPath, text: t.heroPathText, button: t.heroPathGo, href: "/journey" },
         { art: "mic", ghost: "VOICE", title: t.heroVoice, text: t.heroVoiceText, button: t.heroVoiceGo, href: "/speaking" }, { art: "picture", ghost: "LOOK", title: t.heroLook, text: t.heroLookText, button: t.heroLookGo, href: "/pictures" },

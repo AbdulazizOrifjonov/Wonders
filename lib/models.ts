@@ -2,10 +2,7 @@
 // the still pictures in public/3d are made from the same models on the /render page (npm run dev). The people there (lib/progress.ts, lib/cast.ts) are drawn pictures.
 import * as THREE from "three";
 import { alive, all, arch, at, badge, ball, blob, box, crownEdge, crownWall, crystal, cut, cyl, dome, facets, ground, hill, joint, land, letterW, M, many, melt, mesh, PI, poly, ring, spike, tongue, tube, turned, type V } from "./parts";
-import type { Mood } from "./mood";
-import { robot, type Feelings } from "./robot";
 
-const inMood = (o: THREE.Object3D, mood: Mood) => { o.userData.start = mood; return o; };
 export const MODELS = {
   star: () => { // the mark of Wonders: a star cut like a gem in a rim of metal, with the letter that never turns
     const [light, dark] = facets(8, 1.02, 0.775, 0.34, 0.07), shell = joint(all(cut(spike(8, 1.07, 0.815), 0.05, M.white, undefined, undefined, 0.07), mesh(light, M.sky), mesh(dark, M.blue)));
@@ -75,10 +72,6 @@ export const MODELS = {
   voice: () => { const bars = [0.24, 0.66, 1.14, 0.84, 0.36].map((h, i) => joint(at(mesh(new THREE.CapsuleGeometry(0.135, h, 16, 40), [M.sky, M.blue, M.white, M.blue, M.sky][i]), [(i - 2) * 0.36, 0, 0.26])));
     const orbit = joint(all(ball(0.11, M.glow, [1.16, 0, 0]), ball(0.075, M.white, [-1.16, 0, 0])));
     return alive(at(all(cyl(1.02, 1.02, 0.16, M.navy, [0, 0, 0], [PI / 2, 0, 0], 96), ring(1.02, 0.1, M.blue, [0, 0, 0.03]), ring(1.02, 0.035, M.metal, [0, 0, 0.13]), ring(0.86, 0.012, M.sky, [0, 0, 0.09]), ...bars, ring(1.16, 0.018, M.metal), orbit), undefined, [-0.08, -0.4, 0]), (t) => { orbit.rotation.z = t * 0.6; bars.forEach((b, i) => (b.scale.y = 0.94 + 0.17 * Math.sin(t * 3.1 + i * 1.35) + 0.11 * Math.sin(t * 5.3 + i))); }); },
-  robot: () => robot(),
-  robotGirl: () => robot(true),
-  // still pictures for the voices: the same two robots in another mood
-  robotHappy: () => inMood(robot(), "happy"), robotProud: () => inMood(robot(), "proud"), robotGirlHappy: () => inMood(robot(true), "happy"), robotGirlWink: () => inMood(robot(true), "wink"),
   crown: () => {
     const tips = 6, high = 1.3, r = 0.8, flare = 0.26, ringOf = (n: number, make: (a: number, i: number) => THREE.Object3D) => many(n, (i) => make((i / n) * PI * 2, i));
     const wide = (y: number) => r * (1 + flare * (y / high) ** 2);
@@ -110,5 +103,3 @@ export function build(name: ModelName): THREE.Object3D {
   return model;
 }
 export const lives = (model: THREE.Object3D) => { const found: ((t: number) => void)[] = []; model.traverse((o) => { if (o.userData.live) found.push(o.userData.live); }); return found; };
-/** The face of a model that has one. */
-export const feels = (model: THREE.Object3D) => { let found: Feelings | undefined; model.traverse((o) => { found ??= o.userData.feel; }); return found; };

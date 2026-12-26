@@ -3,21 +3,21 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fileOf, sharp } from "@/lib/art";
 import type { ModelName } from "@/lib/models";
-import { isFace, type Face } from "@/lib/readers";
+import { isLook } from "@/lib/looks";
 import { useBot } from "@/lib/useBot";
 import { useStage } from "@/lib/useStage";
 import { Icon } from "./Icon";
-import { Live } from "./Live";
+import { Person } from "./Live";
 
-export type Slide = { art: ModelName | Face; ghost: string; title: string; text: string; button: string; href: string };
+export type Slide = { art: ModelName | "teacher"; ghost: string; title: string; text: string; button: string; href: string };
 /** Places of the stars, spread by hand so that none sits under the text. */
 const STARS = [[4, 12, 10], [13, 78, 7], [22, 8, 6], [31, 88, 9], [40, 16, 7], [48, 70, 6], [55, 9, 10], [63, 90, 7], [71, 14, 6], [79, 80, 10], [88, 10, 8], [95, 62, 7], [92, 34, 5], [8, 48, 5]];
 
 export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; prev: string; next: string; label: string }) {
-  const bot = useBot(), slides = given.map((s) => (s.art === "robot" ? { ...s, art: bot } : s));
+  const bot = useBot(), slides = given.map((s) => ({ ...s, art: s.art === "teacher" ? bot : s.art }));
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(true);
-  const { box, show, live } = useStage(slides.map((s) => (isFace(s.art) ? "robotGirl" : s.art)), { fog: "#0b2f83" }), from = useRef<number | null>(null), hold = useRef(false);
+  const { box, show, live } = useStage(slides.map((s) => (isLook(s.art) ? null : s.art)), { fog: "#0b2f83" }), from = useRef<number | null>(null), hold = useRef(false);
 
   useEffect(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) setAuto(false); }, []);
   useEffect(() => { if (live) show.current?.go(at); }, [at, live, show]);
@@ -29,7 +29,7 @@ export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; pr
 
   const move = (to: number) => { setAuto(false); setAt((to + slides.length) % slides.length); };
   const drop = () => { from.current = null; show.current?.drag(0); };
-  const s = slides[at], person = isFace(s.art) ? s.art : null;
+  const s = slides[at], person = isLook(s.art) ? s.art : null;
   let n = 0;
   return (
     <section aria-roledescription="carousel" aria-label={label} className="@container relative isolate touch-pan-y overflow-hidden rounded-[2rem] bg-navy text-white shadow-[0_30px_60px_-30px_#081f55]"
@@ -55,7 +55,7 @@ export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; pr
           </div>
         </div>
         <div className="relative order-1 h-56 sm:h-72 md:order-2 md:h-auto" aria-hidden>
-          {person ? <Live name={person} mood="hello" className="rise absolute! inset-x-0 top-3 bottom-0" /> : !live && <img key={s.art} {...sharp("3d", fileOf(s.art), "320px")} className="pop absolute inset-0 m-auto h-4/5 object-contain" />}
+          {person ? <Person name={person} mood="hello" className="rise absolute! inset-x-0 top-3 bottom-0" /> : !live && <img key={s.art} {...sharp("3d", fileOf(s.art), "320px")} className="pop absolute inset-0 m-auto h-4/5 object-contain" />}
           <div ref={box} className={`absolute inset-0 size-full mask-[linear-gradient(90deg,transparent,#000_16%,#000_92%,transparent)] transition-opacity duration-500 ${live && !person ? "" : "opacity-0"}`} />
         </div>
       </div>

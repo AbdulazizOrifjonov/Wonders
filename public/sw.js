@@ -2,12 +2,12 @@
 // Pages change only when a new version is published, so all pages of one version and language lie in one box. A new version is fetched
 // into a box of its own while the old one is in use, and the next opening takes it whole: pages of two versions never meet.
 // Everybody gets the core by himself: every page, and in the box FILES its scripts and the pictures of the sections, so that one can go everywhere
-// without internet. Whoever wishes to have everything (lib/keep.ts) gets the dictionary and all other pictures too.
+// without internet; of the speaking faces only those of the two teachers who stand there at first, any other is kept once it has been chosen. Whoever wishes to have everything (lib/keep.ts) gets the dictionary and all other pictures too.
 // Whatever goes wrong here ends in an ordinary request to the net.
 const KEEP = "wonders-2", PAGE = "/app/offline.html", OWN = [PAGE, "/app/icon-192.png?v=3"];
 const MAIN = ["/", "/home", "/search", "/library", "/battle", "/journey", "/profile", "/tutor"], REST = 3000; // the phone first finishes opening the app
 const NEVER = /^\/(word|api)(\/|$)/; // there are half a million words
-const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, CORE = /^\/(3d\/[\w-]+\.(webp|avif)|icons\.svg|app\/icon-48\.png)$/, PICTURE = /^\/(3d|emoji)\/(?:\d+\/)?([\w-]+\.webp)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g, PLACE = /\/_next\/static\/(?:[\w-]+\/)*?(?=(?:chunks|media)\/)/; // Vercel has them in a folder more: /_next/static/immutable/
+const FILES = "pocket-1", LIST = "/offline/list.json", FILE = /^\/(_next\/static|3d|emoji|ocr)\/|^\/(icons\.svg|pcm\.js|app\/[\w-]+\.png)$/, CORE = /^\/(3d\/(?!face-(?!person(?:Scarf|Doppi)\b))[\w-]+\.(webp|avif)|icons\.svg|app\/icon-48\.png)$/, PICTURE = /^\/(3d|emoji)\/(?:\d+\/)?([\w-]+\.webp)$/, SCRIPT = /(?:chunks|media)\/[\w.~-]+\.(?:js|css|woff2)(?![\w.])/g, PLACE = /\/_next\/static\/(?:[\w-]+\/)*?(?=(?:chunks|media)\/)/; // Vercel has them in a folder more: /_next/static/immutable/
 
 const kept = () => caches.open(KEEP), read = async (n) => (await (await kept()).match("/-/" + n))?.text(), write = async (n, v) => (await kept()).put("/-/" + n, new Response(v)), drop = async (n) => (await kept()).delete("/-/" + n);
 /** Notes that outlive a change of language, which empties the boxes of the pages: "wish" ("all" or "camera"), "ready", "list", "hashes". */

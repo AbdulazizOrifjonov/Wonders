@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useGo } from "@/lib/going";
 import { greeted, handle } from "@/lib/first";
-import { LOOKS, MAX_NAME } from "@/lib/progress";
+import { MAX_NAME, pickLook } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
 import { useMe } from "@/lib/useMe";
 import { update, useProgress } from "@/lib/useProgress";
@@ -10,6 +10,8 @@ import { fill } from "./Arena";
 import { Art } from "./Art";
 import { BotArt } from "./BotArt";
 import { Icon } from "./Icon";
+import { Looks } from "./Looks";
+import { PhotoPick } from "./PhotoPick";
 import { Star } from "./Star";
 import { UserName } from "./UserName";
 
@@ -37,7 +39,7 @@ export default function Welcome({ t, onEnd }: { t: Ui & { search: string }; onEn
           {step === "name" ? <form onSubmit={(e) => { e.preventDefault(); const name = `${first.trim()} ${last.trim()}`.trim().slice(0, MAX_NAME); if (!name) return; update((x) => ({ ...x, name })); setStep("user"); }}>
             <Star className="mx-auto size-24" /><h1 className="mt-2 text-center text-2xl font-bold text-balance">{t.welcome}</h1><p className="mt-2 text-center text-soft text-balance">{t.welcomeText}</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2"><label><span className="mb-1.5 block font-medium">{t.firstName}</span><input value={first} maxLength={20} autoComplete="given-name" onChange={(e) => setFirst(e.target.value)} className={FIELD} /></label><label><span className="mb-1.5 block font-medium">{t.lastName}</span><input value={last} maxLength={24} autoComplete="family-name" onChange={(e) => setLast(e.target.value)} className={FIELD} /></label></div>
-            <fieldset className="mt-4"><legend className="mb-2 font-medium">{t.pickLook}</legend><div className="grid grid-cols-6 gap-1.5 sm:gap-2">{LOOKS.map((l) => <label key={l} className={`block cursor-pointer overflow-hidden rounded-xl border-3 sm:rounded-2xl bg-[radial-gradient(90%_90%_at_50%_15%,#fff_0%,#cfe0ff_55%,#8fb6fb_100%)] bg-origin-border transition-colors has-focus-visible:outline-3 has-focus-visible:outline-sky ${p.look === l ? "border-fill dark:border-sky" : "border-transparent"}`}><input type="radio" name="look" aria-label={t[`look_${l}`]} checked={p.look === l} onChange={() => update((x) => ({ ...x, look: l }))} className="sr-only" /><Art name={l} className="mx-auto size-full translate-y-[4%] scale-105" /></label>)}</div></fieldset>
+            <fieldset className="mt-4"><legend className="sr-only">{t.pickLook}</legend><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{t.pickLook}</span><PhotoPick t={t} small /></div><Looks value={p.look} onPick={(l) => update((x) => pickLook(x, l))} group="look" t={t} /></fieldset>
             <button disabled={!first.trim()} className="btn mt-5 w-full text-lg">{t.next}<Icon name="arrow-right" className="size-5" /></button><button type="button" onClick={() => setStep("tour")} className="mx-auto mt-1 block min-h-11 px-6 text-soft">{t.skip}</button></form>
           : step === "user" ? <><h1 className="text-2xl font-bold text-balance">{t.userPick}</h1><p className="mt-1.5 mb-4 text-soft text-pretty">{t.welcomeUser}</p><UserName t={t} first={handle(p.name)} onDone={() => setStep("tour")} /><button type="button" onClick={() => setStep("tour")} className="mx-auto mt-2 block min-h-11 px-6 text-soft">{t.pocketLater}</button></>
           : <div className="text-center"><Art name="rocket" className="float mx-auto size-32" /><h1 className="mt-3 text-2xl font-bold text-balance">{p.name ? fill(t.welcomeDone, p.name.split(" ")[0]) : t.welcomeReady}</h1><p className="mt-2 text-soft text-balance">{t.welcomeLevel}</p>

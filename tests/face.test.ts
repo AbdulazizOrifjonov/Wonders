@@ -1,12 +1,13 @@
-// The teachers with a human face: the lips follow the letters, and everything the engine needs lies where it should.
+// The eighteen people with a face: the lips follow the letters, and everything the engine needs lies where it should.
 import assert from "node:assert/strict";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { FACE, REST_FACE } from "../lib/face-mood.ts";
-import { along, field, net, pictureOf } from "../lib/face.ts";
+import { along, dataOf, field, net, pictureOf } from "../lib/face.ts";
 import FACES_DATA from "../lib/faces.json" with { type: "json" };
 import { MOODS } from "../lib/mood.ts";
-import { FACES, isFace, person, PEOPLE, TEACHERS, type Who } from "../lib/readers.ts";
+import { isLook, LOOKS, SEX } from "../lib/looks.ts";
+import { person, PEOPLE, teacherOf, type Who } from "../lib/readers.ts";
 import { lips, opening } from "../lib/speech.ts";
 import { ui } from "../lib/ui.ts";
 
@@ -20,11 +21,13 @@ test("every sound has the shape a mouth gives it", () => {
   assert.equal(at("ona, uka", 3).open, 0); // a pause closes the mouth
 });
 test("the net is whole: every triangle has its points and nothing is lost in the reckoning", () => {
-  assert.deepEqual(Object.keys(FACES_DATA).sort(), [...FACES].sort());
-  for (const name of FACES) {
-    assert.ok(isFace(name)); for (const p of pictureOf(name)) { const file = `public${p.split("?")[0]}`; assert.ok(existsSync(file), file); assert.ok(statSync(file).size < 80_000, "a phone reads it at once"); }
-    const n = net(FACES_DATA[name] as never); assert.ok(n.points.every(Number.isFinite)); assert.ok(Math.max(...n.faces) < n.points.length / 11 && n.points.length / 11 < 65_536);
+  const { alike, ...full } = FACES_DATA; assert.deepEqual([...Object.keys(full), ...Object.keys(alike)].sort(), [...LOOKS].sort());
+  for (const name of LOOKS) {
+    assert.ok(isLook(name)); for (const p of pictureOf(name)) { const file = `public${p.split("?")[0]}`; assert.ok(existsSync(file), file); assert.ok(statSync(file).size < 100_000, "a phone reads it at once"); }
+    const n = net(dataOf(name)); assert.ok(n.points.every(Number.isFinite)); assert.ok(Math.max(...n.faces) < n.points.length / 12 && n.points.length / 12 < 65_536);
     let next = 0; for (const [from, count] of Object.values(n.parts)) { assert.equal(from, next); assert.equal(count % 3, 0); next += count; } assert.equal(next, n.faces.length); assert.ok(n.jaw > n.shut && n.gum < n.shut);
+    const f = dataOf(name), [left, floor, right, top] = f.frame, [x, y] = f.shift; assert.ok(left + x >= 0 && right + x <= 1024 && top + y >= 0 && floor + y <= 1024, `${name} lies in its picture`); assert.equal(f.hang.length, 17 * 17); assert.match(f.hang, /^[0-9a-f]+$/);
+    if (name in alike) { assert.equal(SEX[name], SEX[(alike as Record<string, { like: "personScarf" }>)[name].like], "a girl has the features of the girl"); assert.match(f.hang, /[5-9a-f]/, `the hair of ${name} moves`); }
   }
 });
 test("points lie evenly along a line, and the skin goes exactly where its marks go", () => {
@@ -34,10 +37,15 @@ test("points lie evenly along a line, and the skin goes exactly where its marks 
 test("a teacher speaks with the voice of a girl or a boy as they look, feels everything and has a name", () => {
   for (const m of MOODS) assert.deepEqual(Object.keys(FACE[m]).sort(), Object.keys(REST_FACE).sort());
   assert.ok(FACE.happy.smile > FACE.calm.smile && FACE.sorry.smile < 0 && FACE.wow.big > 0.5 && FACE.wink.wink === 1);
-  for (const sex of Object.values(TEACHERS)) assert.equal((Object.keys(PEOPLE) as Who[]).filter((w) => person(w).sex === sex).length, 3);
-  for (const l of ["uz", "ru", "en"] as const) for (const k of ["botGirl", "botBoy", "faceGirl", "faceBoy"] as const) assert.ok(ui(l)[k]);
+  for (const sex of ["f", "m"] as const) assert.equal((Object.keys(PEOPLE) as Who[]).filter((w) => person(w).sex === sex).length, 3);
+  for (const l of ["uz", "ru", "en"] as const) { const names = LOOKS.map((k) => ui(l)[`look_${k}`]); assert.ok(names.every(Boolean)); assert.equal(new Set(names).size, 18); }
+  assert.deepEqual([teacherOf("madina"), teacherOf("botir"), LOOKS.length], ["personScarf", "personDoppi", 18]);
 });
 test("the lips close at m, b and p however loud the voice is, and a pause leaves no open mouth", () => {
   for (const loud of [0.4, 1]) for (const c of "mbp") assert.equal(opening(at(`a${c}a`, 1), loud), 0);
   assert.ok(opening(at("a", 0), 1) === 1 && opening(at("a", 0), 0.5) > 0.5); assert.ok(opening(at("s", 0), 1) < 0.35); assert.ok(opening(at("ha, ha", 2), 1) <= 0.1); assert.equal(opening(at("a", 0), 0), 0);
+});
+test("of the faces only the two that stand there at first come to every phone by themselves", () => {
+  const core = new RegExp(/CORE = \/(.+?)\/, PICTURE/.exec(readFileSync("public/sw.js", "utf8"))![1]), faces = LOOKS.flatMap((l) => pictureOf(l).map((p) => p.split("?")[0]));
+  assert.deepEqual(faces.filter((f) => core.test(f)).sort(), ["Doppi", "Scarf"].flatMap((l) => [`/3d/face-person${l}-parts.webp`, `/3d/face-person${l}.webp`]).sort()); for (const l of LOOKS) assert.ok(core.test(`/3d/who-${l}.webp`));
 });

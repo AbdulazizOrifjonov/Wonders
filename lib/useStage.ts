@@ -23,7 +23,7 @@ const phone = () => matchMedia("(pointer: coarse)").matches;
 
 /** A canvas for the 3D scene is laid into `box` once the page is quiet. Until it is ready, and where motion is unwanted or the device
     too weak, a still picture stands in. `hold` lets a parent reach the scene. */
-export function useStage(names: ModelName[], options: Options = {}, hold?: RefObject<Stage | null>, start = 0) {
+export function useStage(names: (ModelName | null)[], options: Options = {}, hold?: RefObject<Stage | null>, start = 0) {
   const box = useRef<HTMLDivElement>(null), own = useRef<Stage | null>(null), show = hold ?? own, [live, setLive] = useState(false), now = useRef({ names, start });
   now.current = { names, start }; // what is chosen by the time the scene is ready
   useEffect(() => {

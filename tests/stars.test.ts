@@ -56,7 +56,7 @@ test("damaged stars are put right, good ones survive the phone", () => {
 test("a battle fills the progress once, with what it brought", () => {
   const fight: Fight = { id: "abcdefgh", user: "ali_01", name: "Ali", look: "person", photo: 0, mine: 4, theirs: 3, won: true, at: noon, how: "random" }, words = Array.from({ length: 10 }, (_, i) => ({ word: `w${i}`, right: i < 7 }));
   const p = battled(empty, fight, words, "mix"); assert.deepEqual([p.fights[0].stars, p.fights[0].from, p.fights[0].right, p.fights[0].count, p.games, p.arena.rated], [18, FIRST, 7, 10, 1, 1]); assert.equal(p.fights[0].to, p.arena.words); assert.equal(battled(p, fight, words), p);
-  const again = parse(JSON.stringify(p)); assert.deepEqual(again.fights, p.fights); assert.deepEqual(again.arena, p.arena); assert.deepEqual(parse(JSON.stringify(battled(empty, { ...fight, look: "robot", how: "bot" }, words))).fights[0].look, "robot");
+  const again = parse(JSON.stringify(p)); assert.deepEqual(again.fights, p.fights); assert.deepEqual(again.arena, p.arena); assert.deepEqual(parse(JSON.stringify(battled(empty, { ...fight, look: "malika", how: "bot" }, words))).fights[0].look, "malika"); assert.equal(parse(JSON.stringify({ fights: [{ ...fight, look: "robot", how: "bot" }] })).fights[0].look, "personScarf", "the teacher was a robot once");
   const card = cardOf(p, noon); assert.deepEqual([card.words, card.rated, card.frame], [p.arena.words, 1, ""]); assert.deepEqual(befriend(befriend(empty, "ali_01"), "ali_01").friends, []); assert.deepEqual(parse('{"friends":["ali_01","ali_01","<b>",5]}').friends, ["ali_01"]);
 });
 test("a plan leads from one's own level to a higher one by a day", () => {

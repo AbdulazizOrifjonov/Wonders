@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Person, Ranking } from "@/lib/players";
+import { LEARNER } from "@/lib/looks";
 import { befriend } from "@/lib/progress";
 import { levelOf } from "@/lib/stars";
 import type { Ui } from "@/lib/ui";
@@ -60,7 +61,7 @@ function Friends({ t }: { t: Ui }) {
   return (
     <>
       <ul className="space-y-3">{friends.map((user, i) => { const x = cards[user], card = typeof x === "object" ? x : null, ago = card ? card.now - card.seen : 0; return (
-        <li key={user} className="tile rise flex items-center gap-1 p-3" style={turn(i)}><Link href={`/battle?go=friend&to=${user}`} className="flex min-w-0 flex-1 items-center gap-3"><Avatar photo={card && photoOf(card)} look={card?.card.look ?? "person"} frame={card?.card.frame} here={card ? isHere(ago) : undefined} className="size-13" />
+        <li key={user} className="tile rise flex items-center gap-1 p-3" style={turn(i)}><Link href={`/battle?go=friend&to=${user}`} className="flex min-w-0 flex-1 items-center gap-3"><Avatar photo={card && photoOf(card)} look={card?.card.look ?? LEARNER} frame={card?.card.frame} here={card ? isHere(ago) : undefined} className="size-13" />
           <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{card ? nameOf(card) : `@${user}`}</b><span className={`block truncate text-sm ${card && isHere(ago) ? "font-medium text-good" : "text-soft"}`}>{card ? seenText(ago, t) : x ? why(x as string, t) : "…"}</span></span>{!!card?.card.rated && <span className="text-sm font-semibold text-blue tabular-nums">{levelOf(card.card.words)}</span>}</Link>
           <button type="button" aria-label={`${t.friendDrop}: @${user}`} title={t.friendDrop} onClick={() => update((p) => befriend(p, user))} className="round bg-transparent text-soft hover:bg-tint"><Icon name="x" className="size-5" /></button></li>); })}</ul>
       <div className="mt-5 text-center">{add}</div>

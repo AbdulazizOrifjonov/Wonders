@@ -1,5 +1,5 @@
 // What happens to a piece of recorded speech before it is played: silence at its ends is cut, and the loudness of every
-// moment is measured, because the mouth of the robot follows it. Pure numbers, so tests can read it.
+// moment is measured, because the mouth of the teacher follows it. Pure numbers, so tests can read it.
 export const STEP = 0.02;
 export type Shape = { /** seconds */ from: number; to: number; /** loudness from 0 to 1, one number for every STEP */ loud: Float32Array };
 export function shapeOf(sound: Float32Array, rate: number): Shape {

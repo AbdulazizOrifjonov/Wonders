@@ -1,5 +1,5 @@
-import { isCast, type CastId } from "./cast.ts";
 import { DAY, dayKey, daysBack } from "./day.ts";
+import { isLook, LEARNER, type Look } from "./looks.ts";
 import { cleanPlan, type Plan } from "./plan.ts";
 import { PLANS, type Premium } from "./plans.ts";
 import { dueCards, review, type Card } from "./practice.ts";
@@ -8,17 +8,13 @@ export { dayKey };
 
 export type Saved = { word: string; uz: string; ru: string };
 export type Group = { name: string; words: Saved[] };
-/** The 3D figures a learner can choose from: public/3d/who-*.webp. Ten of them are also the faces of the AI players in lib/cast.ts. */
-export const LOOKS = ["person", "personDoppi", "personGlasses", "temur", "jasur", "bekzod", "sardor", "islom", "personCap", "personGirl", "personBun", "personScarf", "malika", "nilufar", "zilola", "shahnoza", "kamola", "personCurly"] as const;
-export type Look = (typeof LOOKS)[number];
-export type Face = Look | CastId | "robot";
 /** One battle that is over: with whom, the points of each of the two, and what it brought. */
-export type Fight = { id: string; user: string; name: string; look: Face; photo: number; mine: number; theirs: number; won: boolean; at: number; how?: How; stars?: number; /** the size of vocabulary before and after */ from?: number; to?: number; /** words answered rightly, and all of them */ right?: number; count?: number };
+export type Fight = { id: string; user: string; name: string; look: Look; photo: number; mine: number; theirs: number; won: boolean; at: number; how?: How; stars?: number; /** the size of vocabulary before and after */ from?: number; to?: number; /** words answered rightly, and all of them */ right?: number; count?: number };
 /** `days` counts the answers given on each day, `recent` keeps the last searches, `goal` is answers a day. */
-export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look; /** the last battles, and how many there were */ fights: Fight[]; games: number; won: number; /** stars, the estimate of vocabulary and the tasks of Word Battle */ arena: Arena; /** from the questions at the start */ plan: Plan | null; /** usernames */ friends: string[] };
+export type Progress = { saved: Saved[]; cards: Card[]; missed: string[]; groups: Group[]; days: Record<string, number>; recent: string[]; goal: number; premium: Premium | null; name: string; look: Look; /** the learner has chosen the figure; until then it is LEARNER */ picked: boolean; /** the last battles, and how many there were */ fights: Fight[]; games: number; won: number; /** stars, the estimate of vocabulary and the tasks of Word Battle */ arena: Arena; /** from the questions at the start */ plan: Plan | null; /** usernames */ friends: string[] };
 export const MAX_NAME = 32;
 export const GOALS = [10, 20, 30, 50];
-export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: "person", fights: [], games: 0, won: 0, arena: start, plan: null, friends: [] };
+export const empty: Progress = { saved: [], cards: [], missed: [], groups: [], days: {}, recent: [], goal: 20, premium: null, name: "", look: LEARNER, picked: false, fights: [], games: 0, won: 0, arena: start, plan: null, friends: [] };
 
 /** The words missed in a battle were kept in a group named "Battle" until the game got its own name. */
 function renamed(groups: Group[]): Group[] {
@@ -43,8 +39,8 @@ export function parse(raw: string | null): Progress {
     goal: Number.isInteger(data?.goal) && data.goal >= 5 && data.goal <= 100 ? data.goal : empty.goal,
     premium: PLANS.some((x) => x.id === data?.premium?.plan) && Number.isFinite(data.premium.until) ? { plan: data.premium.plan, until: data.premium.until } : null,
     name: typeof data?.name === "string" ? data.name.slice(0, MAX_NAME) : "",
-    look: LOOKS.includes(data?.look) ? data.look : empty.look,
-    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: f.look === "robot" || isCast(f.look) || LOOKS.includes(f.look) ? f.look : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
+    ...(isLook(data?.look) && (data.picked ?? data.look !== "person") === true ? { look: data.look, picked: true } : { look: empty.look, picked: false }), // the boy in the blue hoodie stood there for everybody who had not chosen, before that was written down
+    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: isLook(f.look) ? f.look : f.how === "bot" ? "personScarf" : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
     games: Math.max(0, Number(data?.games) || 0), won: Math.max(0, Number(data?.won) || 0),
     arena: cleanArena(data?.arena), plan: cleanPlan(data?.plan), friends: [...new Set(list(data?.friends).filter((f) => typeof f === "string" && /^[a-z][a-z0-9_.]{3,19}$/.test(f)))].slice(0, 100) as string[],
   };
@@ -53,13 +49,15 @@ export function parse(raw: string | null): Progress {
 /** What this device learned and what comes back with the username, put together: no word, card or group of either is lost. Points and stars are those of the side that has more. */
 export function join(here: Progress, back: Progress): Progress {
   const [big, small] = standing(here).xp > standing(back).xp ? [here, back] : [back, here], both = <T>(x: T[], y: T[], id: (v: T) => unknown) => { const had = new Set(x.map(id)); return [...x, ...y.filter((v) => !had.has(id(v)))]; }, word = (w: Saved) => w.word, self = (v: string) => v;
-  return { ...big, saved: both(big.saved, small.saved, word), cards: both(big.cards, small.cards, (c) => c.id), missed: both(big.missed, small.missed, self), friends: both(big.friends, small.friends, self), name: big.name || small.name, plan: big.plan ?? small.plan, premium: big.premium ?? small.premium,
+  return { ...big, saved: both(big.saved, small.saved, word), cards: both(big.cards, small.cards, (c) => c.id), missed: both(big.missed, small.missed, self), friends: both(big.friends, small.friends, self), name: big.name || small.name, ...(!big.picked && small.picked && { look: small.look, picked: true }), plan: big.plan ?? small.plan, premium: big.premium ?? small.premium,
     groups: both(big.groups, small.groups, (g) => g.name).map((g) => ({ ...g, words: both(g.words, small.groups.find((x) => x.name === g.name)?.words ?? [], word) })), days: Object.fromEntries([...new Set([...Object.keys(big.days), ...Object.keys(small.days)])].map((d) => [d, Math.max(big.days[d] ?? 0, small.days[d] ?? 0)])) };
 }
 
 const without = (words: Saved[], word: string) => words.filter((s) => s.word !== word);
 const toggle = (words: Saved[], word: Saved) => (words.some((s) => s.word === word.word) ? without(words, word.word) : [word, ...words]);
 export const toggleSaved = (p: Progress, word: Saved): Progress => ({ ...p, saved: toggle(p.saved, word) });
+
+export const pickLook = (p: Progress, look: Look): Progress => ({ ...p, look, picked: true });
 
 /** Group names are unique: asking for the same name again changes nothing. */
 export function addGroup(p: Progress, name: string): Progress {

@@ -4,8 +4,7 @@
 // One picture is the average of many shots with the lamps moved a little, which gives true soft shadows in every corner.
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { build, feels, lives, MODELS, type ModelName } from "@/lib/models";
-import type { Mood } from "@/lib/mood";
+import { build, MODELS, type ModelName } from "@/lib/models";
 import { M } from "@/lib/parts";
 import { prepare, shadowLight } from "@/lib/studio";
 
@@ -36,13 +35,11 @@ export default function Render() {
         for (let i = 0; i < 60; i++) { model.quaternion.copy(lean).multiply(by.setFromAxisAngle(up, ((i / 60) * Math.PI) / 3)); paint.render(scene, camera); paint.render(scene, camera); await fetch("/render/save", { method: "POST", body: JSON.stringify({ name: `${name}turn${String(i).padStart(2, "0")}`, data: canvas.current!.toDataURL("image/png") }) }); }
         document.title = "ready"; return;
       }
-      const moods = asked.get("mood")?.split(","), list: [ModelName, string?][] = moods ? moods.map((m) => [asked.has("girl") ? "robotGirl" : "robot", m]) : (Object.keys(MODELS) as ModelName[]).filter((n) => !only || only.includes(n)).map((n) => [n]);
-      for (const [name, mood] of list) { // open /render?look&shots=4&mood=happy,think:0.8 to see the feelings of the robot; the number opens its mouth
+      const list = (Object.keys(MODELS) as ModelName[]).filter((n) => !only || only.includes(n));
+      for (const name of list) {
         if (gone) return;
         const place = /^[ABC][12]$/.test(name), model = build(name), holder = new THREE.Group().add(model); scene.add(holder);
         model.traverse((o) => { if (o instanceof THREE.Mesh && o.material === M.glass) o.material = pane; }); // a picture has nothing behind it that real glass could bend
-        const title = name + (mood ?? "").replace(/\W/g, "");
-        const [feeling, open] = (mood ?? String(model.userData.start ?? "hello")).split(":"), face = feels(model); face?.mood(feeling as Mood); face?.talk(Number(open) || 0, feeling === "wow" ? 1 : 0); if (face) for (let i = 0; i < 90; i++) lives(model).forEach((move) => move(i * 0.032)); // let it settle
         const hidden: THREE.Object3D[] = []; model.traverse((o) => { if (!o.visible) hidden.push(o); }); hidden.forEach((o) => o.removeFromParent()); // what is not seen must not push the picture aside.set(0.32, -0.45, 0);
         const size = new THREE.Box3().setFromObject(holder), centre = size.getCenter(new THREE.Vector3()), r = size.getSize(new THREE.Vector3());
         holder.position.sub(centre); camera.position.set(0, 0, (Math.max(r.x, r.y) / 2 / Math.tan((12 * Math.PI) / 180)) * 1.06 + r.z / (place ? 5 : 2));
@@ -62,8 +59,8 @@ export default function Render() {
         }
         const full = document.createElement("canvas"); full.width = full.height = BIG; full.getContext("2d")!.putImageData(image, 0, 0);
         const look = asked.has("look"), data = full.toDataURL("image/png"); // open /render?look to try without replacing anything
-        await fetch("/render/save", { method: "POST", body: JSON.stringify({ name: title, data, look: look || !!mood }) });
-        setShots((s) => [...s, [title, data]]); scene.remove(holder); await new Promise((next) => setTimeout(next));
+        await fetch("/render/save", { method: "POST", body: JSON.stringify({ name, data, look }) });
+        setShots((s) => [...s, [name, data]]); scene.remove(holder); await new Promise((next) => setTimeout(next));
       }
       document.title = "ready";
     });
