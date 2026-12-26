@@ -36,3 +36,14 @@ test("an app from before 1.3 is offered the new file, by an address that Android
     for (const agent of ["Android WondersApp/1.3", "Android WondersApp/1.10", "Windows WondersApp/2.0", "Android Chrome"]) { as(agent); assert.equal(oldApp(), false, agent); }
   } finally { if (was) Object.defineProperty(globalThis, "navigator", was); }
 });
+test("a browser that cannot draw the site is told what to renew, in words it can read; a good one hears nothing", async () => {
+  const { old } = await import("../lib/old.ts"), { runInNewContext } = await import("node:vm");
+  type El = { tag: string; kids: El[]; text: string; href?: string; id?: string; style: { cssText: string }; onclick?: () => void; parentNode?: El; appendChild(k: El): void; removeChild(k: El): void };
+  const el = (tag: string, text = ""): El => ({ tag, text, kids: [], style: { cssText: "" }, appendChild(k) { k.parentNode = this; this.kids.push(k); }, removeChild(k) { this.kids = this.kids.filter((x) => x !== k); } }), words = (e: El): string => e.text + e.kids.map(words).join(" ");
+  const run = (userAgent: string, good: boolean, kept: Record<string, string> = {}, l: "uz" | "ru" | "en" = "uz") => { const root = el("html"), CSS = { supports: () => good }, window = { CSS, sessionStorage: kept, ...(good && { CSSLayerBlockRule: 1 }) }; runInNewContext(old(l), { window, CSS, sessionStorage: kept, navigator: { userAgent }, document: { documentElement: root, createElement: (x: string) => el(x), createTextNode: (x: string) => el("#", x) } }); return root; };
+  const link = (e: El): string | undefined => e.kids[0]?.kids.find((k) => k.tag === "a")?.href, APP = "Mozilla/5.0 (Linux; Android 12; Pixel; wv) Chrome/91.0 Mobile WondersApp/1.2";
+  assert.equal(run(APP, true).kids.length, 0); assert.match(words(run(APP, false)), /Android System WebView eskirgan/); assert.match(link(run(APP, false))!, /id=com\.google\.android\.webview$/);
+  assert.match(link(run(APP.replace("12", "9"), false))!, /id=com\.android\.chrome$/); assert.match(link(run("Mozilla/5.0 (Linux; Android 12) Chrome/91.0 Mobile", false))!, /id=com\.android\.chrome$/); assert.equal(link(run("Mozilla/5.0 (iPhone; CPU iPhone OS 14_4)", false)), undefined); assert.match(words(run("iPhone", false, {}, "ru")), /браузер устарел/);
+  const kept: Record<string, string> = {}, root = run(APP, false, kept); root.kids[0].kids.at(-1)!.onclick!(); assert.equal(root.kids.length, 0); assert.equal(run(APP, false, kept).kids.length, 0, "\"open it anyway\" is remembered");
+  for (const l of ["uz", "ru", "en"] as const) assert.doesNotMatch(old(l).replace(/"(?:[^"\\]|\\.)*"/g, ""), /=>|`|\b(let|const|class)\b|\?\.|\?\?|\.\.\.|catch\s*\{/, "old browsers read this");
+});

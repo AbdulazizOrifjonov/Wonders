@@ -1,0 +1,16 @@
+/** A phone whose browser was never renewed shows this site without any style: the style sheet needs Chrome 104 or Safari 15.4. Such a visitor is told what to do instead.
+    The script runs before everything else and is written in the oldest JavaScript, so that such a browser can read it. */
+type Lang = "uz" | "ru" | "en";
+const SAYS: Record<Lang, { title: string; text: string; phone: string; go: string; stay: string }> = {
+  uz: { title: "Bitta dasturni yangilash kerak", text: "Telefoningizdagi {x} eskirgan, shuning uchun Wonders to'g'ri ochilmaydi. Google Play'da «Yangilash» ni bosing, keyin Wonders'ni qayta oching. Bu bepul.", phone: "Brauzeringiz eskirgan, shuning uchun Wonders to'g'ri ochilmaydi. Brauzer yoki qurilmangizni yangilab, qayta oching.", go: "Google Play'ni ochish", stay: "Baribir ochish" },
+  ru: { title: "Нужно обновить одну программу", text: "{x} на вашем телефоне устарел, поэтому Wonders открывается неправильно. Нажмите «Обновить» в Google Play и откройте Wonders заново. Это бесплатно.", phone: "Ваш браузер устарел, поэтому Wonders открывается неправильно. Обновите браузер или устройство и откройте сайт заново.", go: "Открыть Google Play", stay: "Всё равно открыть" },
+  en: { title: "One program needs an update", text: "{x} on your phone is out of date, so Wonders cannot open properly. Press Update in Google Play, then open Wonders again. It is free.", phone: "Your browser is out of date, so Wonders cannot open properly. Update the browser or the device and open the site again.", go: "Open Google Play", stay: "Open it anyway" },
+};
+/** Inside the app the page is drawn by Android's own part, which is Chrome itself on Android 7 to 9. */
+export const old = (l: Lang) => `(function(w,d,n){try{if(w.CSS&&CSS.supports&&w.CSSLayerBlockRule&&CSS.supports("translate","0")||w.sessionStorage.old)return}catch(e){return}
+var t=${JSON.stringify(SAYS[l])},a=/Android (\\d+)/.exec(n.userAgent),v=/; wv\\)| WondersApp\\//.test(n.userAgent)&&a&&!(a[1]>6&&a[1]<10),s=function(k,c,x){var e=d.createElement(k);e.style.cssText=c;if(x)e.appendChild(d.createTextNode(x));return e},
+b=s("div","position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;overflow:auto;background:#eaf2ff;color:#0b1b3f;font:18px/1.5 sans-serif;padding:72px 24px 40px;text-align:center"),f="display:block;max-width:360px;margin:28px auto 0;padding:16px;border:0;border-radius:16px;font:bold 18px sans-serif;text-decoration:none;",g;
+b.id="old";b.appendChild(s("div","width:72px;height:72px;margin:0 auto 24px;border-radius:20px;background:#1450d2;color:#fff;font:bold 40px/72px sans-serif","W"));b.appendChild(s("div","font:bold 26px/1.3 sans-serif;max-width:420px;margin:0 auto 14px",t.title));
+b.appendChild(s("div","max-width:420px;margin:0 auto",a?t.text.replace("{x}",v?"Android System WebView":"Google Chrome"):t.phone));
+if(a){g=s("a",f+"background:#1450d2;color:#fff",t.go);g.href="https://play.google.com/store/apps/details?id="+(v?"com.google.android.webview":"com.android.chrome");b.appendChild(g)}
+g=s("button",f+"width:100%;margin-top:12px;background:none;color:#1450d2",t.stay);g.onclick=function(){try{sessionStorage.old="1"}catch(e){}b.parentNode.removeChild(b)};b.appendChild(g);d.documentElement.appendChild(b)})(window,document,navigator);`;

@@ -13,6 +13,7 @@ import { WordHost } from "@/components/WordHost";
 import { getText } from "@/lib/i18n";
 import { LOOK } from "@/lib/dress";
 import { INTRO } from "@/lib/intro";
+import { old } from "@/lib/old";
 import { LANGS } from "@/lib/text";
 import { wordTexts } from "@/lib/names";
 import "../globals.css";
@@ -33,6 +34,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang={locale} className={onest.variable} suppressHydrationWarning /* lib/look.ts sets the theme and the size of the text */>
       <body className="min-h-dvh font-sans antialiased">
+        <script dangerouslySetInnerHTML={{ __html: old(locale) }} />
         <div id="intro" aria-hidden hidden suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
         <script dangerouslySetInnerHTML={{ __html: APP + INTRO }} />
         <Snow />
