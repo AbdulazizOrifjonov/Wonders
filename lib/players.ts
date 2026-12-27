@@ -46,7 +46,7 @@ export function cleanPhoto(data: unknown): Buffer | null {
   return b && b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? b : null;
 }
 
-/** Whoever plays asks once a second, so the trace of a key is remembered for a minute instead of being read each time. */
+/** Whoever plays asks once a second, so the trace of a key is remembered for three minutes instead of being read each time: longer than FRESH, so a page that only stands open asks the database once in two minutes. */
 const lately = new WeakMap<Store, Map<string, { trace: string; until: number; beat: number }>>(), rang = new Set<string>();
 export function players(given?: Store, clock: () => number = Date.now) {
   const box = given ?? store(), quick = given ?? brief();
@@ -54,7 +54,7 @@ export function players(given?: Store, clock: () => number = Date.now) {
   const at = (user: string) => `person${ERA}:${user}`, inbox = (user: string) => `calls${ERA}:${user}`, picture = (user: string) => `photo${ERA}:${user}`, copy = (user: string) => `copy${ERA}:${user}`;
   const read = (user: string) => box.get<Kept>(at(user)), write = async (k: Kept) => { await box.set(at(k.user), k, KEEP); const row: Row = { name: k.card.name, look: k.card.look, photo: k.photo, level: k.card.level, seen: k.seen, since: k.since, xp: k.card.xp, games: k.card.games, ...(k.mail && { mail: k.mail }) }; await box.put(USERS, k.user, row); };
   /** The owner of a name, or null. */
-  const own = async (user: unknown, sent: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(sent)) return null; let key: string = sent, guard = false; if (name === BOSS) { const b = await boss(box, sent, clock); if (typeof b === "object") key = b.key; else if (b !== "none") return null; else guard = true; } const k = await read(name), right = !!k && same(key, k.trace); if (!k || (guard && !(await fair(box, sent, right, clock))) || !right) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 60_000, beat: k.seen }); return k; };
+  const own = async (user: unknown, sent: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(sent)) return null; let key: string = sent, guard = false; if (name === BOSS) { const b = await boss(box, sent, clock); if (typeof b === "object") key = b.key; else if (b !== "none") return null; else guard = true; } const k = await read(name), right = !!k && same(key, k.trace); if (!k || (guard && !(await fair(box, sent, right, clock))) || !right) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 180_000, beat: k.seen }); return k; };
   /** The name alone, for the many small questions of a battle. */
   const who = async (user: unknown, key: unknown): Promise<string | null> => { const name = username(user), k = name && name !== BOSS && near.get(name); return k && k.until > clock() && goodKey(key) && same(key, k.trace) ? name : ((await own(user, key))?.user ?? null); };
   /** Puts somebody at their place in the ranking. Two who arrive in the same moment may push one another out; the next battle of either brings them back. */

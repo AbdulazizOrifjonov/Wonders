@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     }
     if (!asks(visitor(request))) return no("many", 429); if (!(await goodPass(box, a.pass, ready() ? null : await players().trace(BOSS)))) return no("pass", 401);
     if (a.do === "now") return Response.json(await live().now(), LIVE);
-    if (a.do === "look") return Response.json(await live().numbers(await players().users()), LIVE);
+    if (a.do === "look") return Response.json(await live().numbers(await players().users(), a.days === 30 ? 30 : 14), LIVE); // an app of before draws fourteen
     if (a.do === "users") {
       const ask = String(a.find ?? "").trim().toLowerCase().replace(/^@/, "").slice(0, 60), from = Math.max(0, Math.floor(Number(a.from)) || 0), all = (await players().users()).filter((u) => !ask || [u.user, u.name.toLowerCase(), u.mail ?? ""].some((x) => x.includes(ask)));
       if (a.by === "new") all.sort((x, y) => y.since - x.since); else if (a.by === "top") all.sort((x, y) => (y.xp ?? 0) - (x.xp ?? 0) || y.level - x.level || y.seen - x.seen); // else: those who were here last first

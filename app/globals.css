@@ -83,6 +83,10 @@ input:focus-visible, textarea:focus-visible { outline: none; }
 
 /* A page that takes the whole window, like Premium: the menu steps aside. */
 body:has(.cover) { background: radial-gradient(95% 82% at 50% -8%, #2f7bf5 0%, #1450c4 34%, #0a2f86 66%, #061a4d 100%) #061a4d fixed; .pinned { display: none; } .snow { opacity: .5; } main { padding-left: 0; } } /* without the menu its place is free too, or the page stands off the middle */
+/* The admin panel is a working place of its own: its menu stands where the menu of the site was, and no snow falls there (components/Desk.tsx). */
+body:has(.desk) { .pinned, .snow { display: none; } main { padding: 0 0 calc(2.5rem + var(--down)); } main > div { max-width: 92rem; padding-top: 0; } @media (width >= 64rem) { main { padding-left: 17rem; } } }
+.drawer { transform: translateX(-100%); }
+.drawer[open] { transform: none; @starting-style { transform: translateX(-100%); } }
 body:has(.net-news) .away { display: none; } /* the battle says it itself */
 body:has(.cover) .away { margin-right: 3rem; } /* the button that closes a battle stands there */
 html:has(.cover) { scrollbar-color: #5c8ff0 #0a2f86; }

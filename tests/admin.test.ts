@@ -9,7 +9,8 @@ import { HERE, live } from "../lib/live.ts";
 import { cleanLink, MOST, news } from "../lib/news.ts";
 import { BOSS, OWNED, ownersName, signedPart, ticketIn, TITLE } from "../lib/owner.ts";
 import { players } from "../lib/players.ts";
-import { memory, moved } from "../lib/store.ts";
+import { memory, moved, redis } from "../lib/store.ts";
+import { average, ticks } from "../lib/chart.ts";
 import { adminText } from "../content/admin.ts";
 
 // A password for these tests alone; the real one is written nowhere in the project.
@@ -99,9 +100,26 @@ test("a database that is connected later takes over the names, the passwords and
   const after = players(moved(base, cache), clock); assert.equal((await after.own(BOSS, LARGE))!.since, OWNED, "the owner stays the owner"); const back = await after.claim({ user: BOSS, key: LARGE, card: {}, login: true }); assert.ok(typeof back === "object" && back.copy === "hammasi"); assert.ok(await after.photo(BOSS)); assert.equal(await after.claim({ user: "ali_01", key: SMALL, card: {} }), "taken", "nobody takes a name of before"); assert.deepEqual((await after.users()).map((u) => u.user).sort(), [BOSS, "ali_01"]);
   assert.ok(await base.get(`person2:${BOSS}`), "it lies in the database now"); await after.claim({ user: "ali_02", key: WRONG, before: "ali_01", card: { name: "Ali" } }); assert.equal(await after.find("ali_01"), null, "a name that was given up does not come back"); assert.deepEqual((await after.users()).map((u) => u.user).sort(), [BOSS, "ali_02"]);
 });
+test("thirty days in one answer: devices, new ones, usernames and games of each, and the titles of the learners", async () => {
+  const { box, clock, time } = world(), l = live(box, clock), id = (n: number) => n.toString(16).padStart(16, "0"); await l.sign(id(1), true, true); await l.game(); time.now += 20 * 86_400_000; await l.sign(id(1), true); await l.sign(id(2), true, true); for (let i = 0; i < 3; i++) await l.game();
+  const n = await l.numbers([{ since: time.now, level: 1 }, { since: time.now - 20 * 86_400_000, level: 7 }, { since: 1 }], 30), of = (i: number) => { const { day, ...rest } = n.days[i]; return rest; }; assert.equal(n.days.length, 30); assert.deepEqual(of(9), { n: 1, fresh: 1, joined: 1, games: 1 }); assert.deepEqual(of(29), { n: 2, fresh: 1, joined: 1, games: 3 }); assert.deepEqual(of(10), { n: 0, fresh: 0, joined: 0, games: 0 });
+  assert.deepEqual([n.titles, n.fresh, n.joined, n.games, n.gamesAll], [[2, 0, 1, 0, 0, 0], 1, 1, 3, 4]); assert.deepEqual(average(n.days, 7), { now: 0.3, before: 0 }); assert.equal(average(n.days, 14).before, null, "days before the counting began are compared with nothing"); assert.deepEqual(average([], 7), { now: 0, before: null });
+  assert.deepEqual([ticks(0), ticks(1), ticks(4), ticks(7), ticks(41), ticks(1240)], [[0, 1], [0, 1], [0, 1, 2, 3, 4], [0, 2, 4, 6, 8], [0, 10, 20, 30, 40, 50], [0, 500, 1000, 1500]]);
+});
+test("a database is asked sparingly: signs of life go out together, and thirty days are one question", async () => {
+  const asked: string[][] = [], real = globalThis.fetch, set = new Map<string, number>(); globalThis.fetch = (async (_: unknown, init: RequestInit) => { const c = JSON.parse(String(init.body)).map(String) as string[]; asked.push(c); if (c[0] === "ZADD") for (let i = 3; i < c.length; i += 2) set.set(c[i + 1], Math.max(+c[i], set.get(c[i + 1]) ?? 0)); return Response.json({ result: c[0] === "MGET" ? c.slice(1).map(() => null) : c[0] === "ZCOUNT" ? [...set.values()].filter((x) => x >= +c[2]).length : c[0] === "INCRBY" ? 2 : null }); }) as typeof fetch;
+  try {
+    const l = live(redis("http://base", "x")), id = (n: number) => n.toString(16).padStart(16, "0"); for (let i = 0; i < 40; i++) await l.sign(id(i), false); assert.equal(asked.filter(([c]) => c === "ZADD").length, 1, "forty signs, one command so far"); await l.sign(id(50), true); assert.equal(asked.filter(([c]) => c === "ZADD").length, 2, "the first of a day does not wait"); assert.equal(set.size, 41); await l.sign(id(60), false); assert.equal((await l.now()).online, 42, "whoever waits is counted too");
+    asked.length = 0; await l.numbers([], 30); assert.deepEqual(asked.map(([c]) => c).sort(), ["MGET", "ZCOUNT", "ZCOUNT", "ZCOUNT", "ZCOUNT", "ZCOUNT"]);
+  } finally { globalThis.fetch = real; }
+});
+test("what was counted before a database was connected is counted on there", async () => {
+  const time = { now: 1_790_000_000_000 }, clock = () => time.now, cache = memory(clock), plain = memory(clock), base = { ...plain, stamp: async (list: string, who: string, at: number) => plain.stamp(list, who, Math.max(at, (await plain.all<number>(list))[who] ?? 0)) } /* the later one stays, as in Redis */, id = (n: number) => n.toString(16).padStart(16, "0"), old = live(cache, clock); for (let i = 0; i < 6; i++) await old.sign(id(i), true, true); await old.game(); await old.game(); time.now += 86_400_000;
+  const l = live(moved(base, cache), clock); await l.sign(id(0), true); await l.sign(id(9), true, true); await l.game(); let n = await l.numbers([]); assert.deepEqual([n.all, n.week, n.today, n.gamesAll, n.games, n.days[12].n, n.days[12].fresh, n.days[13].fresh], [7, 7, 2, 3, 1, 6, 6, 1]); n = await l.numbers([]); assert.deepEqual([n.all, n.gamesAll, n.days[12].n], [7, 3, 6], "and only once");
+});
 test("the panel speaks three languages, and no page of others carries its words or a password", () => {
   for (const l of ["uz", "ru", "en"] as const) for (const [k, v] of Object.entries(adminText(l))) assert.ok(v && !/[—–]/.test(v), `${l} ${k}`);
-  for (const f of ["lib/boss.ts", "lib/owner.ts", "lib/admin.ts", "app/api/admin/route.ts", "components/Admin.tsx"]) assert.ok(!/ADMIN_PASSWORD\s*(\?\?|\|\||=[^=])/.test(readFileSync(f, "utf8")), `${f} has no password of its own`);
+  for (const f of ["lib/boss.ts", "lib/owner.ts", "lib/admin.ts", "app/api/admin/route.ts", "components/Admin.tsx", "components/Desk.tsx"]) assert.ok(!/ADMIN_PASSWORD\s*(\?\?|\|\||=[^=])/.test(readFileSync(f, "utf8")), `${f} has no password of its own`);
 });
 test("a date is written in the reader's language, also where the browser knows no Uzbek months", async () => {
   const { written } = await import("../lib/day.ts"), at = new Date(2026, 11, 26, 12).getTime();
