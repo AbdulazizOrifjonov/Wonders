@@ -40,7 +40,7 @@ export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; pr
       {STARS.map(([x, y, size], i) => <svg key={i} viewBox="0 0 20 20" aria-hidden className="twinkle absolute -z-10 fill-white/70" style={{ left: `${x}%`, top: `${y}%`, width: size * 1.4, "--i": i } as React.CSSProperties}><path d="M10 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" /></svg>)}
       <p key={`g${at}`} aria-hidden className="absolute inset-x-0 top-6 -z-10 text-center text-[21cqw] leading-none font-black whitespace-nowrap text-white/10 select-none md:top-1/2 md:-translate-y-1/2">{[...s.ghost].map((c, i) => <span key={i} className="ghost" style={{ "--i": i } as React.CSSProperties}>{c}</span>)}</p>
 
-      <div className="grid md:min-h-88 md:grid-cols-[1fr_1.05fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] md:min-h-88 md:grid-cols-[1fr_1.05fr]">
         <div className="relative z-10 order-2 flex flex-col items-start justify-center px-6 pb-6 md:order-1 md:py-10 md:pl-10">
           <h2 key={`t${at}`} aria-label={s.title} className="text-2xl leading-tight font-bold sm:text-4xl">
             {s.title.split(" ").map((word, w) => <span key={w} aria-hidden className="mr-[.28em] inline-block">{[...word].map((c, i) => <span key={i} className="letter" style={{ "--i": n++ } as React.CSSProperties}>{c}</span>)}</span>)}</h2>

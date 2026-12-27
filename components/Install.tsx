@@ -28,11 +28,11 @@ export function Install({ t }: { t: Ui }) {
   const close = <button type="button" aria-label={t.close} onClick={() => { try { localStorage.setItem("install", now === "new" ? SEEN : "no"); } catch {} tell(); }} className="-ml-2 grid size-9 shrink-0 place-items-center text-soft"><Icon name="x" className="size-4" /></button>;
   if (now === "new") return <section className="tile rise mb-4 p-4"><div className="mb-3 flex items-center gap-3"><img src="/app/icon-192.png?v=3" alt="" width={56} height={56} className="size-12 shrink-0 rounded-2xl" /><h2 className="min-w-0 flex-1 text-lg leading-tight font-semibold">{t.appNew}</h2>{close}</div><Renew t={t} /></section>;
   return (
-    <section className="tile rise mb-4 flex items-center gap-3 p-2.5 sm:gap-4 sm:p-4">
-      <img src="/app/icon-192.png?v=3" alt="" width={56} height={56} className="size-12 shrink-0 rounded-2xl sm:size-14" />
-      <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight font-semibold">{t.installApp}</h2><p className="mt-0.5 hidden text-sm text-soft sm:block">{t.installText}</p></div>
-      <Link href="/install" className="btn px-4">{t.installGo}</Link>
+    <div className="@container"><section className="tile rise mb-4 flex items-center gap-3 p-2.5 sm:gap-4 sm:p-4">
+      <img src="/app/icon-192.png?v=3" alt="" width={56} height={56} className="size-12 shrink-0 rounded-2xl sm:size-14 @max-[20.5rem]:hidden" />
+      <div className="min-w-0 flex-1 @max-[20.5rem]:pl-1"><h2 className="leading-tight font-semibold sm:text-lg @max-[16rem]:text-sm">{t.installApp}</h2><p className="mt-0.5 hidden text-sm text-soft sm:block">{t.installText}</p></div>
+      <Link href="/install" className="btn shrink-0 px-4">{t.installGo}</Link>
       {close}
-    </section>
+    </section></div>
   );
 }

@@ -26,7 +26,7 @@ export function Support({ parts, t }: { parts: Part[]; t: Ui }) {
             <details key={x.id} id={x.id} open={!!q} className="tile"><summary className="flex min-h-14 items-center gap-3 px-5 py-3 text-lg font-medium"><span className="flex-1">{x.ask}</span><Icon name="caret-right" className="chevron size-5 shrink-0 text-soft" /></summary>
               <div className="px-5 pb-5"><p className="max-w-prose leading-relaxed text-soft">{x.answer}</p>{x.href && x.go && <Link href={x.href} className="chip mt-3">{x.go}<Icon name="arrow-right" className="size-4" /></Link>}</div></details>))}</div>
         </section>))}
-      <Link href={`/tutor${q ? `?ask=${encodeURIComponent(find.trim())}` : ""}`} className="tile tap mt-6 flex items-center gap-4 overflow-hidden p-5"><BotArt className="-my-2 size-20 shrink-0" /><span className="flex-1"><b className="block text-xl font-semibold">{t.askTutor}</b><span className="text-soft">{t.tutorLead}</span></span><Icon name="caret-right" className="size-5 shrink-0 text-soft" /></Link>
+      <Link href={`/tutor${q ? `?ask=${encodeURIComponent(find.trim())}` : ""}`} className="tile tap mt-6 flex items-center gap-3 overflow-hidden p-4 sm:gap-4 sm:p-5"><BotArt className="-my-2 size-16 shrink-0 sm:size-20" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t.askTutor}</b><span className="text-soft">{t.tutorLead}</span></span><Icon name="caret-right" className="size-5 shrink-0 text-soft" /></Link>
       <MyData t={t} />
     </div>
   );
