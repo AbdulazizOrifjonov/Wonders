@@ -40,8 +40,8 @@ test("with the name and the password everything comes back on a new phone, and n
   assert.ok(typeof other === "object" && other.copy === "vali" && other.card.name === "Vali", "whoever goes over to another name of theirs finds what belongs to it"); assert.ok(await people.find("ali_02"), "and the first one stays");
   await people.claim({ user: "ali_02", key: K("d"), card: {}, copy: null }); assert.equal(await box.get("copy2:ali_02"), null, "deleted for good");
 });
-test("no answer of the server signs anybody out", () => {
-  const text = readFileSync("lib/useMe.ts", "utf8"); assert.equal(text.match(/user: null/g)?.length, 1, "only who never chose a name has none"); assert.match(text, /const ERA = 2;/); assert.match(readFileSync("lib/players.ts", "utf8"), /export const ERA = 2;/);
+test("no answer of the server signs anybody out, except that the owner of the site has deleted the account", () => {
+  const text = readFileSync("lib/useMe.ts", "utf8"); assert.equal(text.match(/user: null/g)?.length, 2, "who never chose a name, and who lost it to the owner of the site"); assert.equal(text.match(/leave\(\)/g)?.length, 2); assert.equal(text.match(/if \(got === "gone"\) (?:\{ )?leave\(\)/g)?.length, 2, "both only after that one answer"); assert.match(text, /x\?\.gone === true \? "gone"/); assert.equal(readFileSync("app/api/people/route.ts", "utf8").match(/gone: true/g)?.length, 1); assert.match(text, /const ERA = 2;/); assert.match(readFileSync("lib/players.ts", "utf8"), /export const ERA = 2;/);
 });
 test("only a small real JPEG becomes a picture, and a damaged card harms nobody", () => {
   assert.ok(cleanPhoto(JPEG)); for (const bad of [null, "", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/jpeg;base64,PHNjcmlwdD4=", `data:image/jpeg;base64,${"A".repeat(100_000)}`, JPEG + "<"]) assert.equal(cleanPhoto(bad), null);

@@ -28,6 +28,8 @@ export async function POST(request: Request) {
       if (a.by === "new") all.sort((x, y) => y.since - x.since); else if (a.by === "top") all.sort((x, y) => (y.xp ?? 0) - (x.xp ?? 0) || y.level - x.level || y.seen - x.seen); // else: those who were here last first
       return Response.json({ now: Date.now(), all: all.length, users: all.slice(from, from + PAGE) }, LIVE);
     }
+    if (a.do === "remove") { const bad = await players().remove(a.user); return bad ? no(bad, bad === "nobody" ? 404 : 409) : Response.json({ user: String(a.user) }, LIVE); }
+    if (a.do === "rename") { const got = await players().rename(a.user, a.to); return typeof got === "string" ? no(got, got === "nobody" ? 404 : got === "name" ? 400 : 409) : Response.json(got, LIVE); }
     if (a.do === "news") { const made = await news().add(a); return typeof made === "string" ? no(made, 400) : Response.json({ news: await news().all() }, LIVE); }
     if (a.do === "drop") { await news().drop(a.id); return Response.json({ news: await news().all() }, LIVE); }
     if (a.do === "list") return Response.json({ news: await news().all() }, LIVE);

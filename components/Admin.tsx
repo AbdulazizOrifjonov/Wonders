@@ -2,31 +2,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminText } from "@/content/admin";
 import { admin, enter, useBoss, type Answers } from "@/lib/admin";
-import { written } from "@/lib/day";
 import { openable } from "@/lib/heic";
 import type { News } from "@/lib/news";
 import { BOSS, PICTURE, TEXT, ticketIn, TITLE } from "@/lib/owner";
-import { money } from "@/lib/plans";
-import type { Person } from "@/lib/players";
 import type { Ui } from "@/lib/ui";
-import { find, photoOf, useMe } from "@/lib/useMe";
+import { useMe } from "@/lib/useMe";
 import { update, useProgress } from "@/lib/useProgress";
-import { Avatar } from "./Avatar";
 import { Base, Desk, DeskBones, Overview, usePart } from "./Desk";
 import { Icon } from "./Icon";
 import { NewsItem } from "./News";
 import { PageHead } from "./PageHead";
-import { isHere, PersonCard, seenText } from "./PersonCard";
 import { QrScan } from "./QrScan";
-import { Sheet } from "./Sheet";
 import { UserName } from "./UserName";
+import { Users } from "./Users";
 
 type Props = { a: AdminText; t: Ui; locale: "uz" | "ru" | "en" };
-const WIDE = "lg:grid-cols-[3.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)_5rem_6rem_9rem_9rem]"; // the list of users is a table on a computer
-const FIELD = "min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 py-3 text-lg focus:border-sky", LIVE = 30_000, SHORT = 6, DAYS = { days: 30 };
+const FIELD = "min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 py-3 text-lg focus:border-sky", LIVE = 30_000, DAYS = { days: 30 };
 
 export function Admin({ a, t, locale }: Props) {
-  const me = useMe(), known = useBoss(), part = usePart(), [state, setState] = useState<Answers["look"] | string | null>(null), turn = useRef(0);
+  const me = useMe(), known = useBoss(), part = usePart(), [state, setState] = useState<Answers["look"] | string | null>(null), [round, setRound] = useState(0), turn = useRef(0);
   const look = useCallback(async () => { const mine = ++turn.current; setState((was) => (typeof was === "string" ? null : was)); const got = await admin("look", DAYS); if (mine === turn.current) setState(got); }, []);
   const come = useCallback(async (ticket: string) => { const mine = ++turn.current; setState(null); const bad = await enter(ticket); if (mine !== turn.current) return; if (!bad) return void look(); const got = bad === "ticket" ? await admin("look", DAYS) : bad; if (mine === turn.current) setState(typeof got === "string" ? bad : got); }, [look]); // an old code does not shut out a device that is in already
   useEffect(() => {
@@ -38,8 +32,8 @@ export function Admin({ a, t, locale }: Props) {
     const timer = setInterval(async () => { if (document.hidden) return; const got = await admin("now"); if (typeof got !== "string") setState((was) => (was && typeof was === "object" ? { ...was, ...got, days: was.days.map((d, i) => (i === was.days.length - 1 ? { ...d, n: Math.max(d.n, got.today) } : d)) } : was)); }, LIVE);
     return () => clearInterval(timer);
   }, [typeof state]);
-  const desk = (all: Answers["look"] | null, inside: React.ReactNode) => <Desk a={a} t={t} part={part} all={all} onFresh={look}>{inside}</Desk>;
-  if (typeof state === "object" && state) return desk(state, part === "users" ? <Users a={a} t={t} locale={locale} /> : part === "news" ? <Write a={a} t={t} locale={locale} /> : part === "base" ? <Base all={state} a={a} /> : <Overview all={state} a={a} t={t} locale={locale} lately={<Users a={a} t={t} locale={locale} short />} />);
+  const desk = (all: Answers["look"] | null, inside: React.ReactNode) => <Desk a={a} t={t} part={part} all={all} onFresh={() => { setRound((n) => n + 1); return look(); }}>{inside}</Desk>;
+  if (typeof state === "object" && state) return desk(state, part === "users" ? <Users a={a} t={t} locale={locale} round={round} onChange={look} /> : part === "news" ? <Write a={a} t={t} locale={locale} /> : part === "base" ? <Base all={state} a={a} /> : <Overview all={state} a={a} t={t} locale={locale} lately={<Users a={a} t={t} locale={locale} round={round} onChange={look} short />} />);
   if (state === null && known) return desk(null, <DeskBones />);
   return <><PageHead title="Admin panel" lead={a.lead} back="/profile" backLabel={a.toApp} />{state === null ? <p role="status" className="text-center text-soft">{a.load}</p> : state === "name" ? <OwnName a={a} onDone={look} />
     : state === "net" || state === "store" || state === "many" ? <Box title={state === "many" ? a.many : a.net}><button type="button" onClick={look} className="btn w-full">{a.again}</button></Box>
@@ -62,30 +56,6 @@ const Box = ({ title, text, children }: { title: string; text?: string; children
 function OwnName({ a, onDone }: { a: AdminText; onDone: () => void }) {
   const p = useProgress(), [name, setName] = useState(p.name);
   return <Box title={a.name} text={a.nameText}><form onSubmit={(e) => { e.preventDefault(); update((x) => ({ ...x, name: name.trim() })); setTimeout(onDone, 50); }}><label><span className="mb-2 block font-medium">{a.nameLabel}</span><input value={name} maxLength={40} autoComplete="given-name" onChange={(e) => setName(e.target.value)} className={FIELD} /></label><button className="btn mt-4 w-full">{a.check}</button></form></Box>;
-}
-
-/** Everybody with a username; `short`: those who were here last. */
-function Users({ a, t, locale, short }: Props & { short?: boolean }) {
-  const [ask, setAsk] = useState(""), [by, setBy] = useState<"seen" | "new" | "top">("seen"), [got, setGot] = useState<Answers["users"] | string | null>(null), [who, setWho] = useState<{ person: Person; ago: number; since: number; mail?: string } | null>(null), turn = useRef(0);
-  const load = useCallback(async (find: string, from = 0) => { const mine = ++turn.current, next = await admin("users", { find, from, by }); if (mine !== turn.current) return; setGot((was) => (from && typeof next === "object" && was && typeof was === "object" ? { ...next, users: [...was.users, ...next.users.filter((u) => !was.users.some((x) => x.user === u.user))] } : next)); }, [by]);
-  useEffect(() => { const timer = setTimeout(() => void load(ask), ask ? 350 : 0); return () => clearTimeout(timer); }, [ask, load]);
-  const open = async (u: Answers["users"]["users"][number]) => { const p = await find(u.user); if (typeof p !== "string") setWho({ person: p, ago: p.now - p.seen, since: u.since, mail: u.mail }); };
-  return (
-    <section className="tile p-5 sm:p-6">
-      <h2 className="flex items-baseline justify-between gap-3 text-lg font-semibold">{short ? a.lately : a.all}{got && typeof got === "object" && <span className="text-base font-medium text-soft tabular-nums">{got.all}</span>}</h2>
-      {!short && <div className="mt-4 gap-3 lg:flex lg:items-center"><label className="flex min-h-13 flex-1 items-center gap-3 rounded-2xl border-[1.5px] border-line bg-paper px-4 focus-within:border-sky"><Icon name="magnifying-glass" className="size-5 shrink-0 text-blue" /><input type="search" value={ask} maxLength={60} aria-label={a.find} placeholder={a.find} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => setAsk(e.target.value)} className="min-w-0 flex-1 bg-transparent py-2 text-lg placeholder:text-soft/70" /></label>
-        <div role="group" aria-label={a.order} className="no-bar mt-3 flex gap-2 overflow-x-auto lg:mt-0">{([["seen", a.bySeen], ["new", a.byNew], ["top", a.byTop]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={by === id} onClick={() => setBy(id)} className={`chip shrink-0 ${by === id ? "bg-fill text-white" : ""}`}>{name}</button>)}</div></div>}
-      {!short && <div aria-hidden className={`mt-5 hidden border-b border-line gap-x-3.5 px-2 pb-2 text-sm text-soft lg:grid ${WIDE}`}><span className="col-span-2">{a.card}</span><span>Email</span><span>{a.levelName}</span><span>{a.points}</span><span>{a.joinedOn}</span><span className="text-right">{a.bySeen}</span></div>}
-      {!got ? <p role="status" className="mt-5 text-soft">{a.load}</p> : typeof got === "string" ? <p role="alert" className="mt-5 text-bad">{a.net}</p> : !got.users.length ? <p className="mt-5 text-soft">{ask ? a.nobody : a.nobodyYet}</p> : (
-        <ul className="mt-3 divide-y divide-line">{(short ? got.users.slice(0, SHORT) : got.users).map((u) => { const ago = got.now - u.seen; return (
-          <li key={u.user}><button type="button" onClick={() => void open(u)} className={`grid w-full grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3.5 rounded-2xl py-3 text-left hover:bg-tint/60 sm:px-2 ${short ? "" : WIDE}`}><Avatar photo={photoOf(u)} look={u.look} here={isHere(ago)} className="size-13" />
-            <span className="min-w-0"><b className="block truncate font-semibold">@{u.user}</b><span className="block truncate text-sm text-soft">{u.name || a.noName}{u.mail && <span className={short ? "" : "lg:hidden"}>, {u.mail}</span>}</span></span>
-            {!short && <><span className="hidden truncate text-soft lg:block">{u.mail || a.noMail}</span><span className="hidden tabular-nums lg:block">{u.level}</span><span className="hidden tabular-nums lg:block">{money(u.xp ?? 0)}</span><span className="hidden text-soft lg:block">{written(u.since, locale)}</span></>}
-            <span className="max-w-24 text-right text-sm sm:max-w-none"><span className={`block ${isHere(ago) ? "font-medium text-good" : "text-soft"}`}>{seenText(ago, t)}</span><span className={`block text-soft ${by === "new" ? "" : "max-sm:hidden"} ${short ? "" : "lg:hidden"}`}>{by === "new" ? a.since.replace("{d}", written(u.since, locale)) : a.level.replace("{n}", String(u.level))}</span></span></button></li>); })}</ul>)}
-      {short ? got && typeof got === "object" && got.all > SHORT && <a href="#users" className="btn btn-soft mt-4 w-full">{a.everybody}</a> : got && typeof got === "object" && got.users.length < got.all && <button type="button" onClick={() => void load(ask, got.users.length)} className="btn btn-soft mt-4 w-full">{a.more}</button>}
-      <Sheet open={!!who} onClose={() => setWho(null)} title={a.card} close={t.close}>{who && <><PersonCard person={who.person} ago={who.ago} t={t} /><p className="mt-4 flex items-center gap-2 break-all"><Icon name="envelope" className="size-5 shrink-0 text-blue" />{who.mail || <span className="text-soft">{a.noMail}</span>}</p><p className="mt-2 flex items-center gap-2"><Icon name="calendar-check" className="size-5 shrink-0 text-blue" />{a.since.replace("{d}", written(who.since, locale, true))}</p></>}</Sheet>
-    </section>
-  );
 }
 
 /** At most 1280 points wide, and as good as fits into one piece of news. */

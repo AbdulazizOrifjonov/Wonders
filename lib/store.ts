@@ -6,8 +6,8 @@ import { getCache } from "@vercel/functions";
     3. the memory of this computer, when the site runs at home. */
 export type Store = {
   get<T>(key: string): Promise<T | null>; set(key: string, value: unknown, seconds: number): Promise<void>; drop(key: string): Promise<void>;
-  /** A list with names: one line of it is written without reading the others. `all` gives it whole. */
-  put(list: string, name: string, value: unknown): Promise<void>; all<T>(list: string): Promise<Record<string, T>>;
+  /** A list with names: one line of it is written without reading the others. `all` gives it whole. A line may wait a little for others, unless it is to be written `soon`. */
+  put(list: string, name: string, value: unknown, soon?: boolean): Promise<void>; all<T>(list: string): Promise<Record<string, T>>;
   /** Several at once: one command for a database, whose free share is counted in commands. */
   many<T>(keys: string[]): Promise<(T | null)[]>;
   /** Counts in one step, so that nobody slips through while two ask at once. */
@@ -24,8 +24,8 @@ const lists = (box: Plain): Omit<Store, keyof Plain | "lasting"> => {
   const stored = async <T>(list: string) => (await box.get<Record<string, T>>(list)) ?? {}, all = async <T>(list: string) => ({ ...(await stored<T>(list)), ...(held.get(list)?.rows as Record<string, T>) }); let line: Promise<unknown> = Promise.resolve(); // one after another within this program
   const one = <T>(job: () => Promise<T>): Promise<T> => { const next = line.then(job, job); line = next.catch(() => {}); return next; };
   const held = new Map<string, { rows: Record<string, unknown>; wrote: number }>(), GATHER = 30_000;
-  const add = (list: string, name: string, value: unknown) => one(async () => {
-    const h = held.get(list) ?? held.set(list, { rows: {}, wrote: -Infinity }).get(list)!; h.rows[name] = value; if (Date.now() - h.wrote < GATHER) return;
+  const add = (list: string, name: string, value: unknown, soon = false) => one(async () => {
+    const h = held.get(list) ?? held.set(list, { rows: {}, wrote: -Infinity }).get(list)!; h.rows[name] = value; if (!soon && Date.now() - h.wrote < GATHER) return;
     const x = await stored<unknown>(list), rows = h.rows; for (const k in rows) delete x[k]; await box.set(list, Object.fromEntries(Object.entries({ ...x, ...rows }).slice(-MANY)), LONG); h.rows = {}; h.wrote = Date.now();
   });
   return {
@@ -55,7 +55,7 @@ export function redis(url: string, token: string): Store {
 }
 /** On the day a database is connected it is empty, while the names, the pictures and the progress of everybody, and all that was counted, still lie in the cache. What the database does not know is taken over from there when it is
     asked for, so nobody loses a name, and the owner of the site stays its owner. Only what has to last; the rest begins anew. */
-const LASTS = /^(person|copy|photo|board|users|news|days|fresh|games)/;
+const LASTS = /^(person|copy|photo|board|users|gone|news|days|fresh|games)/;
 export const moved = (to: Store, from: Store): Store => { const before = async <T>(key: string): Promise<T | null> => { const old = LASTS.test(key) ? await from.get<T>(key).catch(() => null) : null; if (old !== null) await to.set(key, old, LONG); return old; }, taken = new Map<string, Promise<void>>(); return ({
   ...to,
   get: async <T>(key: string) => (await to.get<T>(key)) ?? before<T>(key), many: async <T>(keys: string[]) => Promise.all((await to.many<T>(keys)).map((v, i) => v ?? before<T>(keys[i]))),

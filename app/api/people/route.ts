@@ -14,5 +14,6 @@ export async function POST(request: Request) {
   const ask = await request.json().catch(() => null); if (!ask || typeof ask !== "object") return no("name", 400);
   if (ask.v !== ERA) return no("old", 409); // an app that still has the names of before; it gets the new version by itself
   if (!writes(visitor(request)) || !tries(String(ask.user).toLowerCase())) return no("many", 429);
-  try { const mine = await players().claim(ask); return typeof mine === "string" ? no(mine, mine === "taken" ? 409 : 400) : Response.json(mine, LIVE); } catch (e) { console.error(e); return no("store", 503); }
+  // whoever has lost the name hears "taken" with more beside it: an app of before knows only that word, and asks less often then
+  try { const mine = await players().claim(ask); return typeof mine !== "string" ? Response.json(mine, LIVE) : mine === "gone" ? Response.json({ error: "taken", gone: true }, { status: 409, ...LIVE }) : mine.startsWith("born:") ? Response.json({ error: "taken", born: mine.slice(5) }, { status: 409, ...LIVE }) : no(mine, mine === "taken" ? 409 : 400); } catch (e) { console.error(e); return no("store", 503); }
 }
