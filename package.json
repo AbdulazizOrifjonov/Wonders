@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
-    "prebuild": "node scripts/pack.ts un && node scripts/pocket.ts",
+    "prebuild": "node scripts/pack.ts un && node scripts/pocket.ts && node scripts/version.ts",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "typecheck": "tsc --noEmit",

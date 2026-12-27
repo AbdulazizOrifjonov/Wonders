@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
 // Files named *.dev.tsx are pages for making the site, not part of it.
@@ -9,7 +10,10 @@ const LANGS = ["ru", "en", "uz"]; // the last one is for everybody who has not c
 const PICTURES = { headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=31536000" }] };
 /** The apps for Android and Windows: a phone installs the file only when it is told what it is, and an update must be seen at once. */
 const FILES = [["Wonders.apk", "application/vnd.android.package-archive"], ["Wonders-Setup.exe", "application/vnd.microsoft.portable-executable"]].map(([name, type]) => ({ source: `/app/${name}`, headers: [{ key: "Content-Type", value: type }, { key: "Content-Disposition", value: `attachment; filename="${name}"` }, { key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] }));
+/** When this version was made (scripts/version.ts); every page carries it, and lib/useUpdate.ts compares it with the newest one of the site. */
+const BUILT = existsSync("public/version.json") ? String(JSON.parse(readFileSync("public/version.json", "utf8")).at) : "";
 const config: NextConfig = {
+  env: { BUILT },
   // Every page exists ready-made in app/[lang]. The visitor sees no language in the address: their cookie leads them to the right folder.
   rewrites: async () => ({ beforeFiles: [], fallback: [], afterFiles: LANGS.flatMap((lang) => {
     const has = lang === "uz" ? undefined : [{ type: "cookie" as const, key: "lang", value: lang }];

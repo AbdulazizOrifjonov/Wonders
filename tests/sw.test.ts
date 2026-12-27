@@ -5,7 +5,7 @@ import { createContext, runInContext } from "node:vm";
 
 /** public/sw.js on a phone made of a few maps, and a site that can publish a new version, change its language or be out of reach. */
 function phone() {
-  const site = { build: "A".repeat(21), lang: "uz", online: true, whole: [] as string[], asked: [] as string[], /** requests that still work before the connection breaks */ left: Infinity, words: "one", /** where the scripts are: Vercel has a folder more than this computer */ place: "" }, boxes = new Map<string, Map<string, { request: Request; response: Response }>>(), told: unknown[] = [], hears = new Map<string, (e: unknown) => void>();
+  const site = { build: "A".repeat(21), lang: "uz", online: true, whole: [] as string[], asked: [] as string[], /** requests that still work before the connection breaks */ left: Infinity, /** when its version was made */ made: 1, words: "one", /** where the scripts are: Vercel has a folder more than this computer */ place: "" }, boxes = new Map<string, Map<string, { request: Request; response: Response }>>(), told: unknown[] = [], hears = new Map<string, (e: unknown) => void>();
   const full = (x: string | Request) => new URL(typeof x === "string" ? x : x.url, "https://w.app").href, req = (x: string | Request) => (typeof x === "string" ? new Request(full(x)) : x);
   const fetch = async (x: string | Request, o: RequestInit = {}) => {
     const file = new URL(full(x)).pathname;
@@ -18,7 +18,7 @@ function phone() {
     const { pathname: p, searchParams } = new URL(full(x)); site.asked.push(p + (searchParams.has("_rsc") ? " part" : "")); if (o.redirect === "manual") site.whole.push(p); if (!site.online) throw new TypeError("no net");
     if (p === "/word/book") return new Response(`${site.build} word`, { headers: { "x-nextjs-prerender": "1" } });
     if (p === "/none") return new Response("404", { status: 404 });
-    return new Response(searchParams.has("_rsc") ? `{"buildId":"${site.build}","of":"${p}"}` : `<html lang="${site.lang}"><script src="/_next/static/${site.place}chunks/page-${site.build[0]}.js"></script><script>[1,"{\\"b\\":\\"${site.build}\\"}"]</script>${p}`, { headers: { "x-nextjs-prerender": "1" } });
+    return new Response(searchParams.has("_rsc") ? `{"buildId":"${site.build}","of":"${p}"}` : `<html lang="${site.lang}" data-built="${site.made}"><script src="/_next/static/${site.place}chunks/page-${site.build[0]}.js"></script><script>[1,"{\\"b\\":\\"${site.build}\\"}"]</script>${p}`, { headers: { "x-nextjs-prerender": "1" } });
   };
   const box = (name: string) => { const all = boxes.get(name) ?? boxes.set(name, new Map()).get(name)!; const put = async (x: string | Request, response: Response) => void all.set(full(x), { request: req(x), response }); return { put, match: async (x: string | Request) => all.get(full(x))?.response.clone(), delete: async (x: string) => all.delete(full(x)), keys: async () => [...all.values()].map((v) => v.request), addAll: async (list: string[]) => { for (const f of list) await put(f, await fetch(f)); } }; };
   const caches = { open: async (n: string) => box(n), keys: async () => [...boxes.keys()], delete: async (n: string) => boxes.delete(n), has: async (n: string) => boxes.has(n), match: async (x: string) => { for (const n of boxes.keys()) { const r = await box(n).match(x); if (r) return r; } } };
@@ -111,6 +111,16 @@ test("a new version of an app that is kept whole is taken only when all of it is
   p.site.online = true; p.site.left = Infinity; await p.fresh(); assert.equal(p.state()!.state, "ready"); p.site.online = false;
   assert.match(await p.open("/"), /BBB/); assert.match(await p.open("/grammar"), /BBB/); assert.match((await p.file("/_next/static/chunks/page-B.js"))!, /code/);
   const box = p.boxes.get("pocket-1")!; assert.ok(box.has("https://w.app/offline/two-1.bin")); assert.ok(!box.has("https://w.app/offline/one-1.bin"), "the old dictionary is thrown away");
+});
+test("the button in the profile brings the newest version at once, and says so only when it is here", async () => {
+  const p = phone(), press = async (at: number) => { let said = -1; await p.send("message", { data: { renew: at }, ports: [{ postMessage: (x: number) => (said = x) }] }); return said; };
+  await p.start(); await p.fresh(); p.site.build = "B".repeat(21); p.site.made = 2; assert.equal(await press(2), 2); assert.match(await p.open("/profile"), /BBB/);
+  p.site.build = "C".repeat(21); p.site.made = 3; p.site.online = false; assert.equal(await press(3), 2, "no net: still the one before"); assert.match(await p.open("/profile"), /BBB/);
+  p.site.online = true; await p.fresh(); p.site.build = "D".repeat(21); p.site.made = 4; assert.equal(await press(4), 4, "a version waits, but there is a newer one"); assert.match(await p.open("/profile"), /DDD/);
+});
+test("a copy that cannot take up a new version is given up: the pages come from the site, and a new copy is made", async () => {
+  const p = phone(); await p.start(); await p.fresh(); p.site.build = "B".repeat(21); let said = 0; await p.send("message", { data: { leave: true }, ports: [{ postMessage: (x: number) => (said = x) }] });
+  assert.equal(said, 1); assert.match(await p.open("/profile"), /BBB/); await p.fresh(); p.site.online = false; assert.match(await p.open("/grammar"), /BBB/);
 });
 test("what was kept can be thrown away", async () => {
   const p = phone(); await p.start(); await p.keep("all"); await p.keep("off"); assert.equal(p.state()!.state, "off"); const box = p.boxes.get("pocket-1")!; for (const x of ["/offline/one-1.bin", "/emoji/7.webp", "/-/list", "/-/ready", "/-/wish"]) assert.ok(!box.has(`https://w.app${x}`), x);
