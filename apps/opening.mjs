@@ -1,5 +1,5 @@
 // The opening of the site (lib/intro.ts) for the two apps, which show it before there is a page: the same star, the same times.
-import { COLOUR, DISC, FACETS, LETTER, RIM } from "../lib/star.ts";
+import { COLOUR, corners, DISC, FACETS, LETTER, RIM } from "../lib/star.ts";
 
 /** One movement: from, to, how long, after which wait (seconds) and with which curve. */
 const FLY = [0.2, 0.85, 0.25, 1.12], RING = [0.2, 1.3, 0.4, 1], TURN = [0.2, 1.35, 0.4, 1];
@@ -25,12 +25,6 @@ export function android(dp) {
     "values/opening.xml": `${top}<resources><integer name="opening">${TIMES.done * 1000}</integer></resources>\n` };
 }
 
-/** The corners of a path made of straight lines (M, L, l, h, z), as the letter and the rim are. */
-export function corners(d) {
-  const out = []; let x = 0, y = 0;
-  for (const [, c, rest] of d.matchAll(/([MLlhz])([^MLlhz]*)/g)) { const n = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number); if (c === "h") for (const v of n) out.push([(x += v), y]); else for (let i = 0; i < n.length; i += 2) { [x, y] = c === "l" ? [x + n[i], y + n[i + 1]] : [n[i], n[i + 1]]; out.push([x, y]); } }
-  return out;
-}
 /** Windows: the numbers of the star and of its movements for apps/windows/Wonders.cs. */
 export function windows() {
   const f = (n) => `${+Number(n).toFixed(3)}f`, list = (points) => `new PointF[] { ${points.map(([x, y]) => `new PointF(${f(x)}, ${f(y)})`).join(", ")} }`, colour = (c) => `Color.FromArgb(${[1, 3, 5].map((i) => `0x${c.slice(i, i + 2)}`).join(", ")})`, curve = (c) => `new float[] { ${c.map(f).join(", ")} }`;

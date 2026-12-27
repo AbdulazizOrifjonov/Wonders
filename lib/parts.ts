@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { COLOUR, corners, DISC, FACETS, LETTER, RIM } from "./star";
 
 export type V = [number, number, number];
 export const { PI } = Math;
@@ -9,6 +10,9 @@ export const { PI } = Math;
 export const gloss = (color: string, more: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.5, ...more });
 /** Real glass: what stands behind it is bent and tinted, the edges split light into colours. */
 export const glass = (color: string, more: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.03, transmission: 1, ior: 1.52, thickness: 0.55, attenuationColor: color, attenuationDistance: 0.55, dispersion: 3, specularIntensity: 1, ...more });
+/** The enamel of the sign: every spot keeps exactly the colour of the icon, whatever the lamps do; they only add a soft shine. */
+const enamel = new THREE.MeshPhysicalMaterial({ color: "#000", emissive: "#fff", vertexColors: true, roughness: 0.3, specularIntensity: 0.22, envMapIntensity: 0.5, toneMapped: false });
+enamel.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= vColor.rgb;"); };
 export const M = {
   white: gloss("#f4f7ff", { roughness: 0.36, clearcoatRoughness: 0.08 }), ice: gloss("#b1cfff"), sky: gloss("#4b97ff", { roughness: 0.3 }),
   blue: gloss("#0b50dc", { metalness: 0.18, roughness: 0.34 }), deep: gloss("#0630a0", { metalness: 0.22, roughness: 0.34 }), navy: gloss("#071c56", { metalness: 0.2 }),
@@ -41,19 +45,22 @@ export const poly = (points: [number, number][]) => new THREE.Shape(points.map((
 export const all = (...parts: THREE.Object3D[]) => new THREE.Group().add(...parts);
 export const many = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
 export const spike = (tips: number, outer: number, inner: number) => poly(many(tips * 2, (i) => { const r = i % 2 ? inner : outer, a = (i * PI) / tips; return [Math.sin(a) * r, Math.cos(a) * r]; }));
-/** A star cut like a gem: a ridge runs to every tip, and the two sides of a ridge take turns, so they can have two colours. */
-export function facets(tips: number, outer: number, inner: number, high: number, z = 0): [THREE.BufferGeometry, THREE.BufferGeometry] {
-  const sides: [number[], number[]] = [[], []], spot = (a: number, r: number, h: number, s: number): V => [Math.sin(a) * r, Math.cos(a) * r, s * h];
-  for (const s of [1, -1]) for (let i = 0; i < tips; i++) {
-    const a = (i * PI * 2) / tips, half = PI / tips, top: V = [0, 0, s * (z + high)], tip = spot(a, outer, z, s), before = spot(a - half, inner, z, s), after = spot(a + half, inner, z, s);
-    sides[0].push(...top, ...(s > 0 ? [...tip, ...before] : [...before, ...tip])); sides[1].push(...top, ...(s > 0 ? [...after, ...tip] : [...tip, ...after]));
-  }
-  return sides.map((spots) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3)); g.computeVertexNormals(); return g; }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+/** The sign of Wonders as an object, from the very numbers and colours of the icon (lib/star.ts); it reads the same from behind. `r` is its radius from the middle to a tip. */
+export function sign(r: number, p?: V, turn?: V) {
+  const flat = (points: [number, number][]) => poly(points.map(([x, y]) => [x - 24, 24 - y])), line = 0.45, front = 1.5, high = 3.2;
+  // The sides of a piece are a little darker than its face, as in daylight.
+  const paint = (g: THREE.BufferGeometry, face: string, side = face) => {
+    const one = g.index ? g.toNonIndexed() : g, n = one.attributes.normal, a = new THREE.Color(face), b = new THREE.Color(side), c = new THREE.Color(), tint: number[] = [];
+    for (let i = 0; i < n.count; i++) { const to = Math.abs(n.getZ(i)); c.copy(to > 0.99 ? a : b).multiplyScalar(to > 0.5 ? 1 : 0.74); tint.push(c.r, c.g, c.b); }
+    one.deleteAttribute("uv"); one.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3)); return one;
+  };
+  const rim = new THREE.ExtrudeGeometry(flat(corners(RIM)), { depth: 2 * (front - line), bevelSize: 2 * line, bevelOffset: -line, bevelThickness: line, bevelSegments: 1 }).translate(0, 0, line - front);
+  const cut = FACETS.map(({ points, fill }) => { const g = new THREE.BufferGeometry().setFromPoints(points.map(([x, y], i) => new THREE.Vector3(x - 24, 24 - y, i ? front : front + high - 0.2))), n = (points[1][0] - 24) * (24 - points[2][1]) - (points[2][0] - 24) * (24 - points[1][1]) < 0; if (n) g.setIndex([0, 2, 1]); const one = g.index ? g.toNonIndexed() : g; one.computeVertexNormals(); const c = new THREE.Color(fill); one.setAttribute("color", new THREE.Float32BufferAttribute([0, 1, 2].flatMap(() => [c.r, c.g, c.b]), 3)); return one; });
+  const wide = DISC.line / 2, disc = new THREE.CylinderGeometry(DISC.r, DISC.r, high, 72).rotateX(PI / 2).translate(0, 0, front + high / 2), ring = new THREE.LatheGeometry([[DISC.r + wide, 0], [DISC.r + wide, high + 0.1], [DISC.r + wide * 0.6, high + 0.5], [DISC.r - wide * 0.6, high + 0.5], [DISC.r - wide, high + 0.1], [DISC.r - wide, high - 0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 72).rotateX(PI / 2).translate(0, 0, front);
+  const letter = new THREE.ExtrudeGeometry(flat(corners(LETTER)), { depth: 0.8, bevelSize: 0.2, bevelOffset: -0.2, bevelThickness: 0.2, bevelSegments: 1 }).translate(0, 0, front + high);
+  const face = mergeGeometries([...cut, paint(disc, COLOUR.disc), paint(ring, COLOUR.ring), paint(letter, COLOUR.letter)]);
+  return mesh(mergeGeometries([paint(rim, COLOUR.rim, COLOUR.edge), face, face.clone().rotateY(PI)]).scale(r / 23.2, r / 23.2, r / 23.2), enamel, p, turn);
 }
-/** The letter of Wonders; it reads the same from behind. */
-export const letterW = (s = 1) => poly(([[-0.5, 0.3], [-0.31, 0.3], [-0.215, -0.045], [-0.085, 0.25], [0.085, 0.25], [0.215, -0.045], [0.31, 0.3], [0.5, 0.3], [0.31, -0.32], [0.145, -0.32], [0, 0.005], [-0.145, -0.32], [-0.31, -0.32]] as [number, number][]).map(([x, y]) => [x * s, y * s]));
-/** The mark of Wonders on other objects: the same star, small. */
-export const badge = (r: number, p: V, turn: V = [0, 0, 0], light: THREE.Material = M.sky, dark: THREE.Material = M.blue) => { const [a, b] = facets(8, r, r * 0.76, r * 0.3, r * 0.12); return at(all(cut(spike(8, r * 1.04, r * 0.8), r * 0.12, M.metal, undefined, undefined, r * 0.05), mesh(a, light), mesh(b, dark)), p, turn); };
 export const arch = (w: number, h: number) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(-w / 2, h - w * 0.6); s.quadraticCurveTo(-w / 2, h - w * 0.15, 0, h); s.quadraticCurveTo(w / 2, h - w * 0.15, w / 2, h - w * 0.6); s.lineTo(w / 2, 0); s.closePath(); return s; };
 /** A surface from two directions, each 0 to 1. `closed` joins the first direction into a ring. */
 export function skin(across: number, down: number, spot: (u: number, v: number) => V, closed = true): THREE.BufferGeometry {

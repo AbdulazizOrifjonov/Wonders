@@ -24,6 +24,10 @@ test("nothing makes a press of the menu wait", () => {
   for (const [file, text] of read("components")) assert.doesNotMatch(text, /\bnow = Date\.now\(\)/, `${file}: the page was made on another day, so React would draw all of it anew; lib/useNow.ts knows how`);
 });
 
+test("the slider shows one object at a time: the old one is gone before the new one comes", () => {
+  const stage = readFileSync("lib/stage.ts", "utf8"), near = /const near = (.+?); holder\.visible = near > 0;/.exec(stage)![1], seen = (d: number) => new Function("away", `return ${near}`)(Math.min(1, Math.abs(d))) > 0;
+  assert.match(stage, /big \* near \* \(2 - near\)/); for (let at = 0; at <= 3; at += 0.05) assert.ok([0, 1, 2, 3].filter((i) => seen(i - at)).length <= 1, String(at)); for (const i of [0, 1, 2]) assert.ok(seen(i - i)); assert.ok(!seen(1) && !seen(-1));
+});
 test("the still picture gives way only to a 3D scene that is really on the screen", () => {
   const stage = readFileSync("lib/stage.ts", "utf8"), told = stage.indexOf('say("ready")');
   assert.equal(stage.split('say("ready")').length, 2); // said in one place only

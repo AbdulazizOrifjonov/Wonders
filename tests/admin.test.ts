@@ -125,6 +125,10 @@ test("the panel speaks three languages, and no page of others carries its words 
   for (const l of ["uz", "ru", "en"] as const) for (const [k, v] of Object.entries(adminText(l))) assert.ok(v && !/[—–]/.test(v), `${l} ${k}`);
   for (const f of ["lib/boss.ts", "lib/owner.ts", "lib/admin.ts", "app/api/admin/route.ts", "components/Admin.tsx", "components/Desk.tsx"]) assert.ok(!/ADMIN_PASSWORD\s*(\?\?|\|\||=[^=])/.test(readFileSync(f, "utf8")), `${f} has no password of its own`);
 });
+test("the three lines open and shut the menu of the panel on a phone and on a computer, which remembers it", () => {
+  const desk = readFileSync("components/Desk.tsx", "utf8"), button = desk.split("<button").find((x) => x.includes('name="list"'))!; assert.ok(button); assert.doesNotMatch(button, /lg:hidden/); assert.match(button, /onClick=\{turn\}/); assert.match(desk, /putShut\(!shut\); else \{ drawer\.current\?\.showModal\(\)/); assert.match(desk, /inert=\{shut\}/); assert.match(desk, /drawer\.current\?\.close\(\)\}[^>]*>\s*<Icon name="x"/);
+  assert.match(readFileSync("app/globals.css", "utf8"), /body:has\(\.desk\[data-shut\]\) main \{ padding-left: 0; \}/);
+});
 test("a date is written in the reader's language, also where the browser knows no Uzbek months", async () => {
   const { written } = await import("../lib/day.ts"), at = new Date(2026, 11, 26, 12).getTime();
   assert.equal(written(at, "uz", true), "26-dekabr, 2026"); assert.equal(written(at, "uz"), "26-dekabr"); assert.equal(written(at, "ru", true), "26 декабря 2026"); assert.equal(written(at, "en", true), "26 December 2026"); assert.equal(written(new Date(2026, 0, 1, 12).getTime(), "ru"), "1 января");

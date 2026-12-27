@@ -60,7 +60,7 @@ async function file(e, path) {
   const box = await files(), own = await box.match(path), v = new URL(e.request.url).search; if (own && (!v || own.headers.get("X-V") === v)) return plain(own);
   const [, kind, name] = PICTURE.exec(path) ?? [];
   try {
-    const got = await fetch(e.request); if (got.status === 200 && (kind || path.startsWith("/_next/static/"))) e.waitUntil(box.put(path, drawn(got.clone(), v)).catch(() => {}));
+    const got = await fetch(e.request); if (got.status === 200 && (kind || path === "/icons.svg" || path.startsWith("/_next/static/"))) e.waitUntil(box.put(path, drawn(got.clone(), v)).catch(() => {}));
     return plain(got);
   } catch (lost) { if (own) return plain(own); if (kind) for (const size of ["", "160/", "640/", "960/"]) { const other = await box.match(`/${kind}/${size}${name}`); if (other) return other; } throw lost; }
 }
@@ -135,7 +135,9 @@ async function load(path, size) {
   for (let i = 0; ; i++) try { const r = await fetch(path, { cache: "no-store", signal: AbortSignal.any?.([halt.signal, AbortSignal.timeout(60_000 + Math.round((size || 0) / 10))]) ?? halt.signal }); if (r.status !== 200) throw new Error(`${path} ${r.status}`); const body = await r.arrayBuffer(); if (size && body.byteLength !== size) throw new Error(`${path} is cut`); return [body, r.headers.get("Content-Type") ?? ""]; }
   catch (e) { if (i >= 3 || halt.signal.aborted || e.name === "QuotaExceededError") throw e; await rests(1500 * 2 ** i); }
 }
-const put = (box, path, body, type, list) => box.put(path, new Response(body, { headers: { "Content-Type": type, ...(list?.shot && path.startsWith("/3d/") && { "X-V": list.shot }) } })), take = async (box, path, size, list) => put(box, path, ...(await load(path, size)), list);
+/** The version a page asks for behind the address: the pictures share one, the sheet of icons is known by what is in it (next.config.ts). */
+const mark = (path, list) => (path.startsWith("/3d/") ? list?.shot : path === "/icons.svg" ? list?.files?.filter(([f]) => f === path).map(([, , hash]) => `?v=${hash.slice(0, 8)}`)[0] : "");
+const put = (box, path, body, type, list) => box.put(path, new Response(body, { headers: { "Content-Type": type, ...(mark(path, list) && { "X-V": mark(path, list) }) } })), take = async (box, path, size, list) => put(box, path, ...(await load(path, size)), list);
 const TYPE = { webp: "image/webp", avif: "image/avif", png: "image/png", svg: "image/svg+xml", js: "text/javascript" };
 const WAY = 3; // raised when this file has gathered something wrong: every device then looks through its copy once more and brings what is missing
 let work, told, halt = new AbortController(); const LONG = 200_000; // one download at a time, and how far it is; a browser stops a worker that is busy for more than five minutes

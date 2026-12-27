@@ -23,18 +23,23 @@ export type Part = (typeof PARTS)[number]["id"];
 const hear = (go: () => void) => { addEventListener("hashchange", go); return () => removeEventListener("hashchange", go); };
 /** The open part of the panel stands in the address (/admin#users), so the back button of a phone goes from part to part. */
 export function usePart(): Part { const hash = useSyncExternalStore(hear, () => location.hash.slice(1), () => ""); return PARTS.find((p) => p.id === hash)?.id ?? "stats"; }
+/** Whether the menu beside the panel is put away on a computer: this device remembers it. */
+const SHUT = "wonders.desk", hearShut = (go: () => void) => { addEventListener(SHUT, go); return () => removeEventListener(SHUT, go); };
+const useShut = () => useSyncExternalStore(hearShut, () => { try { return localStorage.getItem(SHUT) === "1"; } catch { return false; } }, () => false);
+const putShut = (shut: boolean) => { try { if (shut) localStorage.setItem(SHUT, "1"); else localStorage.removeItem(SHUT); } catch { /* it stays open then */ } dispatchEvent(new Event(SHUT)); };
 const nameOf = (a: AdminText, id: Part) => ({ stats: a.stats, users: a.users, news: a.newsTab, base: a.base })[id];
 
-/** The frame of the panel: its menu stands beside it on a computer, in the place of the site's own one (.desk in globals.css), and slides in from the side on a phone. */
+/** The frame of the panel: its menu stands beside it on a computer, in the place of the site's own one (.desk in globals.css), and slides in from the side on a phone. The three lines open and shut it on both. */
 export function Desk({ a, t, part, all, onFresh, children }: { a: AdminText; t: Ui; part: Part; all: Look | null; onFresh: () => Promise<void>; children: React.ReactNode }) {
-  const drawer = useRef<HTMLDialogElement>(null), first = useRef(true), [busy, setBusy] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null), first = useRef(true), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), shut = useShut();
+  const turn = () => { if (matchMedia("(width >= 64rem)").matches) putShut(!shut); else { drawer.current?.showModal(); setOpen(true); } };
   useEffect(() => { drawer.current?.close(); if (first.current) first.current = false; else scrollTo(0, 0); }, [part]);
   return (
-    <div className="desk">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col overflow-y-auto border-r border-line bg-card p-4 lg:flex"><Menu a={a} part={part} all={all} /></aside>
-      <dialog ref={drawer} aria-label={a.menu} onClick={(e) => { if (e.target === e.currentTarget || (e.target as Element).closest("a")) drawer.current?.close(); }} className="drawer m-0 h-dvh max-h-none w-[min(19rem,86vw)] max-w-none bg-card p-0 text-ink"><div className="flex min-h-full flex-col p-5 pt-[calc(1.25rem+var(--up))] pb-[calc(1.25rem+var(--down))]"><Menu a={a} part={part} all={all} /></div></dialog>
+    <div className="desk" data-shut={shut || undefined}>
+      <aside id="desk-menu" inert={shut} className={`fixed inset-y-0 left-0 z-30 hidden w-68 flex-col overflow-y-auto border-r border-line bg-card p-4 transition-[transform,visibility] duration-300 ease-out motion-reduce:transition-none lg:flex ${shut ? "invisible -translate-x-full" : ""}`}><Menu a={a} part={part} all={all} /></aside>
+      <dialog ref={drawer} aria-label={a.menu} onClose={() => setOpen(false)} onClick={(e) => { if (e.target === e.currentTarget || (e.target as Element).closest("a")) drawer.current?.close(); }} className="drawer m-0 h-dvh max-h-none w-[min(19rem,86vw)] max-w-none bg-card p-0 text-ink"><div className="relative flex min-h-full flex-col p-5 pt-[calc(1.25rem+var(--up))] pb-[calc(1.25rem+var(--down))]"><button type="button" aria-label={t.close} onClick={() => drawer.current?.close()} className="round absolute top-[calc(1.25rem+var(--up))] right-4"><Icon name="x" className="size-5" /></button><Menu a={a} part={part} all={all} /></div></dialog>
       <header className="sticky top-0 z-20 -mx-[max(1rem,var(--side))] flex items-center gap-3 border-b border-line bg-card px-[max(1rem,var(--side))] pt-[calc(.6rem+var(--up))] pb-2.5 sm:-mx-[max(2rem,var(--side))] sm:px-[max(2rem,var(--side))] lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-8 lg:pb-0">
-        <button type="button" aria-label={a.menu} onClick={() => drawer.current?.showModal()} className="round lg:hidden"><Icon name="list" /></button>
+        <button type="button" aria-label={a.menu} title={a.menu} aria-expanded={open || undefined} onClick={turn} className="round lg:bg-card"><Icon name="list" /></button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold lg:text-3xl">{nameOf(a, part)}</h1>
         {all && part !== "stats" && <p className="hidden items-center gap-2 text-sm font-medium text-soft sm:flex"><Pulse on={all.online > 0} />{a.onlineN.replace("{n}", money(all.online))}</p>}
         <button type="button" onClick={async () => { setBusy(true); await onFresh(); setBusy(false); }} aria-busy={busy} aria-label={a.again} title={a.again} className="round lg:bg-card"><Icon name="arrows-clockwise" className={`size-5 ${busy ? "animate-spin motion-reduce:animate-none" : ""}`} /></button>

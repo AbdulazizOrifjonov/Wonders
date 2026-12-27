@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { android, corners, TIMES, windows } from "../apps/opening.mjs";
+import { android, TIMES, windows } from "../apps/opening.mjs";
 import { INTRO } from "../lib/intro.ts";
 import { NEWEST, newApp, oldApp } from "../lib/phone.ts";
-import { FACETS, LETTER, RIM } from "../lib/star.ts";
+import { corners, FACETS, LETTER, RIM } from "../lib/star.ts";
 
 function page(agent: string, path = "/", kept: Record<string, string> = {}) {
   const e = { hidden: true, innerHTML: "", textContent: "", onclick: null as null | (() => void), addEventListener() {} }; let ended = 0;
@@ -24,6 +24,10 @@ test("the apps draw the star of the site", () => {
   for (const f of FACETS) assert.ok(star.includes(f.d) && star.includes(f.fill)); assert.deepEqual([...move.matchAll(/<target android:name="(\w+)"/g)].map((m) => m[1]).sort(), names.sort(), "every part moves, and nothing else is named");
   for (const [, long, wait] of move.matchAll(/duration="(\d+)" android:startOffset="(\d+)"/g)) assert.ok(+long + +wait <= TIMES.done * 1000, "the page waits until every part stands");
   assert.equal(windows().match(/new PointF\[\]/g)?.length, 18);
+});
+test("the 3D sign is built from the numbers and colours of the icon, and no object carries another star of its own", () => {
+  const parts = readFileSync("lib/parts.ts", "utf8"), models = readFileSync("lib/models.ts", "utf8"); assert.match(parts, /import \{ COLOUR, corners, DISC, FACETS, LETTER, RIM \} from "\.\/star"/); assert.match(parts, /toneMapped: false/);
+  assert.match(models, /star: \(\) => all\(sign\(/); assert.doesNotMatch(parts + models, /badge|letterW/); assert.equal(models.split("sign(").length - 1, 6);
 });
 test("no app shows a turning wheel under its star", () => {
   assert.ok(!readFileSync("apps/android/src/uz/wonders/app/MainActivity.java", "utf8").includes("ProgressBar")); const version = (file: string, r: RegExp) => r.exec(readFileSync(file, "utf8"))?.[1];

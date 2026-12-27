@@ -39,6 +39,9 @@ test("the level is the highest one that is held, a slip costs nothing and guessi
   const r = draw([], seeded(7)); assert.deepEqual(scoreOf({ ...r, answers: r.list.map((p) => right(taskOf(p))) }), { level: "C2", right: 30, by: [5, 5, 5, 5, 5, 5] }); assert.equal(scoreOf(r).right, 0);
   let high = 0; const luck = seeded(3); for (let n = 0; n < 2000; n++) { const s = score(Array.from({ length: 30 }, () => luck() < 0.25)).level; if (!["zero", "A1"].includes(s)) high++; } assert.ok(high < 60, `${high} of 2000 who only guess get A2 or more`);
 });
+test("the two buttons of the test stand at the very bottom of a phone, five points above the menu", () => {
+  const view = readFileSync("components/LevelTest.tsx", "utf8"), css = readFileSync("app/globals.css", "utf8"); assert.match(view, /fixed inset-x-\[[^\]]+\] bottom-\[calc\(var\(--bar\)\+5px\)\]/); assert.match(css, /--bar: calc\(2\.625rem \+ 17\.5px \+ var\(--down\)\)/); assert.match(view, /<form lang="en" className="pb-24 lg:pb-0"/, "the last answer is not covered");
+});
 test("the result is kept with the progress, and of two devices the later one counts", () => {
   const one = { level: "B1" as const, right: 14, at: 100 }, two = { level: "B2" as const, right: 19, at: 200 };
   assert.deepEqual(parse(JSON.stringify({ ...empty, test: one })).test, one); for (const bad of [{ level: "D1", right: 3, at: 1 }, { level: "A1", right: "x", at: 1 }, 5, null]) assert.equal(parse(JSON.stringify({ ...empty, test: bad })).test, null);
