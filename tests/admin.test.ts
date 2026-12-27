@@ -5,7 +5,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { boss, fair, givePass, goodPass, goodTicket, GUESSES, TRIES } from "../lib/boss.ts";
 import { DOOR } from "../lib/door.ts";
-import { HERE, live } from "../lib/live.ts";
+import { dayOf, HERE, live } from "../lib/live.ts";
 import { cleanLink, MOST, news } from "../lib/news.ts";
 import { BOSS, OWNED, ownersName, signedPart, ticketIn, TITLE } from "../lib/owner.ts";
 import { players } from "../lib/players.ts";
@@ -105,6 +105,10 @@ test("thirty days in one answer: devices, new ones, usernames and games of each,
   const n = await l.numbers([{ since: time.now, level: 1 }, { since: time.now - 20 * 86_400_000, level: 7 }, { since: 1 }], 30), of = (i: number) => { const { day, ...rest } = n.days[i]; return rest; }; assert.equal(n.days.length, 30); assert.deepEqual(of(9), { n: 1, fresh: 1, joined: 1, games: 1 }); assert.deepEqual(of(29), { n: 2, fresh: 1, joined: 1, games: 3 }); assert.deepEqual(of(10), { n: 0, fresh: 0, joined: 0, games: 0 });
   assert.deepEqual([n.titles, n.fresh, n.joined, n.games, n.gamesAll], [[2, 0, 1, 0, 0, 0], 1, 1, 3, 4]); assert.deepEqual(average(n.days, 7), { now: 0.3, before: 0 }); assert.equal(average(n.days, 14).before, null, "days before the counting began are compared with nothing"); assert.deepEqual(average([], 7), { now: 0, before: null });
   assert.deepEqual([ticks(0), ticks(1), ticks(4), ticks(7), ticks(41), ticks(1240)], [[0, 1], [0, 1], [0, 1, 2, 3, 4], [0, 2, 4, 6, 8], [0, 10, 20, 30, 40, 50], [0, 500, 1000, 1500]]);
+});
+test("today is one number in the panel and in the chart, and a longer time never shows fewer devices, also where stamps got lost", async () => {
+  const { box, clock, time } = world(), l = live(box, clock); await l.sign("1".padStart(16, "0"), true, true); await box.bump(`days:${dayOf(time.now)}`, 4, 86_400); const n = await l.numbers([], 30);
+  assert.deepEqual([n.today, n.days[29].n, n.week, n.month, n.all], [5, 5, 5, 5, 5]);
 });
 test("a database is asked sparingly: signs of life go out together, and thirty days are one question", async () => {
   const asked: string[][] = [], real = globalThis.fetch, set = new Map<string, number>(); globalThis.fetch = (async (_: unknown, init: RequestInit) => { const c = JSON.parse(String(init.body)).map(String) as string[]; asked.push(c); if (c[0] === "ZADD") for (let i = 3; i < c.length; i += 2) set.set(c[i + 1], Math.max(+c[i], set.get(c[i + 1]) ?? 0)); return Response.json({ result: c[0] === "MGET" ? c.slice(1).map(() => null) : c[0] === "ZCOUNT" ? [...set.values()].filter((x) => x >= +c[2]).length : c[0] === "INCRBY" ? 2 : null }); }) as typeof fetch;

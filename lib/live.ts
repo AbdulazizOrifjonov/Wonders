@@ -27,7 +27,8 @@ export function live(box: Store = store(), clock: () => number = Date.now) {
       const [online, today, week, month, known] = await Promise.all([now - HERE, midnight, now - 7 * DAY, now - 30 * DAY, 0].map((at) => box.since(DEVICES, at)));
       const [ever, gamesAll, ...rows] = (await box.many<number>([`${FRESH}:${ALL}`, `${GAMES}:${ALL}`, ...[DAYS, FRESH, GAMES].flatMap((x) => names.map((d) => `${x}:${d}`))])).map((n) => n ?? 0);
       const days = names.map((day, i): Day => ({ day, n: i === span - 1 ? Math.max(rows[i], today) : rows[i], fresh: rows[span + i], joined: joined[day] ?? 0, games: rows[2 * span + i] })), last = days[span - 1];
-      return { now, online, today, week, month, all: Math.max(known, ever), fresh: last.fresh, users: users.length, joined: last.joined, games: last.games, gamesAll, days, titles, lasting: box.lasting };
+      const most = Math.max(last.n, online), inWeek = Math.max(week, most), inMonth = Math.max(month, inWeek); // without a database some stamps get lost: a longer time never shows fewer devices than a shorter one, and today is the same number here and in the chart
+      return { now, online, today: most, week: inWeek, month: inMonth, all: Math.max(known, ever, inMonth), fresh: last.fresh, users: users.length, joined: last.joined, games: last.games, gamesAll, days, titles, lasting: box.lasting };
     },
   };
 }
