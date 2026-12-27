@@ -100,7 +100,17 @@ async function slim(was = {}) {
   for (const r of await box.keys()) { const path = pathOf(r); if (path.startsWith("/-/") ? /^\/-\/(wish|ready|list)$/.test(path) : !good.has(path) && !(CORE.test(path) && (path in was || !Object.keys(was).length))) await box.delete(r); }
 }
 
-let busy;
+/** The moment at which a version was made: app/[lang]/layout.tsx writes it into every page. */
+const made = async (name) => Number(/<html[^>]* data-built="(\d+)"/.exec((await (await (await caches.open(name)).match("/"))?.text()) ?? "")?.[1]) || 0;
+/** The button in the profile was pressed (lib/useUpdate.ts): the version of the moment `at`, without a rest. Tells of which moment the version is that the next opening shows. */
+async function atOnce(at) {
+  const next = async () => { const n = await read("next"); return n ? made(n) : 0; };
+  for (let i = 0; i < 2 && (await next()) < at; i++) await Promise.race([fresh(0), new Promise((r) => (ready = r))]);
+  const now = await read("now"); return (await next()) || (now ? made(now) : 0);
+}
+/** The copy cannot take up a new version, on a full phone for example: it is given up, and the pages come from the site until there is a new one. */
+async function leave() { for (const n of ["now", "next", "last"]) await drop(n); for (const k of await caches.keys()) if (k.startsWith(KEEP + " ")) await caches.delete(k); return 1; }
+let busy, ready;
 const fresh = (rest = REST) => (busy ??= renew(rest).finally(() => { busy = undefined; }));
 async function renew(rest) {
   try {
@@ -113,7 +123,7 @@ async function renew(rest) {
       if (!(await pages(name, MAIN, home))) return void (await caches.delete(name)); if (now) await scripts(name); // with these its main sections work
       await write(now ? "next" : "now", name); const last = await read("last"); for (const k of await caches.keys()) if (k.startsWith(KEEP + " ") && k !== name && k !== now && k !== last) await caches.delete(k);
     }
-    if (other) await say("new"); // components/Fresh.tsx
+    if (other) await say("new"); ready?.(); // components/Fresh.tsx
     if (other && unseen) for (const r of await (await caches.open(now)).keys()) if (new URL(r.url).searchParams.has("_rsc")) await net(r).then((got) => keepPart(name, r, got)).catch(() => {});
     if (!small && (await core(name)) && (await read("now")) === name) { const last = await read("last"); if (last) { await drop("last"); await caches.delete(last); } }
   } catch { /* no net: next time */ }
@@ -157,6 +167,7 @@ self.addEventListener("install", (e) => e.waitUntil(kept().then((c) => c.addAll(
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith("wonders") && !k.startsWith(KEEP)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("message", (e) => {
   if (e.data === "fresh") e.waitUntil(fresh().then(wish).then((w) => w && gather()));
+  const tell = (x) => e.ports?.[0]?.postMessage(x); if (e.data?.renew) e.waitUntil(atOnce(e.data.renew).then(tell, () => tell(0))); else if (e.data?.leave) e.waitUntil(leave().then(tell, () => tell(0)));
   const keep = e.data?.keep; // "all", "camera": bring it; "on": go on, the page is still open; "off": throw it away
   if (keep === "off") { halt.abort(); e.waitUntil(Promise.resolve(work).then(() => { halt = new AbortController(); return slim(); }).then(gather)); }
   else if (keep === "on") e.waitUntil(gather());

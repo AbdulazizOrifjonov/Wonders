@@ -21,6 +21,7 @@ import { PocketStuck } from "./Pocket";
 import { day } from "./Premium";
 import { Ring } from "./Ring";
 import { Sheet } from "./Sheet";
+import { UpdateCard, UpdateRow } from "./Update";
 import { UserName } from "./UserName";
 
 const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
@@ -47,7 +48,8 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
   const shut = () => { setEdit(false); follow(true); }; // others see the new name at once
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
-  const rows: [string, string, string, string?][] = [["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]], ["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/news", "megaphone", t.news], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  const rows: [string, string, string, string?][] = [["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]]], after: typeof rows = [["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/news", "megaphone", t.news], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  const row = ([href, icon, name, value]: (typeof rows)[number]) => <li key={name}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>;
   return (
     <div className="mx-auto max-w-3xl">
       <header className={`text-center ${has(p.premium, now) ? "pt-11 sm:pt-8" : ""}`}>
@@ -65,6 +67,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
       </header>
 
       {boss && <Link href="/admin" className="tile tap rise mt-7 flex items-center gap-4 p-4 pr-5"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="shield-check" className="size-8 text-blue" /></span><b className="flex-1 text-xl font-semibold">Admin panel</b><Icon name="caret-right" className="size-5 text-soft" /></Link>}
+      <UpdateCard t={t} locale={locale} />
       <PocketStuck t={t} />
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 
@@ -97,7 +100,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
       </section>
 
       <Link href="/tutor" className="tile tap mt-4 flex items-center gap-4 overflow-hidden p-4 pr-5"><BotArt className="-my-2 size-20 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t.tutor}</b><span className="text-soft">{t.tutorAsk}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
-      <ul className="later mt-3 space-y-3">{rows.map(([href, icon, name, value]) => <li key={name}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}</ul>
+      <ul className="later mt-3 space-y-3">{rows.map(row)}<UpdateRow t={t} locale={locale} />{after.map(row)}</ul>
 
       <Sheet open={edit} onClose={shut} title={t.editLook} close={t.close} full>
         <PhotoPick t={t} />

@@ -19,4 +19,5 @@ data/logos
 /data/ovoz/
 /data/android
 /public/offline
+/public/version.json
 /data/admin.json
