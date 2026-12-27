@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { username } from "./arena.ts";
-import { boss } from "./boss.ts";
+import { boss, fair } from "./boss.ts";
 import { isLook, LEARNER, type Look } from "./looks.ts";
 import { BOSS } from "./owner.ts";
 import { BADGES, MAX_NAME } from "./progress.ts";
@@ -54,7 +54,7 @@ export function players(given?: Store, clock: () => number = Date.now) {
   const at = (user: string) => `person${ERA}:${user}`, inbox = (user: string) => `calls${ERA}:${user}`, picture = (user: string) => `photo${ERA}:${user}`, copy = (user: string) => `copy${ERA}:${user}`;
   const read = (user: string) => box.get<Kept>(at(user)), write = async (k: Kept) => { await box.set(at(k.user), k, KEEP); const row: Row = { name: k.card.name, look: k.card.look, photo: k.photo, level: k.card.level, seen: k.seen, since: k.since, xp: k.card.xp, games: k.card.games, ...(k.mail && { mail: k.mail }) }; await box.put(USERS, k.user, row); };
   /** The owner of a name, or null. */
-  const own = async (user: unknown, sent: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(sent)) return null; let key: string = sent; if (name === BOSS) { const b = await boss(box, sent, clock); if (typeof b === "object") key = b.key; else if (b !== "none") return null; } const k = await read(name); if (!k || !same(key, k.trace)) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 60_000, beat: k.seen }); return k; };
+  const own = async (user: unknown, sent: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(sent)) return null; let key: string = sent, guard = false; if (name === BOSS) { const b = await boss(box, sent, clock); if (typeof b === "object") key = b.key; else if (b !== "none") return null; else guard = true; } const k = await read(name), right = !!k && same(key, k.trace); if (!k || (guard && !(await fair(box, sent, right, clock))) || !right) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 60_000, beat: k.seen }); return k; };
   /** The name alone, for the many small questions of a battle. */
   const who = async (user: unknown, key: unknown): Promise<string | null> => { const name = username(user), k = name && name !== BOSS && near.get(name); return k && k.until > clock() && goodKey(key) && same(key, k.trace) ? name : ((await own(user, key))?.user ?? null); };
   /** Puts somebody at their place in the ranking. Two who arrive in the same moment may push one another out; the next battle of either brings them back. */
@@ -65,12 +65,14 @@ export function players(given?: Store, clock: () => number = Date.now) {
   };
   return {
     own, who,
+    /** What a pass of the admin panel hangs on (lib/boss.ts): it goes with the password of the owner's account. */
+    trace: async (user: string): Promise<string | null> => (await read(user))?.trace ?? null,
     /** Takes a name, brings the owner's card, picture and copy up to date, or lets the owner in on another device (`login`): then the copy of everything learned comes back.
         `last` is the key before a new password or name. A former name of the same owner becomes free, unless the owner only goes over to another name that is theirs too. */
     async claim(ask: { user: unknown; key: unknown; card: unknown; photo?: unknown; before?: unknown; last?: unknown; login?: unknown; copy?: unknown; mail?: unknown }): Promise<(Person & { copy?: string; mail?: string }) | "name" | "taken" | "many"> {
       const user = username(ask.user), sentKey = ask.key; if (!user || !goodKey(sentKey)) return "name"; let key: string = sentKey;
       const b = user === BOSS ? await boss(box, key, clock) : "none"; if (b === "many") return b; if (b === "no") return "taken"; if (typeof b === "object") key = b.key;
-      const was = await read(user), last = goodKey(ask.last) ? ask.last : key, his = !!was && (same(key, was.trace) || same(last, was.trace)); if (was && !his && b === "none") return "taken"; const old = his ? was : null; // the owner of the site gets the name back from whoever had it, but nothing of theirs
+      const was = await read(user), last = goodKey(ask.last) ? ask.last : key, his = !!was && (same(key, was.trace) || same(last, was.trace)); if (was && user === BOSS && b === "none" && !(await fair(box, key + last, his, clock))) return his ? "many" : "taken"; if (was && !his && b === "none") return "taken"; const old = his ? was : null; // the owner of the site gets the name back from whoever had it, but nothing of theirs
       if (was && !his) { await box.drop(picture(user)); await box.drop(copy(user)); }
       const now = clock(), before = username(ask.before), card = cleanCard(ask.card), back = old && ask.login === true ? await box.get<string>(copy(user)) : null; // the device puts it together with its own and sends the whole again
       const sent = back ? undefined : ask.photo, photo = sent === undefined ? undefined : cleanPhoto(sent), keep = !back && typeof ask.copy === "string" && ask.copy.length <= COPY && card.xp >= (old?.kept ?? 0) * 0.8 ? ask.copy : undefined; // a forgotten word takes some points away; a device with far less does not cover the copy

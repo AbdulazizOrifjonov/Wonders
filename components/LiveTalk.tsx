@@ -118,7 +118,7 @@ export function LiveTalk({ t, locale, lang, setLang, ask, cancel, onClose }: { t
           <button type="button" aria-label={t.liveEnd} title={t.liveEnd} onClick={onClose} className="round size-14 bg-[#d6294a] text-white"><Icon name="phone-disconnect" className="size-6" /></button>
         </footer>
       </div>
-      <Sheet open={voices} onClose={() => { if (!voices) return; setVoices(false); hear(halt()); }} title={t.voiceAi} close={t.close}>{voices && <Voices t={t} locale={locale} />}</Sheet>
+      <Sheet open={voices} onClose={() => { if (!voices) return; setVoices(false); hear(halt()); }} title={t.voiceAi} close={t.close} full>{voices && <Voices t={t} locale={locale} />}</Sheet>
     </dialog>
   );
 }

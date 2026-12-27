@@ -18,7 +18,7 @@ async function withPass<K extends keyof Answers>(what: K, more: object): Promise
 
 /** A ticket from the owner's computer gives this device a pass; the answer is what went wrong, or null. */
 export async function enter(ticket: string): Promise<string | null> { const got = await ask("door", { ticket }); if (typeof got === "string") return got; keep(got.pass); return null; }
-/** Asks the server. Without a pass, or when it has ended: "door" for a stranger, while the owner's username, password and name give a new one. */
+/** Asks the server. Without a pass, or when it has ended: "door" for a stranger, while a device on which the owner is signed in gets a new one without a question. */
 export async function admin<K extends keyof Answers>(what: K, more: object = {}): Promise<Answers[K] | string> {
   if (have()) { const got = await withPass(what, more); if (got !== "pass") return got; keep(""); }
   const { user, key } = getMe(); if (user !== BOSS) return "door"; let name = ""; try { name = parse(localStorage.getItem("wonders.progress")).name; } catch { /* none */ }

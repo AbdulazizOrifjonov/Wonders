@@ -3,13 +3,13 @@ import { generateKeyPairSync, pbkdf2Sync, sign, type KeyObject } from "node:cryp
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
-import { boss, givePass, goodPass, goodTicket, TRIES } from "../lib/boss.ts";
+import { boss, fair, givePass, goodPass, goodTicket, GUESSES, TRIES } from "../lib/boss.ts";
 import { DOOR } from "../lib/door.ts";
 import { HERE, live } from "../lib/live.ts";
 import { cleanLink, MOST, news } from "../lib/news.ts";
-import { BOSS, ownersName, signedPart, ticketIn, TITLE } from "../lib/owner.ts";
+import { BOSS, OWNED, ownersName, signedPart, ticketIn, TITLE } from "../lib/owner.ts";
 import { players } from "../lib/players.ts";
-import { memory } from "../lib/store.ts";
+import { memory, moved } from "../lib/store.ts";
 import { adminText } from "../content/admin.ts";
 
 // A password for these tests alone; the real one is written nowhere in the project.
@@ -80,7 +80,24 @@ test("the address of the panel answers nobody without the password", async () =>
   assert.deepEqual(await ask({ do: "door", ticket: "aaaaaa.bbbbbbbbbbbbbbbbbbbb." + "c".repeat(86) }), [403, { error: "ticket" }]); for (const what of ["now", "look", "users", "news", "drop", "list"]) assert.deepEqual(await ask({ do: what, title: "x" }), [401, { error: "pass" }], what); assert.deepEqual(await ask({ do: "in", user: "ali_01", key: LARGE, name: "Abdulaziz" }), [403, { error: "who" }]);
   assert.deepEqual(await ask({ do: "in", user: BOSS, key: WRONG, name: "Abdulaziz" }), [403, { error: "who" }]); assert.deepEqual(await ask({ do: "in", user: BOSS, key: LARGE, name: "Ali" }), [403, { error: "name" }]); assert.equal((await ask({ do: "in", user: BOSS, key: LARGE, name: "Abdulaziz" }, { origin: "https://evil.example" }))[0], 403);
   const [status, { pass }] = await ask({ do: "in", user: BOSS, key: SMALL, name: "Abdulaziz Orifjonov" }); assert.equal(status, 200); assert.equal((await ask({ do: "look", pass }))[1].users, 0); assert.equal((await ask({ do: "news", pass, title: "Salom" }))[1].news[0].title, "Salom"); assert.equal((await ask({ do: "users", pass, find: "ali" }))[1].all, 0);
-  delete process.env.ADMIN_PASSWORD; assert.deepEqual(await ask({ do: "in", user: BOSS, key: SMALL, name: "Abdulaziz" }), [409, { error: "setup" }]); assert.equal((await ask({ do: "look", pass }))[0], 401);
+  delete process.env.ADMIN_PASSWORD; assert.deepEqual(await ask({ do: "in", user: BOSS, key: SMALL, name: "Abdulaziz" }), [403, { error: "who" }], "nobody has the account yet"); assert.equal((await ask({ do: "look", pass }))[0], 401);
+});
+test("the owner's own account opens the panel without a question, and a stranger who took the name does not", async () => {
+  const { box, clock, time, people } = world(null), shared = globalThis as { wondersStore?: unknown }; shared.wondersStore = box; const { POST } = await import("../app/api/admin/route.ts"), ask = async (body: object) => { const r = await POST(new Request("http://x/api/admin", { method: "POST", headers: { host: "x" }, body: JSON.stringify(body) })); return [r.status, await r.json()] as [number, any]; }, enter = (key: string) => ask({ do: "in", user: BOSS, key, name: "Abdulazizbek" });
+  await people.claim({ user: BOSS, key: WRONG, card: { name: "Begona" } }); assert.deepEqual(await enter(WRONG), [409, { error: "lost" }], "the right name and password of an account that is not the owner's"); await box.drop(`person2:${BOSS}`);
+  time.now = OWNED; await people.claim({ user: BOSS, key: LARGE, card: { name: "Abdulazizbek" } }); time.now = Date.now(); const [status, { pass }] = await enter(LARGE); assert.equal(status, 200); assert.equal((await ask({ do: "look", pass }))[1].users, 1); assert.deepEqual(await enter(WRONG), [403, { error: "who" }]); assert.deepEqual(await ask({ do: "in", user: "ali_01", key: LARGE }), [403, { error: "who" }]);
+  const next = keyOf("Yangi-parol-9"); assert.equal(typeof await people.claim({ user: BOSS, key: next, last: LARGE, card: { name: "Abdulazizbek" } }), "object"); assert.equal((await ask({ do: "look", pass }))[0], 401, "a new password shuts out the devices of before"); assert.equal((await enter(next))[0], 200, "and the owner stays the owner"); assert.equal((await enter(LARGE))[0], 403);
+  assert.ok(!(await goodPass(box, pass, null)) && !(await goodPass(box, pass, "")), "without an account there is nothing to hang on"); assert.ok(clock());
+});
+test("guessing at the owner's account ends, also with the key of before, while an old phone with an old password locks nobody out", async () => {
+  const { box, time, people, clock } = world(null), K = (n: number) => n.toString(16).padStart(32, "0"); await people.claim({ user: BOSS, key: LARGE, card: { name: "Abdulazizbek" } }); for (let i = 0; i < 200; i++) assert.equal(await people.own(BOSS, WRONG), null); assert.ok(await people.own(BOSS, LARGE), "one wrong key, two hundred times, is one guess");
+  for (let i = 0; i < GUESSES; i++) { time.now += 1_000; if (i % 3 === 0) assert.equal(await people.own(BOSS, K(i)), null); else assert.equal(await people.claim({ user: BOSS, key: i % 3 === 1 ? K(i) : K(0), last: K(i), card: {} }), "taken"); } assert.equal(await people.own(BOSS, LARGE), null); assert.equal(await people.claim({ user: BOSS, key: LARGE, card: {} }), "many"); time.now += 11_000; assert.ok(!(await fair({ ...box }, "", true, clock)), "another server knows it too");
+  time.now += 6 * 3_600_000; assert.ok(await people.own(BOSS, LARGE), "and later it opens again"); for (let i = 0; i < 50; i++) await people.claim({ user: "ali_01", key: K(i), card: {} }); assert.ok(await people.own(BOSS, LARGE), "other names have nothing to do with it");
+});
+test("a database that is connected later takes over the names, the passwords and the progress from the cache", async () => {
+  delete process.env.ADMIN_PASSWORD; const time = { now: OWNED }, clock = () => time.now, cache = memory(clock), base = memory(clock), before = players(cache, clock); await before.claim({ user: BOSS, key: LARGE, card: { name: "Abdulazizbek", xp: 620 }, copy: "hammasi", photo: JPEG }); await before.claim({ user: "ali_01", key: WRONG, card: { name: "Ali" } }); time.now += 86_400_000;
+  const after = players(moved(base, cache), clock); assert.equal((await after.own(BOSS, LARGE))!.since, OWNED, "the owner stays the owner"); const back = await after.claim({ user: BOSS, key: LARGE, card: {}, login: true }); assert.ok(typeof back === "object" && back.copy === "hammasi"); assert.ok(await after.photo(BOSS)); assert.equal(await after.claim({ user: "ali_01", key: SMALL, card: {} }), "taken", "nobody takes a name of before"); assert.deepEqual((await after.users()).map((u) => u.user).sort(), [BOSS, "ali_01"]);
+  assert.ok(await base.get(`person2:${BOSS}`), "it lies in the database now"); await after.claim({ user: "ali_02", key: WRONG, before: "ali_01", card: { name: "Ali" } }); assert.equal(await after.find("ali_01"), null, "a name that was given up does not come back"); assert.deepEqual((await after.users()).map((u) => u.user).sort(), [BOSS, "ali_02"]);
 });
 test("the panel speaks three languages, and no page of others carries its words or a password", () => {
   for (const l of ["uz", "ru", "en"] as const) for (const [k, v] of Object.entries(adminText(l))) assert.ok(v && !/[—–]/.test(v), `${l} ${k}`);
