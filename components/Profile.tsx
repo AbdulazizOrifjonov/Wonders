@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { active, has, OPEN } from "@/lib/plans";
 import { badges, GOALS, MAX_NAME, pickLook, standing, streak, week } from "@/lib/progress";
 import type { Ui } from "@/lib/ui";
-import { BOSS } from "@/lib/owner";
+import { useBoss } from "@/lib/admin";
 import { follow, setMail, useMe } from "@/lib/useMe";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
@@ -43,7 +43,7 @@ function Mail({ t }: { t: Ui }) {
 export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey: string; t: Ui; locale: "uz" | "ru" | "en" }) {
   const p = useProgress(), now = useNow(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
   const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
-  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), rank = standing(p);
+  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), boss = useBoss(), rank = standing(p);
   const shut = () => { setEdit(false); follow(true); }; // others see the new name at once
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
@@ -64,7 +64,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
         <Link href="/practice" className="btn rise mt-6 w-full max-w-md text-lg" style={turn(4)}>{today ? t.goOn : t.go}<Icon name="arrow-right" className="size-5" /></Link>
       </header>
 
-      {me.user === BOSS && <Link href="/admin" className="tile tap rise mt-7 flex items-center gap-4 p-4 pr-5"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="shield-check" className="size-8 text-blue" /></span><b className="flex-1 text-xl font-semibold">Admin panel</b><Icon name="caret-right" className="size-5 text-soft" /></Link>}
+      {boss && <Link href="/admin" className="tile tap rise mt-7 flex items-center gap-4 p-4 pr-5"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="shield-check" className="size-8 text-blue" /></span><b className="flex-1 text-xl font-semibold">Admin panel</b><Icon name="caret-right" className="size-5 text-soft" /></Link>}
       <PocketStuck t={t} />
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 

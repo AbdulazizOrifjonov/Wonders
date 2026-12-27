@@ -1,6 +1,7 @@
 // Keeps the app on the phone: it opens, and its sections answer a press, without waiting for a server in another country.
 // Pages change only when a new version is published, so all pages of one version and language lie in one box. A new version is fetched
-// into a box of its own while the old one is in use, and the next opening takes it whole: pages of two versions never meet.
+// into a box of its own while the old one is in use, and the next opening takes it as soon as its main sections can work: that is a matter of seconds, so also
+// whoever looks in only for a moment, or has a weak net, gets it. The rest follows; until all of it is here the box before stays, for the time without internet.
 // Everybody gets the core by himself: every page, and in the box FILES its scripts and the pictures of the sections, so that one can go everywhere
 // without internet; of the speaking faces only those of the two teachers who stand there at first, any other is kept once it has been chosen. Whoever wishes to have everything (lib/keep.ts) gets the dictionary and all other pictures too.
 // Whatever goes wrong here ends in an ordinary request to the net.
@@ -18,18 +19,29 @@ const version = (html) => { const id = /\\?"b\\?":\\?"([\w-]{21})\\?"/.exec(html
 /** Straight from the site: the browser's own store may still hold the page in another language. A page that sends the visitor on is left to the browser. */
 const net = (r) => fetch(r.mode === "navigate" ? r.url : r, { cache: "no-cache", ...(r.mode === "navigate" && { redirect: "manual" }) });
 const mayKeep = (r, path) => r.ok && !r.redirected && r.headers.get("x-nextjs-prerender") && !NEVER.test(path);
+const rests = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A weak net loses requests or leaves them hanging, and one of two hundred may not hold up a new version: so each is tried again, until all of the answer is here. */
+const sure = async (path, how) => { for (let i = 0; ; i++) try { const r = await fetch(path, { ...how, signal: AbortSignal.timeout?.(45_000) }); await r.clone().arrayBuffer(); return r; } catch (e) { if (i >= 2) throw e; await rests(800 * 3 ** i); } };
+/** Is the core of this version here (core)? */
+const CORED = "/-/core", whole = async (name) => (await (await (await caches.open(name)).match(CORED))?.text()) === String(WAY);
 /** A part of a page, which the menu loads before the press. */
 const keepPart = async (name, request, r) => { if (mayKeep(r, new URL(request.url).pathname) && (await r.clone().text()).includes(name.split(" ")[1])) await (await caches.open(name)).put(request, r); };
 
+/** Another version is in use from now on. The last one that was whole stays until this one is whole too. */
+async function change(old, now) {
+  const last = await read("last"), done = await whole(now), keep = done ? null : (await whole(old)) ? old : last;
+  if (keep) await write("last", keep); else await drop("last"); for (const k of [old, last]) if (k && k !== keep && k !== now) await caches.delete(k);
+}
 async function open(e, path) {
   let now = await read("now"); const next = await read("next");
-  if (next) { const old = now; now = next; await write("now", next); await drop("next"); if (old && old !== next) await caches.delete(old); }
+  if (next) { const old = now; now = next; await write("now", next); await drop("next"); if (old && old !== next) await change(old, next); }
   const page = now && (await (await caches.open(now)).match(path, { ignoreVary: true })); if (page) return page;
   try {
     const got = await net(e.request);
     if (now && mayKeep(got, path)) { const copy = got.clone(); e.waitUntil(copy.clone().text().then(async (t) => { if (version(t) === now) await (await caches.open(now)).put(path, copy); }).catch(() => {})); }
     return got;
   } catch {
+    const last = await read("last"), old = last && (await (await caches.open(last)).match(path, { ignoreVary: true })); if (old) return old;
     const word = /^\/word\/([^/]+)/.exec(path); if (word && now && (await noted("ready"))) return Response.redirect(new URL(`/search?q=${word[1]}`, self.location.href).href, 302); // the page of a word is made by the server; the search finds the same word on the device
     return (await caches.match(PAGE)) ?? Response.error();
   }
@@ -58,7 +70,7 @@ const pool = async (items, width, act) => { const rest = [...items]; await Promi
 /** Brings the pages that the box does not have yet. False when the site has published another version meanwhile. */
 async function pages(name, paths, home) {
   const box = await caches.open(name), have = new Set((await box.keys()).filter((r) => !new URL(r.url).search).map(pathOf)); let same = true;
-  await pool(paths.filter((p) => !have.has(p)), 3, async (path) => { if (!same) return; const page = path === "/" && home ? home : await fetch(path, { cache: "no-cache" }); if (!page.ok || version(await page.clone().text()) !== name) same = false; else await box.put(path, page); });
+  await pool(paths.filter((p) => !have.has(p)), 3, async (path) => { if (!same) return; const page = path === "/" && home ? home : await sure(path, { cache: "no-cache" }); if (!page.ok || version(await page.clone().text()) !== name) same = false; else await box.put(path, page); });
   return same;
 }
 /** Brings every script, style and font that the pages of a box name, and those which these name in turn. Returns their paths. */
@@ -67,20 +79,20 @@ async function scripts(name, strict = true) {
   const look = (text) => { place ??= PLACE.exec(text)?.[0] ?? "/_next/static/"; for (const [x] of text.matchAll(SCRIPT)) { const path = place + x; if (!seen.has(path)) { seen.add(path); next.push(path); } } };
   for (const r of await box.keys()) if (!new URL(r.url).search) look(await (await box.match(r)).text());
   if (strict) for (const x of next) must.add(x); // what a page itself names has to be there: a copy without it would look ready and not work
-  while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await (strict ? fetch(path) : fetch(path).catch(() => ({ status: 0 }))); if (got.status !== 200) { if (must.has(path)) throw new Error(`${path} ${got.status}`); return void seen.delete(path); } await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
+  while (next.length) await pool(next.splice(0), 4, async (path) => { let got = await all.match(path); if (!got) { got = await (strict ? sure(path) : fetch(path).catch(() => ({ status: 0 }))); if (got.status !== 200) { if (must.has(path)) throw new Error(`${path} ${got.status}`); return void seen.delete(path); } await all.put(path, got.clone()); } if (/\.(js|css)$/.test(path)) look(await got.text()); });
   return seen;
 }
-const wanted = async () => { const r = await fetch(LIST, { cache: "no-cache" }); if (!r.ok) throw new Error("list"); return r.json(); };
+const wanted = async () => { const r = await sure(LIST, { cache: "no-cache" }); if (!r.ok) throw new Error("list"); return r.json(); };
 /** The core for one box of pages. False when the site has published another version meanwhile; an error when the net is lost: the next time goes on from there. */
 async function core(name) {
-  const mark = "/-/core"; if ((await (await (await caches.open(name)).match(mark))?.text()) === String(WAY)) return true;
+  if (await whole(name)) return true;
   await scripts(name); // first what the main sections need, then the other pages
   const list = await wanted(), near = list.pages.filter((p) => p.split("/").length < 3); // the sections, then what lies inside them: the net may go at any moment
   for (const some of [near, list.pages]) { if (!(await pages(name, some))) return false; await scripts(name); }
   const box = await files(), was = JSON.parse((await noted("hashes")) ?? "{}"), have = new Set((await box.keys()).map(pathOf)), some = list.files.filter(([path, , hash]) => CORE.test(path) && (!have.has(path) || was[path] !== hash));
-  await pool(some, 4, async ([path, size, hash]) => { await take(box, path, size, list); was[path] = hash; }); await note("hashes", JSON.stringify(was));
+  let n = 0; await pool(some, 4, async ([path, size, hash]) => { await take(box, path, size, list); was[path] = hash; if (++n % 8 === 0) await note("hashes", JSON.stringify(was)); }); await note("hashes", JSON.stringify(was));
   if (!(await wish())) await slim(was); // the pictures that came by themselves may be of the version before
-  await (await caches.open(name)).put(mark, new Response(String(WAY))); return true;
+  await (await caches.open(name)).put(CORED, new Response(String(WAY))); return true;
 }
 /** Leaves the core and nothing else. `was`: the pictures whose contents are known. */
 async function slim(was = {}) {
@@ -92,26 +104,26 @@ let busy;
 const fresh = (rest = REST) => (busy ??= renew(rest).finally(() => { busy = undefined; }));
 async function renew(rest) {
   try {
-    await new Promise((r) => setTimeout(r, rest));
+    await rests(rest);
     if (!(await caches.match(PAGE))) await (await kept()).addAll(OWN); // a change of language empties everything
-    const home = await fetch("/", { cache: "no-cache" }), name = home.ok ? version(await home.clone().text()) : null, now = await read("now"); if (!name) return;
+    const home = await sure("/", { cache: "no-cache" }), name = home.ok ? version(await home.clone().text()) : null, now = await read("now"); if (!name) return;
     const small = self.navigator?.connection?.saveData && !(await wish()); // whoever saves bytes gets the main sections only
-    if (name === now) { await drop("next"); if (!small) await core(name); return; }
-    if (name !== (await read("next"))) {
-      if (!(await pages(name, MAIN, home)) || (now && !small && !(await core(name)))) return void (await caches.delete(name)); // a new version is used only when all of it is here
-      if (now) for (const r of await (await caches.open(now)).keys()) if (new URL(r.url).searchParams.has("_rsc")) await net(r).then((got) => keepPart(name, r, got)).catch(() => {});
-      await write(now ? "next" : "now", name); for (const k of await caches.keys()) if (k.startsWith(KEEP + " ") && k !== name && k !== now) await caches.delete(k);
+    const other = !!now && name !== now, unseen = name !== (await read(now ? "next" : "now")); if (name === now) await drop("next");
+    else if (unseen) {
+      if (!(await pages(name, MAIN, home))) return void (await caches.delete(name)); if (now) await scripts(name); // with these its main sections work
+      await write(now ? "next" : "now", name); const last = await read("last"); for (const k of await caches.keys()) if (k.startsWith(KEEP + " ") && k !== name && k !== now && k !== last) await caches.delete(k);
     }
-    if (now) await say("new"); // components/Fresh.tsx
-    else if (!small) await core(name);
+    if (other) await say("new"); // components/Fresh.tsx
+    if (other && unseen) for (const r of await (await caches.open(now)).keys()) if (new URL(r.url).searchParams.has("_rsc")) await net(r).then((got) => keepPart(name, r, got)).catch(() => {});
+    if (!small && (await core(name)) && (await read("now")) === name) { const last = await read("last"); if (last) { await drop("last"); await caches.delete(last); } }
   } catch { /* no net: next time */ }
 }
 
 const say = async (x) => { for (const c of await self.clients.matchAll()) c.postMessage(x); };
 /** A file of known size, whole; a connection that breaks is tried again. */
 async function load(path, size) {
-  for (let i = 0; ; i++) try { const r = await fetch(path, { cache: "no-store", signal: halt.signal }); if (r.status !== 200) throw new Error(`${path} ${r.status}`); const body = await r.arrayBuffer(); if (size && body.byteLength !== size) throw new Error(`${path} is cut`); return [body, r.headers.get("Content-Type") ?? ""]; }
-  catch (e) { if (i >= 3 || halt.signal.aborted || e.name === "QuotaExceededError") throw e; await new Promise((r) => setTimeout(r, 1500 * 2 ** i)); }
+  for (let i = 0; ; i++) try { const r = await fetch(path, { cache: "no-store", signal: AbortSignal.any?.([halt.signal, AbortSignal.timeout(60_000 + Math.round((size || 0) / 10))]) ?? halt.signal }); if (r.status !== 200) throw new Error(`${path} ${r.status}`); const body = await r.arrayBuffer(); if (size && body.byteLength !== size) throw new Error(`${path} is cut`); return [body, r.headers.get("Content-Type") ?? ""]; }
+  catch (e) { if (i >= 3 || halt.signal.aborted || e.name === "QuotaExceededError") throw e; await rests(1500 * 2 ** i); }
 }
 const put = (box, path, body, type, list) => box.put(path, new Response(body, { headers: { "Content-Type": type, ...(list?.shot && path.startsWith("/3d/") && { "X-V": list.shot }) } })), take = async (box, path, size, list) => put(box, path, ...(await load(path, size)), list);
 const TYPE = { webp: "image/webp", avif: "image/avif", png: "image/png", svg: "image/svg+xml", js: "text/javascript" };
@@ -136,7 +148,7 @@ async function bring(until) {
   await pool(pieces, 2, async ([path, size]) => { if (!have.has(path)) await take(box, path, size); await step(size); });
   // Everything is here: the dictionary changes over to the new pieces, and what nobody needs any more goes.
   await note("list", JSON.stringify(list)); await note("ready", id);
-  const good = new Set([...some, ...pieces].map((x) => x[0])); for (const k of [await read("now"), await read("next")]) if (k) for (const path of await scripts(k, false)) good.add(path); // those of the version before may be gone from the site
+  const good = new Set([...some, ...pieces].map((x) => x[0])); for (const k of [await read("now"), await read("next"), await read("last")]) if (k) for (const path of await scripts(k, false)) good.add(path); // those of the version before may be gone from the site
   for (const r of await box.keys()) if (!pathOf(r).startsWith("/-/") && !good.has(pathOf(r))) await box.delete(r);
   await say({ keep: (told = { state: "ready", done: all, all, camera }) });
 }

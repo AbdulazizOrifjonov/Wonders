@@ -1,3 +1,4 @@
+import { known as share, type Sort } from "./crowd.ts";
 import { DAY, dayKey, daysBack } from "./day.ts";
 import { isLook, LEARNER, type Look } from "./looks.ts";
 import { cleanPlan, type Plan } from "./plan.ts";
@@ -40,7 +41,7 @@ export function parse(raw: string | null): Progress {
     premium: PLANS.some((x) => x.id === data?.premium?.plan) && Number.isFinite(data.premium.until) ? { plan: data.premium.plan, until: data.premium.until } : null,
     name: typeof data?.name === "string" ? data.name.slice(0, MAX_NAME) : "",
     ...(isLook(data?.look) && (data.picked ?? data.look !== "person") === true ? { look: data.look, picked: true } : { look: empty.look, picked: false }), // the boy in the blue hoodie stood there for everybody who had not chosen, before that was written down
-    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: isLook(f.look) ? f.look : f.how === "bot" ? "personScarf" : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
+    fights: list(data?.fights).filter((f) => typeof f?.id === "string" && typeof f.user === "string" && Number.isFinite(f.mine) && Number.isFinite(f.theirs) && Number.isFinite(f.at)).map((f) => ({ id: f.id, user: f.user, name: String(f.name ?? ""), look: isLook(f.look) ? f.look : f.how === "bot" ? "personScarf" : empty.look, photo: Number(f.photo) || 0, mine: f.mine, theirs: f.theirs, won: !!f.won, at: f.at, ...(["friend", "random", "bot", "party"].includes(f.how) && { how: f.how }), ...Object.fromEntries((["stars", "from", "to", "right", "count"] as const).filter((k) => Number.isFinite(f[k])).map((k) => [k, f[k]])) })),
     games: Math.max(0, Number(data?.games) || 0), won: Math.max(0, Number(data?.won) || 0),
     arena: cleanArena(data?.arena), plan: cleanPlan(data?.plan), friends: [...new Set(list(data?.friends).filter((f) => typeof f === "string" && /^[a-z][a-z0-9_.]{3,19}$/.test(f)))].slice(0, 100) as string[],
   };
@@ -118,10 +119,10 @@ export function longest(p: Progress, now: number): number {
 }
 
 /** A battle that is over counts once, however often its page is opened; its words count as answers. `level`: how hard its words were. */
-export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean; /** milliseconds */ took?: number }[], level = "mix"): Progress {
+export function battled(p: Progress, fight: Fight, words: { word: string; right: boolean; /** milliseconds */ took?: number; /** a question of a group game, where guessing may be easier */ sort?: Sort }[], level = "mix"): Progress {
   if (p.fights.some((f) => f.id === fight.id)) return p;
   const next = words.reduce((q, w) => answer(q, w.word, w.right, fight.at), p);
-  const right = words.filter((w) => w.right).length, times = words.flatMap((w) => (w.right && w.took ? [w.took] : [])), pace = times.length ? times.reduce((a, b) => a + b, 0) / times.length : undefined, { arena, stars } = played(p.arena, { won: fight.won ? 1 : fight.mine === fight.theirs ? 0.5 : 0, right, count: words.length, level, how: fight.how ?? "friend", at: fight.at, pace });
+  const right = words.filter((w) => w.right).length, times = words.flatMap((w) => (w.right && w.took && w.sort !== "truth" ? [w.took] : [])), pace = times.length ? times.reduce((a, b) => a + b, 0) / times.length : undefined, { arena, stars } = played(p.arena, { won: fight.won ? 1 : fight.mine === fight.theirs ? 0.5 : 0, right, count: words.length, level, how: fight.how ?? "friend", at: fight.at, pace, ...(fight.how === "party" && { found: share(words) }) });
   return { ...next, fights: [{ ...fight, stars, from: p.arena.words, to: arena.words, right, count: words.length }, ...p.fights].slice(0, 20), games: p.games + 1, won: p.won + Number(fight.won), arena };
 }
 

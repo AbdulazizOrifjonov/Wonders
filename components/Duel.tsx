@@ -22,7 +22,7 @@ import { Result } from "./Result";
 import { UserName, why } from "./UserName";
 
 /** Each answer has a shape and a colour of its own, so the eye finds it before it reads. */
-const TILES = [["#1b5fe6", "M12 3 22 21H2z"], ["#0b7285", "M12 1 23 12 12 23 1 12z"], ["#5a48d6", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20"], ["#0a4a8f", "M3 3h18v18H3z"]] as const;
+export const TILES = [["#1b5fe6", "M12 3 22 21H2z"], ["#0b7285", "M12 1 23 12 12 23 1 12z"], ["#5a48d6", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20"], ["#0a4a8f", "M3 3h18v18H3z"]] as const;
 
 /** The blue window without the menu, in which a battle takes place. */
 export const Shell = ({ children }: { children: React.ReactNode }) => <div className="cover relative z-10 mx-auto -mb-20 flex min-h-[calc(100dvh-2.25rem-var(--up)-var(--down))] max-w-2xl flex-col text-white lg:mb-0 lg:min-h-[calc(100dvh-5rem)]">{children}</div>;
@@ -81,7 +81,7 @@ function Waiting({ view, t, leave }: { view: View; t: Ui; leave: () => void }) {
 const Versus = () => <Art name="battle" className="pop mt-4 size-20 sm:size-28" />;
 
 /** Whole seconds until a moment, the server's clock. */
-function useLeft(until: number, now: () => number, most = 99): number {
+export function useLeft(until: number, now: () => number, most = 99): number {
   const left = () => Math.min(most, Math.max(0, Math.ceil((until - now()) / 1000))), [n, setN] = useState(left);
   useEffect(() => { setN(left()); const timer = setInterval(() => setN(left()), 100); return () => clearInterval(timer); }, [until]); // eslint-disable-line react-hooks/exhaustive-deps
   return n;
