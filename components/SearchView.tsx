@@ -58,7 +58,7 @@ export function SearchView({ t, locale }: { t: Words; locale: Lang }) {
     }, 110);
     return () => { clearTimeout(timer); stop.abort(); };
   }, [ask, picked, locale, again]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lang = picked ?? (q.trim() ? (found.q === q.trim() && found.hits[0]?.lang) || queryLangs(q)[0] : "en");
+  const lang = picked ?? (q.trim() ? (found.q === q.trim() && found.hits[0]?.lang) || queryLangs(q)[0] : locale);
   const keep = () => { if (found.q) update((p) => remember(p, found.q)); };
   const cards = [["/library/scan", "camera", t.scanCard], ["/translate?voice=1", "voice", t.voiceCard], ["/translate", "talk", t.sentenceCard]] as const;
   const hint = found.near.length > 0 && <p className="mb-3 flex flex-wrap items-center gap-2 text-soft">{t.didYouMean}{found.near.slice(0, 3).map((w) => <button key={w} type="button" onClick={() => setQ(w)} className="chip">{w}</button>)}</p>;

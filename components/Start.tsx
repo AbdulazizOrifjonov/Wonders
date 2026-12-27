@@ -1,9 +1,12 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useGo } from "@/lib/going";
 import { isDay } from "@/lib/day";
 import type { ModelName } from "@/lib/models";
+import { dayKey } from "@/lib/day";
 import { above, AIMS, begin, goalOf, inMonths, load, MUCH, STAGES, wordsOf, type Aim, type Stage } from "@/lib/plan";
+import { stageArt as art, stageName as label } from "@/lib/stageName";
 import type { Ui } from "@/lib/ui";
 import { useNow } from "@/lib/useNow";
 import { update, useProgress } from "@/lib/useProgress";
@@ -15,14 +18,12 @@ import { Icon } from "./Icon";
 import { Ring } from "./Ring";
 
 const AIM_ART: Record<Aim, ModelName> = { ielts: "trophy", cefr: "target", general: "globe" }, MONTHS = [3, 6, 12] as const, TELL = 650;
-const art = (s: Stage): ModelName => (s === "zero" ? "book" : s === "master" ? "crown" : s);
-const label = (s: Stage, t: Ui) => (s === "zero" || s === "master" ? t[`lvl_${s}`] : `${s} · ${t[`lvl_${s}`]}`);
 const choice = (on: boolean, tall = false) => `tap rise flex w-full items-center rounded-3xl border-[1.5px] border-b-5 p-3 transition-colors ${tall ? "flex-col gap-1 text-center" : "gap-4 pr-4 text-left"} ${on ? "border-deep bg-fill text-white" : "border-line bg-card"}`;
 
 /** The first questions: what the learner knows, what for, and up to where by which day. The goal for a day comes out of the answers. */
 export function Start({ t, backLabel }: { t: Ui; backLabel: string }) {
-  const { plan } = useProgress(), now = useNow(), router = useGo(), [step, setStep] = useState(1), [picked, setLevel] = useState<Stage | null>(null), [why, setWhy] = useState<Aim | null>(null), [far, setFar] = useState<Stage | null>(null), [day, setDay] = useState<string | null>(null);
-  const level = picked ?? plan?.level ?? null, aim = why ?? plan?.aim ?? null, goals = level ? above(level) : [], goal = [far, plan?.goal, goals[Math.min(1, goals.length - 1)]].find((g) => g && goals.includes(g)) ?? null;
+  const { plan, test } = useProgress(), now = useNow(), router = useGo(), [step, setStep] = useState(1), [picked, setLevel] = useState<Stage | null>(null), [why, setWhy] = useState<Aim | null>(null), [far, setFar] = useState<Stage | null>(null), [day, setDay] = useState<string | null>(null);
+  const level = picked ?? (test && (!plan || dayKey(test.at) >= plan.made) ? test.level : plan?.level) ?? null, /* what the test said, unless a plan was made after it */ aim = why ?? plan?.aim ?? null, goals = level ? above(level) : [], goal = [far, plan?.goal, goals[Math.min(1, goals.length - 1)]].find((g) => g && goals.includes(g)) ?? null;
   const least = inMonths(now, 0), until = [day, plan?.until].find((d) => d && d > least) ?? inMonths(now, 6), sum = level && goal ? load({ level, goal, until }, now) : null, ready = [level, aim, sum][step - 1];
   const next = () => { scrollTo(0, 0); if (step < 3) return setStep(step + 1); if (!level || !aim || !goal || !sum) return; update((p) => ({ ...p, plan: { level, aim, goal, until, made: least }, goal: goalOf(sum.daily) })); setStep(4); };
   const back = () => (step > 1 && step < 4 ? setStep(step - 1) : router.push("/home"));
@@ -39,7 +40,8 @@ export function Start({ t, backLabel }: { t: Ui; backLabel: string }) {
       <div className="mb-6 flex items-center gap-4"><button type="button" aria-label={backLabel} onClick={back} className="round bg-card"><Icon name="arrow-left" className="size-5" /></button><span role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={step} aria-label={t.planTitle} className="h-3 flex-1 overflow-hidden rounded-full bg-tint"><span className="block h-full origin-left rounded-full bg-fill transition-transform duration-500 ease-out dark:bg-sky" style={{ transform: `scaleX(${step / 3})` }} /></span><span className="text-soft tabular-nums">{step}/3</span></div>
       <div key={step}>
         <h1 className="rise text-2xl font-bold text-balance sm:text-3xl">{[t.ask1, t.ask2, t.ask3][step - 1]}</h1>{step < 3 && <p className="rise mt-1.5 text-soft" style={turn(1)}>{[t.ask1Text, t.ask2Text][step - 1]}</p>}
-        {step === 1 && <ul className="mt-5 space-y-3">{STAGES.filter(([id]) => above(id).length).map(([id, words], i) => { const on = id === level; return <li key={id}><button type="button" aria-pressed={on} onClick={() => setLevel(id)} className={choice(on)} style={turn(i + 1)}><Art name={art(id)} className="size-14 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{label(id, t)}</b><span className={`block text-sm ${on ? "text-white/85" : "text-soft"}`}>{t[`can_${id}`]}</span>{words > 0 && <span className={`mt-0.5 block text-sm font-semibold sm:hidden ${on ? "" : "text-blue"}`}>{fill(t.wordsN, words)}</span>}</span>{words > 0 && <span className={`text-sm font-semibold whitespace-nowrap max-sm:hidden ${on ? "" : "text-blue"}`}>{fill(t.wordsN, words)}</span>}</button></li>; })}</ul>}
+        {step === 1 && <Link href="/level" className="tile tap rise mt-5 flex items-center gap-3 p-3 pr-4" style={turn(1)}><Art name="ask" className="size-14 shrink-0" /><span className="min-w-0 flex-1"><b className="block leading-tight font-semibold">{test ? `${t.levelLast}: ${label(test.level, t)}` : t.levelUnsure}</b><span className="mt-0.5 block text-sm text-soft">{test ? t.levelAgain : t.levelCard}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>}
+        {step === 1 && <ul className="mt-3 space-y-3">{STAGES.filter(([id]) => above(id).length).map(([id, words], i) => { const on = id === level; return <li key={id}><button type="button" aria-pressed={on} onClick={() => setLevel(id)} className={choice(on)} style={turn(i + 1)}><Art name={art(id)} className="size-14 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{label(id, t)}</b><span className={`block text-sm ${on ? "text-white/85" : "text-soft"}`}>{t[`can_${id}`]}</span>{words > 0 && <span className={`mt-0.5 block text-sm font-semibold sm:hidden ${on ? "" : "text-blue"}`}>{fill(t.wordsN, words)}</span>}</span>{words > 0 && <span className={`text-sm font-semibold whitespace-nowrap max-sm:hidden ${on ? "" : "text-blue"}`}>{fill(t.wordsN, words)}</span>}</button></li>; })}</ul>}
         {step === 2 && <ul className="mt-5 space-y-3">{AIMS.map((id, i) => { const on = id === aim; return <li key={id}><button type="button" aria-pressed={on} onClick={() => setWhy(id)} className={choice(on)} style={turn(i + 1)}><Art name={AIM_ART[id]} className="size-20 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-xl font-semibold">{t[`aim_${id}`]}</b><span className={`block text-pretty ${on ? "text-white/85" : "text-soft"}`}>{t[`aim_${id}Text`]}</span></span>{on && <Icon name="check" className="pop size-6" />}</button></li>; })}</ul>}
         {step === 3 && <>
           <fieldset className="mt-5"><legend className="mb-2.5 font-medium">{t.ask3Level}</legend><div className="grid grid-cols-2 gap-3">{goals.map((id, i) => { const on = id === goal; return <button key={id} type="button" aria-pressed={on} onClick={() => setFar(id)} className={choice(on, true)} style={turn(i + 1)}><Art name={art(id)} className="size-16" /><b className="leading-tight font-semibold">{label(id, t)}</b><span className={`text-sm ${on ? "text-white/85" : "text-soft"}`}>{fill(t.wordsN, wordsOf(id))}</span></button>; })}</div></fieldset>

@@ -39,7 +39,7 @@ function start(): Worker {
 /** The dictionary is taken out of its box before the first question. */
 const wake = () => { try { start().postMessage("wake"); } catch { /* an old browser: only the net */ } };
 async function device(address: string, init: RequestInit): Promise<Response | null> {
-  const ask: Ask = { n: ++n, address, sent: typeof init.body === "string" ? init.body : null, lang: LANGS.find((x) => x === document.documentElement.lang) ?? "uz" };
+  const ask: Ask = { n: ++n, address, sent: typeof init.body === "string" ? init.body : null, lang: LANGS.find((x) => x === document.documentElement.lang) ?? "en" };
   const said = await new Promise<Said | null>((done) => { waiting.set(ask.n, done); try { start().postMessage(ask); } catch { waiting.delete(ask.n); done(null); } });
   if (!gone()) rest(); return said && new Response(said.text, { headers: { "Content-Type": said.type, [OWN]: "1" } });
 }

@@ -19,7 +19,7 @@ const post = (path: string, body: object, signal: AbortSignal) => api(path, { me
 export function Translator({ t, locale, clear, voice }: { t: Ui; locale: string; clear: string; voice: boolean }) {
   const [text, setText] = useState(""), [state, setState] = useState<"idle" | "busy" | "failed" | "part" | "day" | "rough">("idle");
   const [asked, setAsked] = useState(""), [whole, setWhole] = useState(""), [pieces, setPieces] = useState<Piece[] | null>(null), [shown, setShown] = useState(1), [open, setOpen] = useState(false), [copied, setCopied] = useState(false);
-  const [wish, setWish] = useState<Lang | null>(null), [to, setTo] = useState<Lang>(locale === "en" ? "uz" : (locale as Lang));
+  const [wish, setWish] = useState<Lang | null>(null), [to, setTo] = useState<Lang>(voice && locale !== "en" ? "en" : (locale as Lang)); // into the language of the site; who speaks it wants English
   const offline = useAway(), away = useRef<AbortController | null>(null), result = useRef<HTMLElement>(null), kept = useRef(new Map<string, string>());
   const words = (pieces ?? []).filter((p) => p.word), english = words.length > 0 && !/[Ѐ-ӿ]/.test(asked) && words.filter((p) => p.word!.toLowerCase()[0] === p.text.toLowerCase()[0]).length * 2 >= words.length;
   const under = (p: Piece) => (to === "en" && !english ? p.word : to === "ru" ? p.ru || p.uz : p.uz || p.ru);
