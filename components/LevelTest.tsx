@@ -58,7 +58,7 @@ function One({ place, was, last, t, on }: { place: Place; was: string | null; la
   const ready = x.kind === "order" ? put.length === x.words.length : !!mine.trim(), answer = x.kind === "order" ? put.join(" ") : mine.trim();
   const piece = (on: boolean) => `min-h-12 rounded-2xl border-[1.5px] border-b-4 px-4 py-2 text-lg font-medium transition-colors ${on ? "border-deep bg-fill text-white" : "border-line bg-card hover:border-sky"}`;
   return (
-    <form lang="en" onSubmit={(e) => { e.preventDefault(); if (ready) on(answer); }}>
+    <form lang="en" className="pb-24 lg:pb-0" onSubmit={(e) => { e.preventDefault(); if (ready) on(answer); }}>
       <section className="tile rise p-5 sm:p-7">
         <div lang={undefined}><What kind={x.kind} t={t} /></div>
         {"text" in x && x.kind !== "gap" && <p className={`mt-4 text-pretty ${x.kind === "read" ? "rounded-2xl bg-tint p-4 leading-relaxed" : "text-xl leading-relaxed font-semibold sm:text-2xl"}`}>{x.kind === "pick" ? x.text.split("___").map((s, i) => <span key={i}>{i > 0 && <span className={`mx-0.5 inline-block min-w-16 border-b-[3px] px-1.5 text-center ${mine ? "border-sky text-blue" : "border-line"}`}>{mine || "\u00a0"}</span>}{s}</span>) : <Said text={x.text} />}</p>}
@@ -70,7 +70,8 @@ function One({ place, was, last, t, on }: { place: Place; was: string | null; la
           <div aria-live="polite" className="mt-5 flex min-h-16 flex-wrap items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-sky/60 bg-tint/50 p-2">{put.map((w) => <button key={w} type="button" onClick={() => setPut(put.filter((v) => v !== w))} className={`pop ${piece(true)}`}>{w}</button>)}{ready && <span className="text-2xl font-bold">{x.end}</span>}</div>
           <div className="mt-3 flex min-h-13 flex-wrap gap-2">{place.order.map((o) => x.words[o]).filter((w) => !put.includes(w)).map((w) => <button key={w} type="button" onClick={() => setPut([...put, w])} className={piece(false)}>{w}</button>)}</div></>}
       </section>
-      <div className="tile sticky bottom-[calc(4.9rem+var(--down))] z-20 mt-5 grid grid-cols-2 gap-2.5 p-2.5 shadow-[0_18px_36px_-18px_#0b2f83] lg:bottom-6"><button type="button" onClick={() => on(null)} className="btn btn-soft min-h-14 px-2 leading-tight">{t.skipIt}</button><button disabled={!ready} className="btn min-h-14 px-2 text-lg">{last ? t.levelEnd : t.next}{!last && <Icon name="arrow-right" className="size-5 max-[339px]:hidden" />}</button></div>
+      {/* On a phone the two buttons always stand at the same place, five points above the menu. */}
+      <div className="shade lg:before:hidden! fixed inset-x-[max(.75rem,var(--side))] bottom-[calc(var(--bar)+5px)] z-20 mx-auto max-w-xl lg:sticky lg:inset-x-auto lg:bottom-6 lg:mt-5"><div className="tile grid grid-cols-2 gap-2.5 p-2.5 shadow-[0_18px_36px_-18px_#0b2f83]"><button type="button" onClick={() => on(null)} className="btn btn-soft min-h-14 px-2 leading-tight">{t.skipIt}</button><button disabled={!ready} className="btn min-h-14 px-2 text-lg">{last ? t.levelEnd : t.next}{!last && <Icon name="arrow-right" className="size-5 max-[339px]:hidden" />}</button></div></div>
     </form>
   );
 }

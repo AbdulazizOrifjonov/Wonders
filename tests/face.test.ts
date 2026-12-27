@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
-import { FACE, REST_FACE } from "../lib/face-mood.ts";
+import { FACE, REST_FACE, softened } from "../lib/face-mood.ts";
 import { along, dataOf, field, net, pictureOf } from "../lib/face.ts";
 import FACES_DATA from "../lib/faces.json" with { type: "json" };
 import { MOODS } from "../lib/mood.ts";
@@ -40,6 +40,10 @@ test("a teacher speaks with the voice of a girl or a boy as they look, feels eve
   for (const sex of ["f", "m"] as const) assert.equal((Object.keys(PEOPLE) as Who[]).filter((w) => person(w).sex === sex).length, 3);
   for (const l of ["uz", "ru", "en"] as const) { const names = LOOKS.map((k) => ui(l)[`look_${k}`]); assert.ok(names.every(Boolean)); assert.equal(new Set(names).size, 18); }
   assert.deepEqual([teacherOf("madina"), teacherOf("botir"), LOOKS.length], ["personScarf", "personDoppi", 18]);
+});
+test("nobody holds a grin: it comes at once and becomes a quiet smile, while a thought or a regret stays", () => {
+  for (const m of MOODS) { const x = FACE[m]; assert.deepEqual(softened(x, 0), x); assert.deepEqual(softened(x, 1.5), x); const old = softened(x, 9); assert.deepEqual(Object.keys(old), Object.keys(x)); if (x.smile < 0.6) assert.deepEqual(old, x); else assert.ok(old.open === 0 && old.smile > 0.5 && old.smile <= x.smile, m); }
+  const a = softened(FACE.happy, 2.4), b = softened(FACE.happy, 3); assert.ok(a.open > b.open && b.open > 0, "little by little");
 });
 test("the lips close at m, b and p however loud the voice is, and a pause leaves no open mouth", () => {
   for (const loud of [0.4, 1]) for (const c of "mbp") assert.equal(opening(at(`a${c}a`, 1), loud), 0);

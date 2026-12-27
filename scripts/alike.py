@@ -81,6 +81,8 @@ def make(n):
     if teeth: lips = np.maximum(lips, (((xx - mx)/128)**2 + ((yy - my - 10)/60)**2 < 1).astype(np.float32))
     FOLD = sum((((xx - mx - q*112)/54)**2 + ((yy - my + 44)/38)**2 < 1) for q in (-1, 1)).astype(np.float32)
     if teeth: lips = np.maximum(lips, FOLD)
+    nose = (((xx - 518)/72)**2 + ((yy - 463)/54)**2 < 1).astype(np.float32)*(teeth and n != "bekzod") # their noses sit higher than the teacher's: with the mouth the whole nose comes along, or there would be four nostrils
+    lips = np.maximum(lips, nose)
     b = f["brows"]; brow = ((np.abs(yy - (b[2] - 8)) < 34) & (np.abs(np.abs(xx - 522) - 97) < 82)); oval = ((xx - 522)/(150 if who == "girl" else 160))**2 + ((yy - (430 if who == "girl" else 470))/(150 if who == "girl" else 170))**2 < 1
     skin = lambda i: (i[..., 2] > 120) & (i[..., 2] > i[..., 0]*1.18) & (i[..., 2] > i[..., 1]*1.05)
     know = oval & ~brow & (eyes < .02) & (lips < .02) & skin(own) & skin(d0) & (np.abs(cv2.GaussianBlur(ratio, (0, 0), 1.5) - 1).max(2) < .55); know = cv2.erode(know.astype(np.uint8), np.ones((5, 5))) > 0
@@ -106,6 +108,7 @@ def make(n):
     lipzone = area(np.vstack([pts(f["shut"]["up"]), pts(f["shut"]["low"])[::-1]]), 14, 5)
     if teeth: lipzone = np.maximum(lipzone, soft((((xx - mx)/138)**2 + ((yy - my - 10)/66)**2 < 1), 7))
     if teeth: lipzone = np.maximum(lipzone, soft(FOLD, 6))
+    lipzone = np.maximum(lipzone, soft(nose, 5))
     hairy = lambda key, z, sh: z
     if n == "bekzod": # the beard goes on over the skin that was hidden by the laughing mouth
         hi = own - cv2.GaussianBlur(own, (0, 0), 3); patch = hi[592:636, 450:590]; tile = np.tile(np.vstack([patch, patch[::-1]]), (12, 4, 1))[:1024]; tile = np.hstack([tile, tile[:, ::-1]])[:, :1024]

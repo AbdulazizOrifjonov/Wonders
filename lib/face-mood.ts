@@ -5,6 +5,11 @@ import type { Mood } from "./mood.ts";
 export const REST_FACE = { smile: 0.72, open: 0, round: 0, brow: 0, inner: 0, knit: 0, odd: 0, lid: 0, big: 0, cheeks: 0.2, wink: 0, lookX: 0, lookY: 0, yaw: 0, pitch: 0, roll: 0, hop: 0 };
 export type Look = typeof REST_FACE;
 const look = (x: Partial<Look>): Look => ({ ...REST_FACE, ...x });
+/** A feeling `age` seconds after it came: the mouth closes to a smile and the brows sink, as with people; what is thought about or felt sorry for stays. */
+export function softened(x: Look, age: number): Look {
+  const t = Math.max(0, Math.min(1, (age - 1.6) / 2)), s = t * t * (3 - 2 * t); if (!s || x.smile < 0.6) return x;
+  return { ...x, open: x.open * (1 - s), round: x.round * (1 - s), smile: x.smile - Math.max(0, x.smile - 0.9) * 0.6 * s, brow: x.brow * (1 - 0.6 * s), big: x.big * (1 - 0.7 * s), odd: x.odd * (1 - 0.5 * s), cheeks: x.cheeks - Math.max(0, x.cheeks - 0.3) * 0.6 * s, lid: x.lid * (1 - 0.6 * s) };
+}
 export const FACE: Record<Mood, Look> = {
   calm: look({}),
   hello: look({ smile: 1.25, open: 0.34, brow: 0.55, cheeks: 0.8, roll: 0.05, pitch: -0.12, hop: 0.35 }),

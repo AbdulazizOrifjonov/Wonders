@@ -17,7 +17,7 @@ export function Hero({ slides: given, prev, next, label }: { slides: Slide[]; pr
   const bot = useBot(), slides = given.map((s) => ({ ...s, art: s.art === "teacher" ? bot : s.art }));
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(true);
-  const { box, show, live } = useStage(slides.map((s) => (isLook(s.art) ? null : s.art)), { fog: "#0b2f83" }), from = useRef<number | null>(null), hold = useRef(false);
+  const { box, show, live } = useStage(slides.map((s) => (isLook(s.art) ? null : s.art))), from = useRef<number | null>(null), hold = useRef(false);
 
   useEffect(() => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) setAuto(false); }, []);
   useEffect(() => { if (live) show.current?.go(at); }, [at, live, show]);

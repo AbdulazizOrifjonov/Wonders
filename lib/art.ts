@@ -10,7 +10,7 @@ export const MAIN = 320;
 export const fileOf = (name: string) => `${isLook(name) ? "who-" : ""}${name}.webp`;
 /** Every size of a picture: the browser takes the one that fits the place and the screen, so nothing is stretched and the edges stay sharp. */
 /** A device keeps the pictures for a week; when the 3D ones are photographed anew, a new number here brings them to everybody at once. */
-export const SHOT = { "3d": "?v=6", emoji: "" };
+export const SHOT = { "3d": "?v=7", emoji: "" };
 export const sharp = (kind: keyof typeof WIDTHS, file: string, sizes: string) => ({
   src: `/${kind}/${file}${SHOT[kind]}`, srcSet: WIDTHS[kind].map((w) => `/${kind}/${w === MAIN ? "" : `${w}/`}${file}${SHOT[kind]} ${w}w`).join(", "), sizes, alt: "", draggable: false,
 });

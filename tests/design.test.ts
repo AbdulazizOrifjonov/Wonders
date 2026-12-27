@@ -21,6 +21,10 @@ test("every icon that the pages name is in the icon sheet", () => {
   const used = code.flatMap(([f, s]) => [...s.matchAll(/<Icon name="([^"]+)"|icon[:=] ?"([^"]+)"|row\("([^"]+)"/g)].map((m) => [f, m[1] ?? m[2] ?? m[3]]));
   assert.ok(used.length > 40); assert.deepEqual(used.filter(([, n]) => !sheet.has(n)), []);
 });
+test("the address of the icon sheet carries what is in it: a device keeps the sheet for a week, and the three lines of the panel were missing there", () => {
+  assert.match(readFileSync("components/Icon.tsx", "utf8"), /\/icons\.svg\?v=\$\{process\.env\.ICONS\}#/); assert.match(readFileSync("next.config.ts", "utf8"), /ICONS = createHash\("sha256"\)\.update\(readFileSync\("public\/icons\.svg"\)\)\.digest\("hex"\)\.slice\(0, 8\)/);
+  assert.deepEqual(code.filter(([f, s]) => !f.endsWith("Icon.tsx") && /["'`(]\/icons\.svg/.test(s)).map(([f]) => f), [], "nobody else asks for it");
+});
 test("neither the topics nor the signs of a duel are emoji", () => {
   const sheet = readFileSync("public/icons.svg", "utf8"); for (const name of [...topics.map((x) => x.icon), ...SAYS.map((x) => x[0])]) assert.ok(sheet.includes(`<symbol id="${name}"`), name);
   const faces = /[\u{1f440}\u{1f44b}\u{1f466}-\u{1f487}\u{1f600}-\u{1f64f}\u{1f90c}-\u{1f90f}\u{1f918}-\u{1f93e}\u{1f9d1}-\u{1f9df}]/u; assert.deepEqual([...topics, ...pictures].flatMap((g) => g.words).filter((w) => faces.test(w.icon)).map((w) => w.en), []);

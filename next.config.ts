@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
@@ -12,8 +13,10 @@ const PICTURES = { headers: [{ key: "Cache-Control", value: "public, max-age=604
 const FILES = [["Wonders.apk", "application/vnd.android.package-archive"], ["Wonders-Setup.exe", "application/vnd.microsoft.portable-executable"]].map(([name, type]) => ({ source: `/app/${name}`, headers: [{ key: "Content-Type", value: type }, { key: "Content-Disposition", value: `attachment; filename="${name}"` }, { key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] }));
 /** When this version was made (scripts/version.ts); every page carries it, and lib/useUpdate.ts compares it with the newest one of the site. */
 const BUILT = existsSync("public/version.json") ? String(JSON.parse(readFileSync("public/version.json", "utf8")).at) : "";
+/** The icons change now and then while devices keep the sheet for a week: its address carries what is in it, so a new icon is never missing on an old copy. */
+const ICONS = createHash("sha256").update(readFileSync("public/icons.svg")).digest("hex").slice(0, 8);
 const config: NextConfig = {
-  env: { BUILT },
+  env: { BUILT, ICONS },
   // Every page exists ready-made in app/[lang]. The visitor sees no language in the address: their cookie leads them to the right folder.
   rewrites: async () => ({ beforeFiles: [], fallback: [], afterFiles: LANGS.flatMap((lang) => {
     const has = lang === "en" ? undefined : [{ type: "cookie" as const, key: "lang", value: lang }];

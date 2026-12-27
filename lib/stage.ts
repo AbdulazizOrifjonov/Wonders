@@ -9,14 +9,14 @@ import { prepare } from "./studio";
 const spring = (value: number, stiff: number, damp: number) => ({ value, speed: 0, pull(goal: number, step: number) { this.speed += ((goal - this.value) * stiff - this.speed * damp) * step; this.value += this.speed * step; return this.value; } });
 
 /** `shade` is how dark the shadow on the floor is: strong on the navy banner, soft on a white card. */
-export type Options = { fog?: string; spin?: number; size?: number; floor?: number; shade?: number };
+export type Options = { spin?: number; size?: number; floor?: number; shade?: number };
 /** `weak`: a phone. It saves from the start, and draws no more than 60 pictures a second on a screen that could show 120. */
 export type Setup = { /** null: an empty place, the page shows something of its own there */ names: (ModelName | null)[]; start: number; options: Options; weak: boolean };
 /** The place on the page: its size, `exact` in the pixels of the screen where the browser knows it, and whether somebody sees it. */
 export type View = { width: number; height: number; exact?: [number, number]; ratio: number; seen: boolean };
 /** "tired": even the most thrifty drawing is too slow here, a still picture serves better. */
 export type Say = "ready" | "tired";
-export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, start, options: { fog, spin = 0, size: big = 1.06, floor = -1.5, shade = 0.5 }, weak }: Setup, view: View, say: (say: Say) => void) {
+export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, start, options: { spin = 0, size: big = 1.06, floor = -1.5, shade = 0.5 }, weak }: Setup, view: View, say: (say: Say) => void) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   // The drawing always has at least the pixels of the screen, one to one, so the edges are sharp. A plain screen gets twice as many.
   // A weak graphics card saves elsewhere: first these extra pixels, then the shadows move every other frame, then the whole scene does.
@@ -25,8 +25,7 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
   renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40), rail = new THREE.Group();
   prepare(renderer, scene);
-  if (fog) scene.fog = new THREE.Fog(fog, 9, 14); // objects waiting at the sides sink into the blue of the banner
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.ShadowMaterial({ color: "#020b2b", opacity: shade, fog: false }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.ShadowMaterial({ color: "#020b2b", opacity: shade }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = floor; ground.receiveShadow = true; scene.add(rail, ground);
 
   const n = names.length;
@@ -69,11 +68,11 @@ export function stage(canvas: HTMLCanvasElement | OffscreenCanvas, { names, star
     items.forEach((item, i) => {
       if (!item) return;
       const turn = (((i - place.value) % n) + n) % n, d = turn > n / 2 ? turn - n : turn, away = Math.min(1, Math.abs(d)), { holder } = item;
-      holder.visible = Math.abs(d) < 1.7; if (!holder.visible) return;
+      const near = 1 - away * 2; holder.visible = near > 0; if (!holder.visible) return; // one object at a time: the old one is gone before the new one comes, and nothing waits at the sides
       if (item.born < 0) item.born = clock;
       const age = clock - item.born, grown = 1 - Math.exp(-age * 5) * Math.cos(age * 9); // springs up when it first appears
       const breath = clock * 0.9 + i * 1.7;
-      const [side, deep, twist, large] = [2.15, 2.1, 0.75, big - away * 0.32];
+      const [side, deep, twist, large] = [2.15, 2.1, 0.75, big * near * (2 - near)];
       holder.position.set(d * side, Math.sin(breath) * 0.075 - away * 0.1, -Math.abs(d) * deep);
       holder.rotation.set(pitch.value + Math.sin(breath * 0.7) * 0.05, d * Math.PI * twist + turnBy + (yaw.value + Math.sin(breath * 0.62) * 0.3) * (1 - away * 0.6) + (1 - Math.min(1, grown)) * 2, -place.speed * 0.07 * (1 - away * 0.5));
       holder.scale.setScalar(large * Math.max(0.01, grown));
