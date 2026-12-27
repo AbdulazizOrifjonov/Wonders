@@ -113,7 +113,7 @@ export function Tutor({ t, locale, starters }: { t: Ui; locale: Locale; starters
           </div><p className="px-3 pt-1.5 pb-0.5 text-center text-xs text-soft">{engine === "claude" ? t.tutorClaude : engine === "own" ? t.tutorOwn : t.tutorNote}</p>
         </form>
       </div>
-      <Sheet open={voices} onClose={() => setVoices(false)} title={t.voiceAi} close={t.close}>{voices && <Voices t={t} locale={locale} />}</Sheet>
+      <Sheet open={voices} onClose={() => setVoices(false)} title={t.voiceAi} close={t.close} full>{voices && <Voices t={t} locale={locale} />}</Sheet>
       {live && <LiveTalk t={t} locale={locale} lang={lang} setLang={setLang} ask={ask} cancel={cancel} onClose={() => setLive(false)} />}
     </div>
   );

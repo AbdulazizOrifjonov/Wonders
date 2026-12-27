@@ -30,7 +30,7 @@ export function Voices({ t, locale }: { t: Ui; locale: Lang }) {
   };
   return (
     <div>
-      <div className={`sticky top-3 z-1 overflow-hidden rounded-3xl shadow-[0_18px_30px_-22px_#0b2f83] ${LIGHT}`}>{teacher ? <Person name={teacher} hold={face} mood={heard ? "explain" : "hello"} className="mt-3 h-48 sm:h-60" /> : <div className="mt-3 h-48 sm:h-60" />}</div>
+      <div className={`sticky top-(--head,.75rem) z-1 overflow-hidden rounded-3xl shadow-[0_18px_30px_-22px_#0b2f83] ${LIGHT}`}>{teacher ? <Person name={teacher} hold={face} mood={heard ? "explain" : "hello"} className="mt-3 h-48 sm:h-60" /> : <div className="mt-3 h-48 sm:h-60" />}</div>
       <p className="mt-3 mb-2 flex items-baseline justify-between gap-3"><b className="font-semibold">{t.pickTeacher}</b>{teacher && <span key={teacher} className="rise text-right text-sm text-soft">{t[`look_${teacher}`]}</span>}</p>
       {teacher && <><Looks value={teacher} onPick={(l) => void hear(used.current[SEX[l]], l)} group="teacher" t={t} />
         <p className="mt-6 mb-2 font-semibold">{t.pickVoice}</p>

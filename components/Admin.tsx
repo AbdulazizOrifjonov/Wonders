@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminText } from "@/content/admin";
 import { admin, enter, type Answers } from "@/lib/admin";
@@ -39,7 +38,7 @@ export function Admin({ a, t, locale }: Props) {
   if (state === null) return <p role="status" className="text-center text-soft">{a.load}</p>;
   if (state === "name") return <OwnName a={a} onDone={look} />;
   if (state === "net" || state === "store" || state === "many") return <Box title={state === "many" ? a.many : a.net}><button type="button" onClick={look} className="btn w-full">{a.again}</button></Box>;
-  if (typeof state === "string") return <Door a={a} t={t} state={state} boss={me.user === BOSS} onTicket={come} onDone={look} />;
+  if (typeof state === "string") return <Door a={a} t={t} state={state} onTicket={come} onDone={look} />;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <div role="tablist" className="no-bar flex gap-2 overflow-x-auto">{([["stats", a.stats, "gauge"], ["users", a.users, "users"], ["news", a.newsTab, "megaphone"]] as const).map(([id, name, icon]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`chip shrink-0 ${tab === id ? "bg-fill text-white" : ""}`}><Icon name={icon} className="size-5" />{name}</button>)}</div>
@@ -47,14 +46,15 @@ export function Admin({ a, t, locale }: Props) {
     </div>
   );
 }
-/** The way in: a ticket from the owner's computer, read by the camera; the password too, when one is set in Vercel. */
-function Door({ a, t, state, boss, onTicket, onDone }: { a: AdminText; t: Ui; state: string; boss: boolean; onTicket: (ticket: string) => void; onDone: () => void }) {
-  const [scan, setScan] = useState(false), old = state === "ticket";
+/** The way in on a device where the owner is not signed in yet: the username and the password, once. Behind it a ticket from the owner's computer, read by the camera. */
+function Door({ a, t, state, onTicket, onDone }: { a: AdminText; t: Ui; state: string; onTicket: (ticket: string) => void; onDone: () => void }) {
+  const [scan, setScan] = useState(false), old = state === "ticket", lost = state === "lost";
   return (
-    <Box title={old ? a.old : a.door} text={old ? a.oldText : a.onlyOwner}>
-      <ol className="space-y-3">{[a.step1, a.step2, a.step3].map((s, i) => <li key={s} className="flex gap-3"><b className="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-blue">{i + 1}</b><span className="pt-1">{s}</span></li>)}</ol>
-      <button type="button" onClick={() => setScan(true)} className="btn mt-5 w-full"><Icon name="qr-code" />{a.scan}</button>
-      {boss && state === "who" ? <details className="mt-5 border-t border-line pt-4"><summary className="min-h-11 cursor-pointer py-2 font-medium text-blue">{a.byWord}</summary><p className="mb-4 text-soft">{a.wrongText}</p><UserName t={t} first={BOSS} onDone={onDone} /></details> : !boss && <Link href="/profile" className="btn btn-soft mt-3 w-full">{a.toProfile}</Link>}
+    <Box title={old ? a.old : a.door} text={old ? a.oldText : lost ? a.lostText : state === "who" ? a.wrongText : a.onlyOwner}>
+      {!lost && <UserName t={t} first={BOSS} onDone={onDone} />}
+      <details open={old || lost} className={lost ? "" : "mt-5 border-t border-line pt-3"}><summary className="min-h-11 cursor-pointer py-2 font-medium text-blue">{a.byCode}</summary>
+      <ol className="mt-3 space-y-3">{[a.step1, a.step2, a.step3].map((s, i) => <li key={s} className="flex gap-3"><b className="grid size-8 shrink-0 place-items-center rounded-full bg-tint text-blue">{i + 1}</b><span className="pt-1">{s}</span></li>)}</ol>
+      <button type="button" onClick={() => setScan(true)} className="btn btn-soft mt-5 w-full"><Icon name="qr-code" />{a.scan}</button></details>
       {scan && <QrScan t={t} hint={a.scanHint} onText={(text) => { const ticket = ticketIn(text); if (ticket) onTicket(ticket); return !!ticket; }} onClose={() => setScan(false)} />}
     </Box>
   );

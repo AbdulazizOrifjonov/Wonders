@@ -46,6 +46,15 @@ export function redis(url: string, token: string): Store {
     get: async (key) => { const v = await ask("GET", key); return v === null ? null : JSON.parse(v); }, set: async (key, value, seconds) => void (await ask("SET", key, JSON.stringify(value), "EX", seconds)), drop: async (key) => void (await ask("DEL", key)),
   };
 }
+/** On the day a database is connected it is empty, while the names, the pictures and the progress of everybody still lie in the cache. What the database does not know is taken over from there when it is
+    asked for, so nobody loses a name, and the owner of the site stays its owner. Only what has to last; the rest begins anew. */
+const LASTS = /^(person|copy|photo|board|users|news)/;
+export const moved = (to: Store, from: Store): Store => ({
+  ...to,
+  get: async <T>(key: string) => { const v = await to.get<T>(key); if (v !== null || !LASTS.test(key)) return v; const old = await from.get<T>(key).catch(() => null); if (old !== null) await to.set(key, old, LONG); return old; },
+  drop: async (key) => { await to.drop(key); if (LASTS.test(key)) await from.drop(key).catch(() => {}); },
+  all: async <T>(list: string) => ({ ...(LASTS.test(list) ? await from.all<T>(list).catch(() => ({})) : {}), ...(await to.all<T>(list)) }), // a name that was given up stands in the new list as null, and covers the old line
+});
 function vercel(): Store {
   const box = () => getCache({ namespace: "wonders" });
   const plain: Plain = { get: async <T>(key: string) => ((await box().get(key)) as T | undefined) ?? null, set: async (key, value, seconds) => box().set(key, value, { ttl: Math.min(seconds, LONG) }), drop: async (key) => box().delete(key) };
@@ -65,7 +74,7 @@ export function memory(now: () => number = Date.now): Store {
 const shared = globalThis as { wondersStore?: Store; wondersBrief?: Store };
 export function store(): Store {
   const e = process.env, url = e.KV_REST_API_URL || e.UPSTASH_REDIS_REST_URL, token = e.KV_REST_API_TOKEN || e.UPSTASH_REDIS_REST_TOKEN;
-  return (shared.wondersStore ??= url && token ? redis(url, token) : e.VERCEL ? vercel() : memory());
+  return (shared.wondersStore ??= url && token ? (e.VERCEL ? moved(redis(url, token), vercel()) : redis(url, token)) : e.VERCEL ? vercel() : memory());
 }
 /** For what lives a few minutes and is asked about every second, calls and battles: Vercel's cache even when there is a database, whose free share would be gone after two thousand battles. */
 export const brief = (): Store => (process.env.VERCEL ? (shared.wondersBrief ??= vercel()) : store());

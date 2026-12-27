@@ -1,25 +1,26 @@
 import { username } from "@/lib/arena";
-import { boss, givePass, goodPass, goodTicket, ready } from "@/lib/boss";
+import { boss, fair, givePass, goodPass, goodTicket, ready } from "@/lib/boss";
 import { daily, foreign, visitor } from "@/lib/limit";
 import { live } from "@/lib/live";
 import { news } from "@/lib/news";
-import { BOSS, ownersName } from "@/lib/owner";
+import { BOSS, OWNED, ownersName } from "@/lib/owner";
 import { players } from "@/lib/players";
 import { store } from "@/lib/store";
 
 const LIVE = { headers: { "Cache-Control": "no-store" } }, tries = daily(60, 400), asks = daily(20_000, 60_000), PAGE = 50;
 const no = (error: string, status: number) => Response.json({ error }, { status, ...LIVE });
-/** Everything of the admin panel. "door" takes a ticket from the owner's computer; "in" takes the username, the key made of the password, and the name; all the rest takes the pass that it gives. */
+/** Everything of the admin panel. "door" takes a ticket from the owner's computer; "in" takes the username and the key made of the password, and the name when ADMIN_PASSWORD is set; all the rest takes the pass that it gives. */
 export async function POST(request: Request) {
   if (foreign(request)) return no("who", 403); const a = await request.json().catch(() => null), box = store(); if (!a || typeof a !== "object") return no("ask", 400);
   try {
     if (a.do === "door") return !tries(visitor(request)) ? no("many", 429) : (await goodTicket(box, a.ticket)) ? Response.json({ pass: await givePass(box, "door") }, LIVE) : no("ticket", 403);
     if (a.do === "in") {
-      if (username(a.user) !== BOSS) return no("who", 403); if (!ready()) return no("setup", 409); if (!tries(visitor(request))) return no("many", 429);
+      if (username(a.user) !== BOSS) return no("who", 403); if (!tries(visitor(request))) return no("many", 429);
+      if (!ready()) { const me = await players().own(BOSS, a.key); return !me ? ((await fair(box, "", true)) ? no("who", 403) : no("many", 429)) : me.since !== OWNED ? no("lost", 409) : Response.json({ pass: await givePass(box, { own: me.trace }) }, LIVE); }
       const b = await boss(box, a.key); if (typeof b === "string") return b === "many" ? no(b, 429) : no("who", 403);
       return ownersName(a.name) ? Response.json({ pass: await givePass(box) }, LIVE) : no("name", 403);
     }
-    if (!asks(visitor(request))) return no("many", 429); if (!(await goodPass(box, a.pass))) return no("pass", 401);
+    if (!asks(visitor(request))) return no("many", 429); if (!(await goodPass(box, a.pass, ready() ? null : await players().trace(BOSS)))) return no("pass", 401);
     if (a.do === "now") return Response.json(await live().now(), LIVE);
     if (a.do === "look") return Response.json(await live().numbers(await players().users()), LIVE);
     if (a.do === "users") {
