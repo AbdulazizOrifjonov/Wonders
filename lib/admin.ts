@@ -8,7 +8,7 @@ import { parse } from "./progress";
 import { getMe, useMe } from "./useMe";
 
 /** The answers of app/api/admin. */
-export type Answers = { door: { pass: string }; in: { pass: string }; now: Pick<Numbers, "now" | "online" | "today">; look: Numbers; users: { now: number; all: number; users: (Row & { user: string })[] }; news: { news: News[] }; drop: { news: News[] }; list: { news: News[] } };
+export type Answers = { door: { pass: string }; in: { pass: string }; now: Pick<Numbers, "now" | "online" | "today">; look: Numbers; users: { now: number; all: number; users: (Row & { user: string })[] }; remove: { user: string }; rename: { user: string }; news: { news: News[] }; drop: { news: News[] }; list: { news: News[] } };
 const KEY = "wonders.admin", YOUNG = 20_000; let pass = "", given = 0;
 const ask = async <K extends keyof Answers>(what: K, more: object): Promise<Answers[K] | string> => { try { const r = await fetch("/api/admin", { method: "POST", body: JSON.stringify({ do: what, ...more }), cache: "no-store", signal: AbortSignal.timeout(25_000) }), x = await r.json().catch(() => null); return r.ok && x ? x : String(x?.error ?? "net"); } catch { return "net"; } };
 const have = () => { try { pass ||= localStorage.getItem(KEY) ?? ""; } catch { /* private mode: only until the page closes */ } return pass; };
