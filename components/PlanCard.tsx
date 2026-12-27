@@ -21,8 +21,8 @@ export function PlanCard({ t, className = "" }: { t: Ui; className?: string }) {
   const fresh = !plan && !p.cards.length && !p.saved.length && !p.games;
   useEffect(() => { if (!fresh || way() !== "none" || greets(p, me.user) || !asksPlan()) return; planAsked(); router.replace("/start"); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the app opens
   return (
-    <Link href="/start" className={`tile tap rise flex items-center gap-4 p-4 pr-5 ${className}`}>
-      {plan ? <Ring share={today / p.goal} width={9} className="size-18 shrink-0"><Art name="target" className="size-11" /></Ring> : <Art name="target" className="size-18 shrink-0" />}
+    <Link href="/start" className={`tile tap rise flex items-center gap-3 p-4 sm:gap-4 sm:pr-5 ${className}`}>
+      {plan ? <Ring share={today / p.goal} width={9} className="size-16 shrink-0 sm:size-18"><Art name="target" className="size-10 sm:size-11" /></Ring> : <Art name="target" className="size-16 shrink-0 sm:size-18" />}
       <span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{plan ? `${t.planYours}: ${short(plan.level)} → ${short(plan.goal)}` : t.planTitle}</b><span className="mt-0.5 block text-soft text-pretty">{plan ? `${fill(t.planToday, today, { m: String(p.goal) })} · ${t.planUntil.replace("{date}", dated(Date.parse(`${plan.until}T12:00:00`)))}` : t.planCard}</span></span><Icon name="caret-right" className="size-5 text-soft" /></Link>
   );
 }

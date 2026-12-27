@@ -29,7 +29,7 @@ export default async function Home() {
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-2"><h1 className="flex items-center gap-1.5 text-lg font-bold lg:sr-only"><Star className="size-8 shrink-0 max-[23rem]:hidden" />Wonders</h1><div className="ml-auto flex items-center gap-2 sm:gap-3"><Link href="/premium" className="tile tap flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2 font-semibold sm:pr-5"><Art name="crown" className="size-8" />{t.premium}</Link><Streak label={t.streakDays} /></div></div>
+      <div className="@container mb-4"><div className="flex items-center justify-between gap-2"><h1 className="flex items-center gap-1.5 text-lg font-bold lg:sr-only"><Star className="size-8 shrink-0 @max-[22rem]:hidden" />Wonders</h1><div className="ml-auto flex items-center gap-2 sm:gap-3"><Link href="/premium" className="tile tap flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2 font-semibold sm:pr-5 @max-[19.5rem]:pr-2"><Art name="crown" className="size-8" /><span className="@max-[19.5rem]:sr-only">{t.premium}</span></Link><Streak label={t.streakDays} /></div></div></div>
       <First t={t} />
       <Install t={t} />
       <NewsCard t={{ news: t.news, newsClose: t.newsClose }} />

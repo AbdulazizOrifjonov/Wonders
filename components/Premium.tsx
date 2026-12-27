@@ -41,15 +41,15 @@ export function Premium({ t, back, close }: { t: Ui; back: string; close: string
         <p className="rise mt-2 text-center text-white/80" style={{ "--i": 1 } as React.CSSProperties}>{OPEN || on ? <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 font-semibold text-white"><Icon name="check" className="size-4" />{OPEN || !on ? t.premiumAlready : `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}`}</span> : t.premiumLead}</p>
         {OPEN && <p className="rise mt-3 text-center text-balance text-white/80" style={{ "--i": 1 } as React.CSSProperties}>{t.premiumAll}</p>}
 
-        <fieldset className="rise relative mt-7 min-w-0 overflow-hidden rounded-3xl border border-white/20 bg-[#0c379a]/90" style={{ "--i": 2 } as React.CSSProperties}><legend className="sr-only">{t.choosePlan}</legend>
+        <div className="@container"><fieldset className="rise relative mt-7 min-w-0 overflow-hidden rounded-3xl border border-white/20 bg-[#0c379a]/90" style={{ "--i": 2 } as React.CSSProperties}><legend className="sr-only">{t.choosePlan}</legend>
           <span aria-hidden className="absolute inset-x-0 top-0 h-28 p-1.5 transition-transform duration-500 ease-out" style={{ transform: `translateY(${at * 100}%)` }}><span className="block size-full rounded-[1.1rem] border border-sky/70 bg-[#2a6df0]/70" /></span>
           {PLANS.map((p) => { const { total, usual, off } = cost(p.id), mine = p.id === plan; return (
-            <label key={p.id} className="relative flex h-28 cursor-pointer items-center gap-3 px-4 sm:gap-4 sm:px-6">
+            <label key={p.id} className="relative flex h-28 cursor-pointer items-center gap-3 px-4 sm:gap-4 sm:px-6 @max-[17rem]:gap-2 @max-[17rem]:px-3">
               <input type="radio" name="plan" value={p.id} checked={mine} onChange={() => setPicked(p.id)} className="peer sr-only" />
               <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors duration-300 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky ${mine ? "border-sky bg-sky text-navy" : "border-white/55"}`}>{mine && <Icon name="check" className="pop size-4" />}</span>
-              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl leading-tight font-semibold sm:text-2xl">{names[p.id]}{off > 0 && <span className="rounded-lg bg-sky px-2 py-0.5 text-sm font-bold text-navy">-{off}%</span>}</span><span className="mt-1 block text-white/75">{p.months} {t.months}</span></span>
-              <span className="text-right">{off > 0 && <s className="block text-sm text-white/65">{money(usual)} {t.sum}</s>}<b className="block text-lg font-semibold whitespace-nowrap sm:text-2xl">{money(p.price)} {p.months > 1 ? t.perMonth : t.sum}</b>{off > 0 && <span className="block text-sm text-white/75">{money(total)} {t.sum}</span>}</span>
-            </label>); })}</fieldset>
+              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-tight font-semibold sm:text-2xl">{names[p.id]}{off > 0 && <span className="rounded-lg bg-sky px-2 py-0.5 text-sm font-bold text-navy @max-[17rem]:hidden">-{off}%</span>}</span><span className="mt-1 block text-white/75 @max-[17rem]:text-sm">{p.months} {t.months}</span></span>
+              <span className="text-right">{off > 0 && <s className="block text-sm text-white/65">{money(usual)} {t.sum}</s>}<b className="block font-semibold whitespace-nowrap sm:text-2xl @max-[17rem]:text-sm">{money(p.price)} {p.months > 1 ? t.perMonth : t.sum}</b>{off > 0 && <span className="block text-sm text-white/75">{money(total)} {t.sum}</span>}</span>
+            </label>); })}</fieldset></div>
 
         <h2 className="mt-8 mb-3 px-1 text-sm font-semibold tracking-wide text-white/75 uppercase">{t.included}</h2>
         <p className="-mt-2 mb-3 px-1 text-sm text-white/75">{t.incTap}</p>

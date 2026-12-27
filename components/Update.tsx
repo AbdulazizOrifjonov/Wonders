@@ -33,10 +33,10 @@ export function UpdateRow({ t, locale }: Of) {
   const { newer, mine, step, dot, old } = useUpdate(), load = step === "load";
   return (
     <>
-      <li className="tile flex min-h-16 items-center gap-4 py-2 pr-3 pl-5 text-lg">
+      <li className="tile flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2 pr-3 pl-5 text-lg sm:gap-x-4">
         <span className="relative shrink-0"><Icon name="arrows-clockwise" className="size-7 text-blue" />{dot && <Dot />}</span>
-        <span className="min-w-0 flex-1 leading-tight">{t.updateApp}<span role="status" className={`mt-0.5 block text-sm ${step === "fail" ? "text-bad" : "text-soft"}`}>{load ? t.updLoad : step === "fail" ? t.updFail : newer ? t.updNew : step === "same" ? t.updSame : mine ? fill(t.updMine, moment(mine, locale)) : ""}</span></span>
-        <button type="button" onClick={update} disabled={load} aria-label={t.updateApp} className={`btn shrink-0 px-4 text-base ${newer ? "" : "btn-soft"}`}>{load ? <Spin /> : t.freshGo}</button>
+        <span className="flex-[1_1_6.7rem] leading-tight">{t.updateApp}<span role="status" className={`mt-0.5 block text-sm ${step === "fail" ? "text-bad" : "text-soft"}`}>{load ? t.updLoad : step === "fail" ? t.updFail : newer ? t.updNew : step === "same" ? t.updSame : mine ? fill(t.updMine, moment(mine, locale)) : ""}</span></span>
+        <button type="button" onClick={update} disabled={load} aria-label={t.updateApp} className={`btn ml-auto shrink-0 px-4 text-base ${newer ? "" : "btn-soft"}`}>{load ? <Spin /> : t.freshGo}</button>
       </li>
       {old && <li className="tile p-5"><Renew t={t} /></li>}
     </>

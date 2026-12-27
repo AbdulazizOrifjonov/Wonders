@@ -42,19 +42,19 @@ export function Library({ t, locale }: { t: Ui; locale: string }) {
 
       <BattleTile t={t} className="mt-5" />
 
-      <Link href={scan} className={`tile tap rise relative mt-5 flex items-center gap-4 overflow-hidden border-2 border-dashed p-4 transition-colors sm:gap-6 sm:p-5 ${over ? "border-fill bg-tint" : "border-sky"}`} style={turn(4)}>
-        <span className="ribbon">{t.isNew}</span><Art name="camera" className={`size-24 transition-transform duration-300 sm:size-32 ${over ? "scale-110" : ""}`} />
-        <span className="min-w-0 flex-1 pr-6"><b className="block text-lg font-semibold text-balance sm:text-xl">{over ? t.dropNow : t.scanTitle}</b><span className="mt-1 block text-soft">{t.scanTile}</span>
+      <Link href={scan} className={`tile tap rise relative mt-5 flex items-center gap-3 overflow-hidden border-2 border-dashed p-4 transition-colors sm:gap-6 sm:p-5 ${over ? "border-fill bg-tint" : "border-sky"}`} style={turn(4)}>
+        <span className="ribbon">{t.isNew}</span><Art name="camera" className={`size-18 shrink-0 transition-transform duration-300 sm:size-32 ${over ? "scale-110" : ""}`} />
+        <span className="min-w-0 flex-1 sm:pr-6"><b className="block pr-9 text-lg leading-tight font-semibold text-balance sm:pr-0 sm:text-xl">{over ? t.dropNow : t.scanTitle}</b><span className="mt-1 block text-soft">{t.scanTile}</span>
           <span className="mt-3 flex flex-wrap gap-2 text-sm font-semibold text-blue"><span className="flex items-center gap-1.5"><Icon name="camera" className="size-5" />{t.camOpen}</span><span className="flex items-center gap-1.5"><Icon name="upload-simple" className="size-5" />{t.camChoose}</span></span></span></Link>
 
       <h2 className="mt-9 mb-4 text-xl font-semibold">{t.groups}</h2>
-      <div className="rise relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(4)}><p className="flex-1 text-lg text-balance">{t.groupsHint}</p><Art name="folder" className="float -my-6 size-28 sm:size-36" /></div>
+      <div className="rise relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-5 text-white sm:px-8" style={turn(4)}><p className="min-w-0 flex-1 text-balance sm:text-lg">{t.groupsHint}</p><Art name="folder" className="float -my-4 size-24 sm:-my-6 sm:size-36" /></div>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">{p.groups.map((g, i) => <li key={g.name} className="rise" style={turn(i + 5)}><Link href={`/library?group=${encodeURIComponent(g.name)}`} className="tile tap flex items-center gap-4 px-5 py-4"><Icon name="folder-simple" className="size-8 text-blue" /><b className="min-w-0 flex-1 truncate text-lg font-semibold">{g.name}</b><span className="text-soft">{g.words.length} {t.wordsCount}</span><Icon name="caret-right" className="size-5 text-soft" /></Link></li>)}
         <li className="rise" style={turn(p.groups.length + 5)}><button type="button" onClick={() => setMaking(true)} className="flex min-h-18 w-full items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-sky text-lg font-semibold text-blue transition-colors hover:bg-tint"><Icon name="plus" />{t.newGroup}</button></li></ul>
       <Sheet open={making} onClose={() => setMaking(false)} title={t.newGroup} close={t.close}><NewGroup t={t} onDone={(name) => { setMaking(false); router.push(`/library?group=${encodeURIComponent(name)}`); }} /></Sheet>
 
       <h2 className="mt-9 mb-4 flex items-baseline gap-3 text-xl font-semibold">{t.saved}<span className="text-base font-normal text-soft">{p.saved.length}</span></h2>
-      {p.saved.length === 0 ? <div className="tile rise flex items-center gap-5 p-6 text-soft" style={turn(6)}><Art name="book" className="size-24" /><p className="flex-1">{t.savedEmpty}</p></div>
+      {p.saved.length === 0 ? <div className="tile rise flex items-center gap-4 p-5 text-soft sm:gap-5 sm:p-6" style={turn(6)}><Art name="book" className="size-18 shrink-0 sm:size-24" /><p className="min-w-0 flex-1">{t.savedEmpty}</p></div>
         : <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">{p.saved.slice(0, n).map((s, i) => <WordRow key={s.word} word={s.word} sub={meaning(s, locale)} turn={i + 6}><Speak text={s.word} label={t.listen2} /><button type="button" aria-label={`${t.remove}: ${s.word}`} onClick={() => update((x) => toggleSaved(x, s))} className="round"><Icon name="trash" className="size-5" /></button></WordRow>)}{more && <li ref={end} aria-hidden className="h-px" />}</ul>}
     </div>
   );
