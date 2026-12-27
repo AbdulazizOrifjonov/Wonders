@@ -1,20 +1,29 @@
 "use client";
+import { useSyncExternalStore } from "react";
 import type { Numbers } from "./live";
 import type { News } from "./news";
 import { BOSS } from "./owner";
 import type { Row } from "./players";
 import { parse } from "./progress";
-import { getMe } from "./useMe";
+import { getMe, useMe } from "./useMe";
 
 /** The answers of app/api/admin. */
-export type Answers = { in: { pass: string }; now: Pick<Numbers, "now" | "online" | "today">; look: Numbers; users: { now: number; all: number; users: (Row & { user: string })[] }; news: { news: News[] }; drop: { news: News[] }; list: { news: News[] } };
-const KEY = "wonders.admin"; let pass = "";
+export type Answers = { door: { pass: string }; in: { pass: string }; now: Pick<Numbers, "now" | "online" | "today">; look: Numbers; users: { now: number; all: number; users: (Row & { user: string })[] }; news: { news: News[] }; drop: { news: News[] }; list: { news: News[] } };
+const KEY = "wonders.admin", YOUNG = 20_000; let pass = "", given = 0;
 const ask = async <K extends keyof Answers>(what: K, more: object): Promise<Answers[K] | string> => { try { const r = await fetch("/api/admin", { method: "POST", body: JSON.stringify({ do: what, ...more }), cache: "no-store", signal: AbortSignal.timeout(25_000) }), x = await r.json().catch(() => null); return r.ok && x ? x : String(x?.error ?? "net"); } catch { return "net"; } };
-/** Asks with the pass of this device; without one, or when it has ended, the username, the password and the name give a new one. */
+const have = () => { try { pass ||= localStorage.getItem(KEY) ?? ""; } catch { /* private mode: only until the page closes */ } return pass; };
+const keep = (x: string) => { pass = x; given = x ? Date.now() : 0; try { if (x) localStorage.setItem(KEY, x); else localStorage.removeItem(KEY); } catch { /* private mode */ } };
+/** Asks with the pass of this device. One that was given a moment ago may not have reached every server of the site yet, so it is tried again. */
+async function withPass<K extends keyof Answers>(what: K, more: object): Promise<Answers[K] | string> { for (;;) { const got = await ask(what, { ...more, pass }); if (got !== "pass" || Date.now() - given > YOUNG) return got; await new Promise((r) => setTimeout(r, 700)); } }
+
+/** A ticket from the owner's computer gives this device a pass; the answer is what went wrong, or null. */
+export async function enter(ticket: string): Promise<string | null> { const got = await ask("door", { ticket }); if (typeof got === "string") return got; keep(got.pass); return null; }
+/** Asks the server. Without a pass, or when it has ended: "door" for a stranger, while the owner's username, password and name give a new one. */
 export async function admin<K extends keyof Answers>(what: K, more: object = {}): Promise<Answers[K] | string> {
-  if (getMe().user !== BOSS) return "who"; try { pass ||= localStorage.getItem(KEY) ?? ""; } catch { /* private mode: only until the page closes */ }
-  if (pass) { const got = await ask(what, { ...more, pass }); if (got !== "pass") return got; }
-  const { user, key } = getMe(); let name = ""; try { name = parse(localStorage.getItem("wonders.progress")).name; } catch { /* none */ }
-  const got = await ask("in", { user, key, name }); if (typeof got === "string") return got; pass = got.pass; try { localStorage.setItem(KEY, pass); } catch { /* private mode */ }
-  return ask(what, { ...more, pass });
+  if (have()) { const got = await withPass(what, more); if (got !== "pass") return got; keep(""); }
+  const { user, key } = getMe(); if (user !== BOSS) return "door"; let name = ""; try { name = parse(localStorage.getItem("wonders.progress")).name; } catch { /* none */ }
+  const got = await ask("in", { user, key, name }); if (typeof got === "string") return got; keep(got.pass); return withPass(what, more);
 }
+const never = () => () => {};
+/** Does this device show the way to the panel? */
+export const useBoss = () => { const mine = useSyncExternalStore(never, () => !!have(), () => false); return useMe().user === BOSS || mine; };

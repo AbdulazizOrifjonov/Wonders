@@ -32,7 +32,7 @@ const unseal = (m: Match, memo: unknown): (Seat | null)[] => {
 
 /** Matches never change, so one that was read is kept: every phone asks for its battle once a second. */
 const seen = new Map<string, Match>(), called = new Map<string, number>(), signed = new Map<string, number>();
-export function duels(words: (level: string) => Word[], own?: Store, clock: () => number = Date.now) {
+export function duels(words: (level: string) => Word[], own?: Store, clock: () => number = Date.now, /** two have come together: the owner sees how many games there are */ begun: () => Promise<void> = async () => {}) {
   const box = own ?? brief(), people = players(own, clock), seat = (id: string, who: Who) => `seat:${id}:${who}`;
   const match = async (id: unknown): Promise<Match | null> => { if (typeof id !== "string" || !/^[a-z0-9]{8}$/.test(id)) return null; const m = seen.get(id) ?? (await box.get<Match>(`match:${id}`)); if (m) { if (seen.size > 60) seen.clear(); seen.set(id, m); } return m; };
   const save = (id: string, who: Who, s: Seat) => box.set(seat(id, who), s, KEEP);
@@ -74,7 +74,7 @@ export function duels(words: (level: string) => Word[], own?: Store, clock: () =
       if (w.m.guest ? w.m.guest.user !== me.user : w.guest && w.guest.person?.user !== me.user) return "full";
       if (w.m.guest) await people.quiet(me.user, w.m.id);
       if (w.guest) return view(w.m, w.host, w.guest, 1, true);
-      const now = clock(), guest: Seat = { joined: now, picks: [], person: me, ...(!yes && { no: now }) }; if (yes || w.m.guest) await save(w.m.id, 1, guest);
+      const now = clock(), guest: Seat = { joined: now, picks: [], person: me, ...(!yes && { no: now }) }; if (yes || w.m.guest) await Promise.all([save(w.m.id, 1, guest), yes && begun()]);
       return view(w.m, w.host, guest, 1, true);
     },
     /** Finds anybody who wants to play now. The first question makes a battle that waits, the next ones carry its number in `mine`. All who wait stand in one row by age:
@@ -87,7 +87,7 @@ export function duels(words: (level: string) => Word[], own?: Store, clock: () =
         const all = [...row, ticket].sort((a, b) => a.at - b.at || (a.user < b.user ? -1 : 1)), i = all.indexOf(ticket); if (i % 2 === 0) break;
         const other = await whole(all[i - 1].id, null);
         if (other && !other.guest && !other.host.left) {
-          const guest: Seat = { joined: now - WAIT + FOUND, picks: [], person: me }; await Promise.all([save(other.m.id, 1, guest), box.set(QUEUE, row.filter((x) => x.id !== other.m.id), 60), ...(own ? [save(own.m.id, 0, { ...own.host, left: now })] : [])]);
+          const guest: Seat = { joined: now - WAIT + FOUND, picks: [], person: me }; await Promise.all([save(other.m.id, 1, guest), begun(), box.set(QUEUE, row.filter((x) => x.id !== other.m.id), 60), ...(own ? [save(own.m.id, 0, { ...own.host, left: now })] : [])]);
           return view(other.m, other.host, guest, 1, true);
         }
         row = row.filter((x) => x !== all[i - 1]);

@@ -19,12 +19,12 @@ const share = (words: number, hard: number) => Math.min(1, Math.max(0, (1 + Math
 /** The chance of the right answer out of four, guesses included. */
 export const chance = (words: number, level: string) => 0.25 + 0.75 * share(words, HARD[level] ?? HARD.mix);
 
-export type Result = { /** 1 won, 0.5 even, 0 lost */ won: 0 | 0.5 | 1; right: number; count: number; level: string; how: How; at: number; /** how long a right answer took, in milliseconds */ pace?: number };
-export type How = "friend" | "random" | "bot";
+export type Result = { /** 1 won, 0.5 even, 0 lost */ won: 0 | 0.5 | 1; right: number; count: number; level: string; how: How; at: number; /** how long a right answer took, in milliseconds */ pace?: number; /** the share that was known, when it is worked out otherwise than with four options */ found?: number };
+export type How = "friend" | "random" | "bot" | "party";
 /** The estimate after a battle: it moves to what the answers show, quickly in the first ten battles, then calmly. A win adds a little, but easy words never lift anybody above what they can prove. */
-export function guess(words: number, rated: number, r: Pick<Result, "won" | "right" | "count" | "level">): number {
+export function guess(words: number, rated: number, r: Pick<Result, "won" | "right" | "count" | "level" | "found">): number {
   if (!r.count) return words;
-  const hard = HARD[r.level] ?? HARD.mix, young = rated < SURE, found = Math.max(0, (r.right / r.count - 0.25) / 0.75), pace = (young ? 0.5 : 0.15) * Math.min(1.5, Math.sqrt(r.count / 10));
+  const hard = HARD[r.level] ?? HARD.mix, young = rated < SURE, found = r.found ?? Math.max(0, (r.right / r.count - 0.25) / 0.75), pace = (young ? 0.5 : 0.15) * Math.min(1.5, Math.sqrt(r.count / 10));
   const next = words * 3 ** (pace * (found - share(words, hard))) * (r.won === 1 && words < hard * 3 ? (young ? 1.04 : 1.01) : 1);
   return Math.min(MOST, Math.max(LEAST, Math.round(next / 10) * 10));
 }

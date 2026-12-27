@@ -4,5 +4,5 @@ const signs = daily(6_000, 1_000_000); // a whole school may stand behind one ad
 /** "Wonders is open on this device." */
 export async function POST(request: Request) {
   const a = foreign(request) || !signs(visitor(request)) ? null : await request.json().catch(() => null);
-  try { return new Response(null, { status: a && (await live().sign(a.device, a.first)) ? 204 : 400 }); } catch (e) { console.error(e); return new Response(null, { status: 503 }); }
+  try { return new Response(null, { status: a && (await live().sign(a.device, a.first, a.fresh)) ? 204 : 400 }); } catch (e) { console.error(e); return new Response(null, { status: 503 }); }
 }

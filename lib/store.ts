@@ -48,7 +48,7 @@ export function redis(url: string, token: string): Store {
 }
 function vercel(): Store {
   const box = () => getCache({ namespace: "wonders" });
-  const plain: Plain = { get: async <T>(key: string) => ((await box().get(key)) as T | undefined) ?? null, set: async (key, value, seconds) => box().set(key, value, { ttl: seconds }), drop: async (key) => box().delete(key) };
+  const plain: Plain = { get: async <T>(key: string) => ((await box().get(key)) as T | undefined) ?? null, set: async (key, value, seconds) => box().set(key, value, { ttl: Math.min(seconds, LONG) }), drop: async (key) => box().delete(key) };
   return { ...plain, ...lists(plain), lasting: false };
 }
 export function memory(now: () => number = Date.now): Store {

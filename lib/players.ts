@@ -13,7 +13,7 @@ export type Person = { user: string; card: Card; /** the number of the picture, 
 /** `key` is made on the learner's phone out of the username and the password, and never shown to anybody: whoever has it is the owner of the name. Only its trace is kept here. */
 type Kept = Person & { trace: string; since: number; /** the experience in the copy of the progress that is kept for the owner */ kept?: number; /** given freely; only the owner of the site sees it */ mail?: string };
 /** One line of the list of all users, for the admin panel. */
-export type Row = { name: string; look: Look; photo: number; level: number; seen: number; since: number; mail?: string };
+export type Row = { name: string; look: Look; photo: number; level: number; seen: number; since: number; mail?: string; /** experience and games; a line written before they were kept has none */ xp?: number; games?: number };
 /** One line of the ranking. */
 export type Place = Pick<Person, "user" | "photo"> & { name: string; look: Look; words: number; rated: number; frame: FrameId | ""; at: number };
 export type Ranking = { top: Place[]; /** from 1; 0 for somebody who is not in it */ place: number; all: number };
@@ -52,7 +52,7 @@ export function players(given?: Store, clock: () => number = Date.now) {
   const box = given ?? store(), quick = given ?? brief();
   const near = lately.get(box) ?? lately.set(box, new Map()).get(box)!;
   const at = (user: string) => `person${ERA}:${user}`, inbox = (user: string) => `calls${ERA}:${user}`, picture = (user: string) => `photo${ERA}:${user}`, copy = (user: string) => `copy${ERA}:${user}`;
-  const read = (user: string) => box.get<Kept>(at(user)), write = async (k: Kept) => { await box.set(at(k.user), k, KEEP); const row: Row = { name: k.card.name, look: k.card.look, photo: k.photo, level: k.card.level, seen: k.seen, since: k.since, ...(k.mail && { mail: k.mail }) }; await box.put(USERS, k.user, row); };
+  const read = (user: string) => box.get<Kept>(at(user)), write = async (k: Kept) => { await box.set(at(k.user), k, KEEP); const row: Row = { name: k.card.name, look: k.card.look, photo: k.photo, level: k.card.level, seen: k.seen, since: k.since, xp: k.card.xp, games: k.card.games, ...(k.mail && { mail: k.mail }) }; await box.put(USERS, k.user, row); };
   /** The owner of a name, or null. */
   const own = async (user: unknown, sent: unknown): Promise<Kept | null> => { const name = username(user); if (!name || !goodKey(sent)) return null; let key: string = sent; if (name === BOSS) { const b = await boss(box, sent, clock); if (typeof b === "object") key = b.key; else if (b !== "none") return null; } const k = await read(name); if (!k || !same(key, k.trace)) return null; if (near.size > 5_000) near.clear(); near.set(name, { trace: k.trace, until: clock() + 60_000, beat: k.seen }); return k; };
   /** The name alone, for the many small questions of a battle. */

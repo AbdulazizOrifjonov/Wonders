@@ -1,6 +1,8 @@
-// Who may open the admin panel (/admin). The code of this site is open to everybody, so the password is not in it: the owner writes it in Vercel as ADMIN_PASSWORD.
-import { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
-import { BOSS } from "./owner.ts";
+// Who may open the admin panel (/admin). The code of this site is open to everybody, so no secret is in it. There are two ways in: a ticket that only the owner's
+// computer can sign (Admin.cmd, scripts/admin.ts), which needs nothing in Vercel, and a password that the owner writes in Vercel as ADMIN_PASSWORD.
+import { createHash, createPublicKey, pbkdf2Sync, randomBytes, timingSafeEqual, verify } from "node:crypto";
+import { DOOR } from "./door.ts";
+import { BOSS, signedPart, TICKET } from "./owner.ts";
 import type { Store } from "./store.ts";
 
 let made: { from: string; keys: string[] } | undefined;
@@ -27,7 +29,16 @@ export async function boss(box: Store, key: unknown, clock: () => number = Date.
   me.wrong--; me.good = now; await box.bump(at, -1, SPAN / 1000); return { key: all[0] };
 }
 
-/** A pass for one device: a long random number, so guessing it is hopeless. A new password ends all of them. */
-export async function givePass(box: Store): Promise<string> { const pass = randomBytes(32).toString("hex"); await box.set(`pass:${hash(pass)}`, hash(keys()![0]), PASS); return pass; }
-export async function goodPass(box: Store, pass: unknown): Promise<boolean> { const all = keys(); return !!all && typeof pass === "string" && /^[0-9a-f]{64}$/.test(pass) && (await box.get<string>(`pass:${hash(pass)}`)) === hash(all[0]); }
+/** A ticket from the owner's computer: signed there, good for a few minutes and for one device. */
+export async function goodTicket(box: Store, ticket: unknown, clock: () => number = Date.now, door = DOOR): Promise<boolean> {
+  const m = typeof ticket === "string" && door ? TICKET.exec(ticket) : null; if (!m) return false; const [, until, once, sign] = m, left = parseInt(until, 36) - clock();
+  if (left <= 0 || left > LONGEST) return false;
+  try { if (!verify(null, Buffer.from(signedPart(until, once)), createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: door }, format: "jwk" }), Buffer.from(sign, "base64url"))) return false; } catch { return false; }
+  return (await box.bump(`ticket:${once}`, 1, LONGEST / 1000)) === 1;
+}
+const LONGEST = 20 * 60_000;
+
+/** A pass for one device: a long random number, so guessing it is hopeless. It ends with what it was given for: a new password, or a new key of the owner's computer. */
+export async function givePass(box: Store, by: "word" | "door" = "word"): Promise<string> { const pass = randomBytes(32).toString("hex"); await box.set(`pass:${hash(pass)}`, hash(by === "door" ? DOOR : keys()![0]), PASS); return pass; }
+export async function goodPass(box: Store, pass: unknown): Promise<boolean> { if (typeof pass !== "string" || !/^[0-9a-f]{64}$/.test(pass)) return false; const by = await box.get<string>(`pass:${hash(pass)}`), all = keys(); return !!by && ((!!DOOR && by === hash(DOOR)) || (!!all && by === hash(all[0]))); }
 export const ready = () => !!keys();

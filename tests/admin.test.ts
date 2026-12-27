@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { pbkdf2Sync } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { generateKeyPairSync, pbkdf2Sync, sign, type KeyObject } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
-import { boss, givePass, goodPass, TRIES } from "../lib/boss.ts";
+import { boss, givePass, goodPass, goodTicket, TRIES } from "../lib/boss.ts";
+import { DOOR } from "../lib/door.ts";
 import { HERE, live } from "../lib/live.ts";
 import { cleanLink, MOST, news } from "../lib/news.ts";
-import { BOSS, ownersName, TITLE } from "../lib/owner.ts";
+import { BOSS, ownersName, signedPart, ticketIn, TITLE } from "../lib/owner.ts";
 import { players } from "../lib/players.ts";
 import { memory } from "../lib/store.ts";
 import { adminText } from "../content/admin.ts";
@@ -46,8 +47,26 @@ test("the list of users has everybody with name, surname and address, and nobody
 });
 test("devices are counted: now, today, in a week, and day by day", async () => {
   const { box, clock, time } = world(), l = live(box, clock), id = (n: number) => n.toString(16).padStart(16, "0"); for (let i = 0; i < 5; i++) assert.ok(await l.sign(id(i), true)); assert.ok(!(await l.sign("ali_01", true))); assert.ok(!(await l.sign(undefined, true)));
-  let n = await l.numbers(3); assert.deepEqual([n.online, n.today, n.week, n.all, n.users, n.days.length, n.days[13].n, n.lasting], [5, 5, 5, 5, 3, 14, 5, false]); time.now += HERE + 1; await l.sign(id(1), false); assert.equal((await l.now()).online, 1);
-  time.now += 86_400_000; await l.sign(id(1), true); n = await l.numbers(3); assert.deepEqual([n.online, n.today, n.week, n.days[12].n, n.days[13].n], [1, 1, 5, 5, 1]); time.now += 8 * 86_400_000; assert.deepEqual([(await l.numbers(3)).week, (await l.numbers(3)).all], [0, 5]);
+  const three = [{ since: time.now }, { since: time.now - 3 * 86_400_000 }, { since: time.now }]; let n = await l.numbers(three); assert.deepEqual([n.online, n.today, n.week, n.month, n.all, n.users, n.joined, n.days.length, n.days[13].n, n.lasting], [5, 5, 5, 5, 5, 3, 2, 14, 5, false]); time.now += HERE + 1; await l.sign(id(1), false); assert.equal((await l.now()).online, 1);
+  time.now += 86_400_000; await l.sign(id(1), true); n = await l.numbers(three); assert.deepEqual([n.online, n.today, n.week, n.days[12].n, n.days[13].n], [1, 1, 5, 5, 1]); time.now += 8 * 86_400_000; n = await l.numbers(three); assert.deepEqual([n.week, n.month, n.all, n.joined], [0, 5, 5, 0]);
+});
+test("everybody who ever came is counted once, also those who came before it was counted, and so are the games", async () => {
+  const { box, clock, time } = world(), l = live(box, clock), id = (n: number) => n.toString(16).padStart(16, "0"); for (let i = 0; i < 4; i++) await l.sign(id(i), true); // before there was such a number
+  await l.sign(id(9), true, true); let n = await l.numbers([]); assert.deepEqual([n.all, n.fresh], [5, 1]); await l.sign(id(10), true, true); await l.sign(id(10), false); n = await l.numbers([]); assert.deepEqual([n.all, n.fresh], [6, 2]);
+  for (let i = 0; i < 3; i++) await l.game(); assert.deepEqual([(await l.numbers([])).games, (await l.numbers([])).gamesAll], [3, 3]); time.now += 86_400_000; await l.game(); n = await l.numbers([]); assert.deepEqual([n.games, n.gamesAll, n.fresh, n.all], [1, 4, 0, 6]);
+  const { signed, due } = await import("../lib/presence.ts"), kept = new Map<string, string>(); (globalThis as any).document = { hidden: false }; Object.defineProperty(navigator, "onLine", { value: true, configurable: true }); (globalThis as any).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }; const first = due()!; assert.ok(first.fresh && first.first, "a device says once that it is new"); signed(first); assert.ok(kept.get("wonders.device")); delete (globalThis as any).localStorage; delete (globalThis as any).document;
+});
+test("a ticket of the owner's computer opens the panel once, for a few minutes, and nobody else can write one", async () => {
+  const { box, clock, time } = world(null), pair = () => { const { privateKey } = generateKeyPairSync("ed25519"); return { key: privateKey, door: privateKey.export({ format: "jwk" }).x! }; }, mine = pair(), other = pair(); let run = 0;
+  const ticket = (key: KeyObject, life = 600_000) => { const until = (time.now + life).toString(36), once = `nonce-of-the-test-${run++}`; return `${until}.${once}.${sign(null, Buffer.from(signedPart(until, once)), key).toString("base64url")}`; };
+  const good = ticket(mine.key); assert.ok(await goodTicket(box, good, clock, mine.door)); assert.ok(!(await goodTicket(box, good, clock, mine.door)), "once"); assert.ok(!(await goodTicket(box, ticket(other.key), clock, mine.door)), "another key"); assert.ok(!(await goodTicket(box, ticket(mine.key), clock, "")), "no key at all");
+  const late = ticket(mine.key); time.now += 600_001; assert.ok(!(await goodTicket(box, late, clock, mine.door)), "too late"); assert.ok(!(await goodTicket(box, ticket(mine.key, 86_400_000), clock, mine.door)), "nobody writes one for a whole day");
+  const [until, once, mark] = ticket(mine.key).split("."); for (const x of [`${(parseInt(until, 36) + 1).toString(36)}.${once}.${mark}`, `${until}.${once}x.${mark}`, `${until}.${once}`, "", null, {}]) assert.ok(!(await goodTicket(box, x, clock, mine.door)), String(x));
+  const whole = ticket(mine.key); assert.equal(ticketIn(`https://wonders-sigma.vercel.app/admin#k=${whole}`), whole); assert.equal(ticketIn(whole), whole); for (const x of ["", "https://wonders-sigma.vercel.app/battle?room=123456", "123456"]) assert.equal(ticketIn(x), null);
+});
+test("the key of the owner's computer is on no page of the project, and the open half is a real key", () => {
+  assert.match(readFileSync(".gitignore", "utf8"), /^\/data\/admin\.json$/m); assert.ok(DOOR === "" || Buffer.from(DOOR, "base64url").length === 32); const { d } = existsSync("data/admin.json") ? JSON.parse(readFileSync("data/admin.json", "utf8")) : { d: "" };
+  if (d) for (const f of ["lib/door.ts", "lib/boss.ts", "scripts/admin.ts", "Admin.cmd", "README.md"]) assert.ok(!readFileSync(f, "utf8").includes(d), f);
 });
 test("news are cleaned, kept in order, and go away with their picture", async () => {
   const { box, clock, time } = world(), n = news(box, clock); assert.equal(await n.add({ title: "  " }), "title"); assert.equal(await n.add({ title: "a", link: "javascript:alert(1)" }), "link"); assert.equal(await n.add({ title: "a", photo: "data:image/svg+xml;base64,AAAA" }), "photo");
@@ -58,7 +77,7 @@ test("news are cleaned, kept in order, and go away with their picture", async ()
 });
 test("the address of the panel answers nobody without the password", async () => {
   delete (globalThis as { wondersStore?: unknown }).wondersStore; process.env.ADMIN_PASSWORD = WORD; registerHooks({ resolve: (name, from, next) => next(name.startsWith("@/") ? new URL(`../${name.slice(2)}.ts`, import.meta.url).href : name, from) }); const { POST } = await import("../app/api/admin/route.ts"), ask = async (body: object, head = {}) => { const r = await POST(new Request("http://x/api/admin", { method: "POST", headers: { host: "x", ...head }, body: JSON.stringify(body) })); return [r.status, await r.json()] as [number, any]; };
-  for (const what of ["now", "look", "users", "news", "drop", "list"]) assert.deepEqual(await ask({ do: what, title: "x" }), [401, { error: "pass" }], what); assert.deepEqual(await ask({ do: "in", user: "ali_01", key: LARGE, name: "Abdulaziz" }), [403, { error: "who" }]);
+  assert.deepEqual(await ask({ do: "door", ticket: "aaaaaa.bbbbbbbbbbbbbbbbbbbb." + "c".repeat(86) }), [403, { error: "ticket" }]); for (const what of ["now", "look", "users", "news", "drop", "list"]) assert.deepEqual(await ask({ do: what, title: "x" }), [401, { error: "pass" }], what); assert.deepEqual(await ask({ do: "in", user: "ali_01", key: LARGE, name: "Abdulaziz" }), [403, { error: "who" }]);
   assert.deepEqual(await ask({ do: "in", user: BOSS, key: WRONG, name: "Abdulaziz" }), [403, { error: "who" }]); assert.deepEqual(await ask({ do: "in", user: BOSS, key: LARGE, name: "Ali" }), [403, { error: "name" }]); assert.equal((await ask({ do: "in", user: BOSS, key: LARGE, name: "Abdulaziz" }, { origin: "https://evil.example" }))[0], 403);
   const [status, { pass }] = await ask({ do: "in", user: BOSS, key: SMALL, name: "Abdulaziz Orifjonov" }); assert.equal(status, 200); assert.equal((await ask({ do: "look", pass }))[1].users, 0); assert.equal((await ask({ do: "news", pass, title: "Salom" }))[1].news[0].title, "Salom"); assert.equal((await ask({ do: "users", pass, find: "ali" }))[1].all, 0);
   delete process.env.ADMIN_PASSWORD; assert.deepEqual(await ask({ do: "in", user: BOSS, key: SMALL, name: "Abdulaziz" }), [409, { error: "setup" }]); assert.equal((await ask({ do: "look", pass }))[0], 401);

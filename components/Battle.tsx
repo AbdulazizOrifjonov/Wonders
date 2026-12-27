@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useGo } from "@/lib/going";
 import { cleanCount, cleanLevel, MAX_USER, plain, username } from "@/lib/arena";
 import { isCast, type CastId } from "@/lib/cast";
+import { cleanCode } from "@/lib/crowd";
 import type { View } from "@/lib/duel";
 import type { Person } from "@/lib/players";
 import { befriend } from "@/lib/progress";
@@ -17,15 +18,18 @@ import { BattleHome } from "./BattleHome";
 import { BotDuel, Duel } from "./Duel";
 import { Icon } from "./Icon";
 import { PageHead } from "./PageHead";
+import { PartyDoor, PartyRoom } from "./Party";
 import { isHere, PersonCard } from "./PersonCard";
 import { Seek } from "./Seek";
 import { UserName, why } from "./UserName";
 
-/** The place where battles begin, or what the address names: a battle, the search for an opponent, a friend, the teacher or one of the ten AI players. */
+/** The place where battles begin, or what the address names: a battle, the search for an opponent, a friend, a group, the teacher or one of the ten AI players. */
 export function Battle({ t, locale, back }: { t: Ui; locale: string; back: string }) {
-  const asked = useAsked(), { arena } = useProgress(), id = asked?.get("id"), go = asked?.get("go"), [run, again] = useState(0);
+  const asked = useAsked(), { arena } = useProgress(), id = asked?.get("id"), go = asked?.get("go"), room = cleanCode(asked?.get("room")), [run, again] = useState(0);
   const count = cleanCount(asked?.get("n") ?? arena.count), level = cleanLevel(asked?.get("l") ?? arena.level);
   if (id) return <Duel key={id} id={id} join={asked?.get("join") === "1"} t={t} locale={locale} />;
+  if (room) return <PartyRoom key={room} code={room} t={t} locale={locale} />;
+  if (go === "party" || asked?.has("room")) return <PartyDoor t={t} back={back} />;
   if (go === "bot") return <BotDuel key={`${asked?.get("who")}-${run}`} who={isCast(asked?.get("who")) ? asked!.get("who") as CastId : null} count={count} level={level} again={() => again(run + 1)} t={t} locale={locale} />;
   if (go === "random") return <Seek count={count} level={level} t={t} />;
   return go === "friend" ? <Friend key={asked?.get("to")} first={asked?.get("to") ?? null} t={t} back={back} /> : <BattleHome t={t} />;
