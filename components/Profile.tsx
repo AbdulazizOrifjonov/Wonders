@@ -23,6 +23,10 @@ import { Ring } from "./Ring";
 import { Sheet } from "./Sheet";
 import { UpdateCard, UpdateRow } from "./Update";
 import { UserName } from "./UserName";
+import { Dot } from "./Dot";
+import { handle } from "@/lib/first";
+import { stageShort } from "@/lib/stageName";
+import { useNameDue } from "@/lib/useNameDue";
 
 const DAYS = { uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"], ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 
@@ -44,11 +48,11 @@ function Mail({ t }: { t: Ui }) {
 export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey: string; t: Ui; locale: "uz" | "ru" | "en" }) {
   const p = useProgress(), now = useNow(), days = week(p, now), today = days[6].count, on = active(p.premium, now) ? p.premium : null;
   const known = new Set(p.cards.filter((c) => c.box > 0).map((c) => c.id));
-  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), boss = useBoss(), rank = standing(p);
+  const [edit, setEdit] = useState(false), awards = badges(p, now), name = p.name.trim(), me = useMe(), boss = useBoss(), rank = standing(p), due = useNameDue();
   const shut = () => { setEdit(false); follow(true); }; // others see the new name at once
   const top = Math.max(p.goal * 1.25, ...days.map((d) => d.count));
   const turn = (i: number) => ({ "--i": i }) as React.CSSProperties;
-  const rows: [string, string, string, string?][] = [["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]]], after: typeof rows = [["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/news", "megaphone", t.news], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
+  const rows: [string, string, string, string?][] = [["/level", "graduation-cap", p.test ? t.levelRow : t.levelTitle, p.test ? stageShort(p.test.level, t) : undefined], ["/journey", "map-trifold", journey], ["/library", "books", t.myWords, String(p.saved.length)], ["/settings", "globe-hemisphere-west", t.language, { uz: "O'zbekcha", ru: "Русский", en: "English" }[locale]]], after: typeof rows = [["/settings", "gear-six", t.systemSettings], ["/install", "download-simple", t.installApp], ["/news", "megaphone", t.news], ["/support", "lifebuoy", t.help], ["/sources", "info", t.sources]];
   const row = ([href, icon, name, value]: (typeof rows)[number]) => <li key={name}><Link href={href} className="tile tap flex min-h-16 items-center gap-4 px-5 text-lg"><Icon name={icon} className="size-7 text-blue" /><span className="flex-1">{name}</span>{value && <span className="text-base text-soft">{value}</span>}<Icon name="caret-right" className="size-5 text-soft" /></Link></li>;
   return (
     <div className="mx-auto max-w-3xl">
@@ -59,7 +63,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
           <button type="button" onClick={() => setEdit(true)} aria-label={t.editLook} title={t.editLook} className="round absolute right-1 bottom-3 bg-fill text-white shadow-[0_10px_20px_-8px_#0b2f83cc]"><Icon name="pencil-simple" className="size-5" /></button>
         </div>
         <h1 className="rise mt-4 text-2xl font-bold break-words sm:text-3xl">{name ? t.hello.replace("{n}", name) : t.yourProfile}</h1>
-        <button type="button" onClick={() => setEdit(true)} className="mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-lg text-blue">{me.user ? `@${me.user}` : <><Icon name="plus" className="size-5" />{t.userPick}</>}</button>
+        <button type="button" onClick={() => setEdit(true)} className="mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-lg text-blue">{me.user ? `@${me.user}` : <><Icon name="plus" className="size-5" /><span className="relative">{t.userPick}{due && <span className="absolute top-0.5 -right-3 size-2.5 rounded-full bg-[#e5253f]" />}</span></>}</button>
         <div className="mx-auto mt-2 max-w-64"><Rank level={rank.level} t={t} /><span className="mt-2.5 block h-2 overflow-hidden rounded-full bg-tint"><span className="grow-x block h-full rounded-full bg-fill dark:bg-sky" style={{ width: `${Math.max(3, ((rank.xp - rank.from) / (rank.to - rank.from)) * 100)}%` }} /></span><span className="mt-1.5 block text-sm text-soft">{t.toNext.replace("{n}", String(rank.to - rank.xp))}</span></div>
         <dl className="mt-5 grid grid-cols-3 divide-x divide-line">{([[t.streakName, streak(p, now), "flame"], [t.goal, null, "target"], [t.learnedWords, known.size, "trophy"]] as const).map(([name, value, art], i) => (
           <div key={name} className="rise flex flex-col-reverse items-center px-1" style={turn(i + 1)}><dt className="text-sm text-soft sm:text-base">{name}</dt><dd className="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><Art name={art} className="hidden size-12 sm:block" />{value === null ? <span><Count to={today} /><span className="text-base font-medium text-soft">/{p.goal}</span></span> : <Count to={value} />}</dd></div>))}</dl>
@@ -67,6 +71,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
       </header>
 
       {boss && <Link href="/admin" className="tile tap rise mt-7 flex items-center gap-4 p-4 pr-5"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="shield-check" className="size-8 text-blue" /></span><b className="flex-1 text-xl font-semibold">Admin panel</b><Icon name="caret-right" className="size-5 text-soft" /></Link>}
+      {due && <button type="button" onClick={() => setEdit(true)} className="tile tap rise mt-7 flex w-full items-center gap-4 p-4 pr-5 text-left"><span className="relative grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="user-circle" className="size-8 text-blue" /><Dot /></span><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{t.nameDue}</b><span className="mt-0.5 block text-sm text-soft text-pretty">{t.nameDueText}</span></span><Icon name="caret-right" className="size-5 text-soft" /></button>}
       <UpdateCard t={t} locale={locale} />
       <PocketStuck t={t} />
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
@@ -104,7 +109,7 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
 
       <Sheet open={edit} onClose={shut} title={t.editLook} close={t.close} full>
         <PhotoPick t={t} />
-        <section className="mt-6"><h3 className="mb-2 font-medium">{me.user ? "Username" : t.userPick}</h3><UserName t={t} /></section>
+        <section className="mt-6"><h3 className="mb-2 font-medium">{me.user ? "Username" : t.userPick}</h3>{edit && <UserName t={t} first={me.user ? undefined : handle(p.name)} />}</section>
         <form className="mt-6" noValidate onSubmit={(e) => { e.preventDefault(); shut(); }}>
           {edit && <Names name={p.name} t={t} />}
           {edit && me.user && <Mail key={me.user} t={t} />}

@@ -172,6 +172,8 @@ export function wordOfTheDay(date = new Date()): Entry | undefined {
 
 /** The same translated words of a level every time, up to 300, so progress on the journey can be counted. */
 export const levelWords = (level: string, limit = 100) => shelf.levelled(level, limit);
+/** What a word means, in English and in a few words: the English site shows it where the others show a translation. */
+export const inEnglish = (word: string): string => { const s = entries(word, "en").flatMap((e) => e.senses).find((x) => x.gloss)?.gloss ?? ""; return s.length > 90 ? `${s.slice(0, 89).replace(/\s+\S*$/, "")}…` : s; };
 /** Whether a word surely belongs to a language, in just this form. Names and translations that nobody has checked do not count: dictation would hear them everywhere. */
 export const knows = (key: string, lang: Lang): boolean => shelf.sure(lang, key);
 /** All those words of a language. */

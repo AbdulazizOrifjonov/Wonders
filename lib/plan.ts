@@ -26,5 +26,8 @@ export function cleanPlan(x: any): Plan | null {
   const stage = (s: unknown) => STAGES.find(([id]) => id === s)?.[0], level = stage(x?.level), goal = stage(x?.goal), aim = AIMS.find((a) => a === x?.aim);
   return level && goal && aim && isDay(x.until) && isDay(x.made) && wordsOf(goal) > wordsOf(level) ? { level, goal, aim, until: x.until, made: x.made } : null;
 }
+/** What the level test said (lib/level.ts), and when. */
+export type Test = { level: Stage; right: number; at: number };
+export const cleanTest = (x: any): Test | null => { const level = STAGES.find(([id]) => id === x?.level)?.[0]; return level && Number.isInteger(x.right) && x.right >= 0 && Number.isFinite(x.at) ? { level, right: x.right, at: x.at } : null; };
 /** Answers a day that belong to a plan: at least five, at most a hundred. */
 export const goalOf = (daily: number) => Math.min(100, Math.max(5, daily));

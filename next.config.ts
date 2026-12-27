@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 const dev = process.env.NODE_ENV === "development" ? ["dev.tsx", "dev.ts"] : [];
 // On this computer the finished site has a folder of its own: a server still running from the older build in .next keeps its files. (WONDERS_DIR=.next/try builds a copy to try things in while the site is running.)
 const distDir = process.env.WONDERS_DIR ?? (process.env.VERCEL ? ".next" : ".next/site");
-const LANGS = ["ru", "en", "uz"]; // the last one is for everybody who has not chosen
+const LANGS = ["uz", "ru", "en"]; // the last one is for everybody who has not chosen
 /** Pictures and icons that keep their name: shown at once from the visitor's own device, and looked up again in the background. */
 const PICTURES = { headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=31536000" }] };
 /** The apps for Android and Windows: a phone installs the file only when it is told what it is, and an update must be seen at once. */
@@ -16,7 +16,7 @@ const config: NextConfig = {
   env: { BUILT },
   // Every page exists ready-made in app/[lang]. The visitor sees no language in the address: their cookie leads them to the right folder.
   rewrites: async () => ({ beforeFiles: [], fallback: [], afterFiles: LANGS.flatMap((lang) => {
-    const has = lang === "uz" ? undefined : [{ type: "cookie" as const, key: "lang", value: lang }];
+    const has = lang === "en" ? undefined : [{ type: "cookie" as const, key: "lang", value: lang }];
     return [{ source: "/", has, destination: `/${lang}` }, { source: `/:path((?!(?:api|_next|${LANGS.join("|")})(?:/|$)).+)`, has, destination: `/${lang}/:path` }];
   }) }),
   redirects: async () => [{ source: "/word/:slug", has: [{ type: "query", key: "of", value: "(?<of>uz|ru)" }], destination: "/word/:slug/:of", permanent: true }],

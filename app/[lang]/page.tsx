@@ -5,6 +5,7 @@ import { First } from "@/components/First";
 import { Hero } from "@/components/Hero";
 import { Install } from "@/components/Install";
 import { NewsCard } from "@/components/News";
+import { LevelCard } from "@/components/LevelCard";
 import { PlanCard } from "@/components/PlanCard";
 import { Star } from "@/components/Star";
 import { Streak } from "@/components/Streak";
@@ -13,14 +14,14 @@ import { rules } from "@/content/grammar";
 import { speaking, writing } from "@/content/phrases";
 import { pictures } from "@/content/pictures";
 import { topics } from "@/content/topics";
-import { wordsOfTheDays } from "@/lib/dictionary";
+import { inEnglish, wordsOfTheDays } from "@/lib/dictionary";
 import { getText } from "@/lib/i18n";
 import type { ModelName } from "@/lib/models";
 export const revalidate = 86_400; // for the words of the coming days
 
 export default async function Home() {
   const { t, locale } = await getText();
-  const days = wordsOfTheDays(14);
+  const days = wordsOfTheDays(14).map((d) => (locale === "en" ? { ...d, uz: [inEnglish(d.word) || d.uz.join(", ")] } : d)); // the English site explains the word in English
   const phrases = (sets: typeof speaking) => `${sets.reduce((n, s) => n + s.phrases.length, 0)} ${t.countPhrases}`;
   const cards: [string, ModelName, string, string][] = [
     ["/topics", "book", t.topicsCard, `${topics.length} ${t.countTopics}`], ["/speaking", "mic", t.speakingCard, phrases(speaking)],
@@ -40,7 +41,8 @@ export default async function Home() {
         { art: "mic", ghost: "VOICE", title: t.heroVoice, text: t.heroVoiceText, button: t.heroVoiceGo, href: "/speaking" }, { art: "picture", ghost: "LOOK", title: t.heroLook, text: t.heroLookText, button: t.heroLookGo, href: "/pictures" },
         { art: "rocket", ghost: "START", title: t.heroTop, text: t.heroTopText, button: t.heroTopGo, href: "/frequent" },
         { art: "crown", ghost: "CROWN", title: t.heroPremium, text: t.heroPremiumText, button: t.heroPremiumGo, href: "/premium" }]} />
-      <PlanCard t={t} className="mt-5" />
+      <LevelCard t={t} className="mt-5" />
+      <PlanCard t={t} className="mt-3 sm:mt-5" />
       <BattleTile t={t} className="mt-3 sm:mt-5" />
       <Link href="/journey" className="tile tap rise mt-3 flex items-center gap-4 p-4 pr-5 sm:mt-5 lg:hidden"><Art name="globe" className="size-18 shrink-0" /><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{t.journey}</b><span className="mt-0.5 block text-soft">{t.mapCard}</span></span></Link>
       <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-5 sm:gap-5 lg:grid-cols-4">{cards.map(([href, art, title, sub], i) => (

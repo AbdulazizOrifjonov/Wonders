@@ -79,7 +79,7 @@ test("a question about the world is left to Gemini, a task the site does best is
   for (const q of ["Почему меняются времена года?", "Хочу стать программистом, с чего начать?", "Как появились цифры?", "Как установить приложение Telegram?"]) assert.ok(!sure(q, "ru"), q);
   for (const q of ["Nimadan boshlayman?", "Taomlar haqida 10 ta so'z", "Meni sinab ko'r", "book so'zining sinonimi", "Dollar kursi qancha?", "1 dollar necha so'm?", "Ranglar inglizcha qanday aytiladi?", "Zerikdim"]) assert.ok(sure(q), q);
   for (const q of ["Wonders'ni iPhone'ga qanday o'rnataman?", "Ilovani qayerdan yuklab olaman?"]) assert.match(first(q), /Android va Windows uchun fayl bor/, q);
-  assert.doesNotMatch(first("3 ta olma 12000 so'm bo'lsa 7 tasi qancha?"), /Valyuta/); assert.doesNotMatch(first("Men dasturchi bo'lmoqchiman, nimadan boshlay?"), /Yo'l xaritasi/); assert.match(first("Ingliz tilini nimadan boshlay?"), /Yo'l xaritasi/);
+  assert.doesNotMatch(first("3 ta olma 12000 so'm bo'lsa 7 tasi qancha?"), /Valyuta/); assert.doesNotMatch(first("Men dasturchi bo'lmoqchiman, nimadan boshlay?"), /yo'l xaritasi/i); assert.match(first("Ingliz tilini nimadan boshlay?"), /yo'l xaritasi/i);
   assert.ok(!sure("nega?", "uz", ["Bobur kim edi?"])); assert.ok(sure("nega?", "uz", ["Present Simple nima?"]));
 });
 test("small talk and short words about what was said before are marked for the AI; a quiz is not", () => {

@@ -31,7 +31,7 @@ export function offline(address: string, sent: string | null, l: Lang): Said | n
   let body: Record<string, unknown> = {}; if (sent) try { body = JSON.parse(sent) ?? {}; } catch { return null; }
   const text = typeof body.text === "string" ? body.text : "";
   switch (what) {
-    case "search": return json(answer((asked.get("q") ?? "").slice(0, 80), lang("lang"), lang("ui") ?? "uz"));
+    case "search": return json(answer((asked.get("q") ?? "").slice(0, 80), lang("lang"), lang("ui") ?? "en"));
     case "word": { const word = (asked.get("w") ?? "").slice(0, 120), of = lang("of"), page = pageOf(word, of === "en" ? undefined : of), whole = page && "go" in page ? pageOf(page.go, "en") : page; return whole && json(whole); } // a word that is not here may still be on the server
     case "words": return json(list(body.words).slice(0, 1000).map(brief));
     case "quick": return { text: everydayWords(which === "en"), type: "text/plain" };
