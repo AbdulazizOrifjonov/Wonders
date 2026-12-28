@@ -25,14 +25,15 @@ export const ways: Record<Device, Way> = {
     ],
     note: ["Apple iPhone'ga ilova faylini to'g'ridan-to'g'ri o'rnatishga ruxsat bermaydi. Shu yo'l bilan Wonders o'z belgisi bilan, alohida ilova bo'lib ochiladi va o'zi yangilanib turadi. iPad uchun ham shunday.", "Apple не разрешает ставить на iPhone приложение из файла. Так Wonders получает свой значок, открывается отдельным приложением и обновляется сам. На iPad то же самое.", "Apple does not let an app be put on an iPhone from a file. This way Wonders gets its own icon, opens as an app of its own and keeps itself up to date. An iPad works the same way."],
   },
+  // The browser puts the site on the computer itself. The program (public/app/Wonders-Setup.exe) has no paid signature, so Chrome blocks its download: it is only there to renew the copies that people already have (components/Renew.tsx).
   windows: {
-    name: "Windows", file: "/app/Wonders-Setup.exe", size: ["1,2 MB", "1,2 МБ", "1.2 MB"],
+    name: "Windows",
     steps: [
-      { icon: "download-simple", text: DOWNLOAD },
-      { icon: "folder-simple", text: ["Yuklangan faylni oching. Windows ogohlantirsa, «Подробнее» (More info), keyin «Выполнить в любом случае» (Run anyway) ni bosing.", "Откройте скачанный файл. Если Windows предупредит, нажмите «Подробнее», затем «Выполнить в любом случае».", "Open the downloaded file. If Windows warns you, press More info, then Run anyway."] },
-      { icon: "check", text: ["«O'rnatish» ni bosing. Belgisi ish stolida paydo bo'ladi.", "Нажмите «Установить». Значок появится на рабочем столе.", "Press Install. The icon appears on the desktop."] },
+      { icon: "globe-hemisphere-west", text: ["Shu sahifani kompyuterda Chrome yoki Edge'da oching.", "Откройте эту страницу на компьютере в Chrome или Edge.", "Open this page on the computer in Chrome or Edge."] },
+      { icon: "download-simple", text: ["«O'rnatish» ni bosing. Tugma ko'rinmasa, manzil qatorining o'ng tomonidagi «Установить» (Install) belgisini bosing.", "Нажмите «Установить». Если кнопки нет, нажмите значок установки справа в адресной строке.", "Press Install. If there is no button, press the install sign at the right of the address bar."] },
+      { icon: "check", text: ["Brauzer so'rasa, yana «Установить» (Install) ni bosing. Wonders alohida oynada ochiladi, belgisi ish stolida yoki «Пуск» (Start) menyusida turadi.", "Когда браузер спросит, ещё раз нажмите «Установить». Wonders откроется в своём окне, значок будет на рабочем столе или в меню «Пуск».", "When the browser asks, press Install once more. Wonders opens in its own window, with an icon on the desktop or in the Start menu."] },
     ],
-    note: ["Windows 10 va 11 uchun. Dasturda pullik imzo sertifikati yo'q, shuning uchun Windows uni tanimaydi va ogohlantiradi. Faylni faqat shu sahifadan oling.", "Для Windows 10 и 11. У программы нет платного сертификата подписи, поэтому Windows её не знает и предупреждает. Берите файл только с этой страницы.", "For Windows 10 and 11. The program has no paid signing certificate, so Windows does not know it and warns you. Take the file only from this page."],
+    note: ["Fayl yuklanmaydi, shuning uchun brauzer ham, Windows ham bloklamaydi. Ilova o'zi yangilanib turadi. Windows 10 va 11 uchun.", "Файл не скачивается, поэтому ни браузер, ни Windows ничего не блокируют. Приложение обновляется само. Для Windows 10 и 11.", "No file is downloaded, so neither the browser nor Windows blocks anything. The app keeps itself up to date. For Windows 10 and 11."],
   },
   mac: {
     name: "Mac",

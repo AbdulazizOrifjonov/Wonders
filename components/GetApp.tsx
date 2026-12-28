@@ -5,7 +5,7 @@ import { isApple } from "@/lib/phone";
 import { send } from "@/lib/share";
 import type { Ui } from "@/lib/ui";
 import { Icon } from "./Icon";
-import { ask, way, watch, type Way } from "./Install";
+import { added, ask, way, watch, type Way } from "./Install";
 import { Renew } from "./Renew";
 
 /** One device in the visitor's language. */
@@ -14,7 +14,7 @@ const mine = (): Device => (isApple() ? "apple" : /Android/.test(navigator.userA
 
 /** The visitor's own device comes first; the others are one press away. */
 export function GetApp({ kinds, t }: { kinds: Kind[]; t: Ui }) {
-  const own = useSyncExternalStore(watch, mine, () => "android" as Device), now = useSyncExternalStore(watch, way, () => "steps" as Way), [picked, pick] = useState<Device | null>(null), [copied, setCopied] = useState(false);
+  const own = useSyncExternalStore(watch, mine, () => "android" as Device), now = useSyncExternalStore(watch, way, () => "steps" as Way), done = useSyncExternalStore(watch, added, () => false), [picked, pick] = useState<Device | null>(null), [copied, setCopied] = useState(false);
   const at = picked ?? own, kind = kinds.find((k) => k.id === at)!, index = kinds.indexOf(kind), here = at === own;
   return (
     <div className="mx-auto max-w-2xl">
@@ -28,10 +28,10 @@ export function GetApp({ kinds, t }: { kinds: Kind[]; t: Ui }) {
           <img src="/app/icon-192.png?v=3" alt="" width={80} height={80} className="size-16 shrink-0 rounded-2xl sm:size-20" />
           <div className="min-w-0"><h2 className="text-2xl font-bold">Wonders</h2><p className="text-soft">{[kind.name, kind.size].filter(Boolean).join(", ")}</p></div>
         </div>
-        {here && now === "new" ? <div className="mt-5"><Renew t={t} /></div> : here && now === "none" ? <p className="mt-5 flex items-center gap-3 rounded-2xl bg-tint p-4 font-medium"><Icon name="check" className="size-6 text-blue" />{t.installHere}</p> : (
+        {here && now === "new" ? <div className="mt-5"><Renew t={t} /></div> : here && (now === "none" || (now === "steps" && done && !kind.file)) ? <p role="status" className="mt-5 flex items-center gap-3 rounded-2xl bg-tint p-4 font-medium"><Icon name="check" className="size-6 shrink-0 text-blue" />{now === "none" ? t.installHere : t.installDone}</p> : (
           <div className="mt-5 flex flex-wrap gap-3 empty:hidden">
             {kind.file && <a href={kind.file} download className="btn grow text-lg"><Icon name="download-simple" className="size-5" />{t.installFile}</a>}
-            {here && now === "ask" && <button type="button" onClick={ask} className={`btn grow ${kind.file ? "btn-soft" : "text-lg"}`}>{t.installAsk}</button>}
+            {here && now === "ask" && <button type="button" onClick={ask} className={`btn grow ${kind.file ? "btn-soft" : "text-lg"}`}>{kind.file ? t.installAsk : <><Icon name="download-simple" className="size-5" />{t.installNow}</>}</button>}
             {at === "apple" && <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(location.origin + "/install"); setCopied(true); } catch { prompt(t.installCopy, location.origin + "/install"); } }} className="btn grow text-lg"><Icon name={copied ? "check" : "copy"} className="size-5" />{copied ? t.copied : t.installCopy}</button>}
           </div>)}
         <ol className="mt-6 space-y-4">{kind.steps.map((s, i) => <li key={s.icon} className="flex gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-tint text-blue"><Icon name={s.icon} /></span><span className="self-center"><b>{i + 1}.</b> {s.text}</span></li>)}</ol>

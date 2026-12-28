@@ -59,7 +59,7 @@ saytdagi yangilik ularda ham darrov ko'rinadi, faylni qayta o'rnatish shart emas
 | Qurilma | Qanday o'rnatiladi | Kod |
 | --- | --- | --- |
 | Android 8+ | `public/app/Wonders.apk` | `apps/android/`, yig'ish: `npm run apk` (Android SDK va JDK 17 kerak, Gradle kerak emas) |
-| Windows 10, 11 | `public/app/Wonders-Setup.exe` | `apps/windows/`, yig'ish: `npm run exe` (Windows'ning o'z C# yig'uvchisi bilan) |
+| Windows 10, 11 | Chrome yoki Edge'dagi «O'rnatish» tugmasi, faylsiz | `app/manifest.ts`, `public/sw.js`. `public/app/Wonders-Setup.exe` (`apps/windows/`, `npm run exe`) sahifada yo'q: pullik imzosi bo'lmagani uchun Chrome uni bloklaydi. U faqat dasturni oldin o'rnatganlar yangilanishi uchun turadi |
 | iPhone, iPad | Safari, «Ulashish», «Add to Home Screen» | `app/manifest.ts`, `public/sw.js` |
 | Mac, Linux | Safari «Add to Dock» yoki Chrome'dagi o'rnatish belgisi | shu |
 
