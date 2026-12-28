@@ -13,7 +13,7 @@ const words = (level: string) => levelWords(level, 300);
 export async function POST(request: Request) {
   const a = await request.json().catch(() => null); if (!a || typeof a !== "object") return no("ask");
   try {
-    if (a.do === "here") { const all = await players().here(a.user, a.key); if (all && a.sign) await live().sign(a.sign.device, a.sign.first, a.sign.fresh); return all ? Response.json({ calls: all }, LIVE) : no("who", 401); }
+    if (a.do === "here") { const all = await players().here(a.user, a.key); if (all && a.sign) await live().sign(a.sign.device, a.sign.first, a.sign.fresh, a.sign.how); return all ? Response.json({ calls: all }, LIVE) : no("who", 401); }
     if (a.do === "bot") { if (!calls(visitor(request))) return no("many", 429); await live().game(); return Response.json(draw(words, cleanLevel(a.level), cleanCount(a.count)), LIVE); } // a battle with an AI player is played on the phone alone
     if (a.v !== RULES && a.do !== "leave") return no("old", 409); // a page of a former version counts otherwise, so the two would see different games
     const game = duels(words, undefined, undefined, () => live().game()), small = ["look", "start", "pick", "leave", "say"].includes(a.do), user = small ? await players().who(a.user, a.key) : null; // a link may be opened before one has a name

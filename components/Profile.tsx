@@ -12,10 +12,12 @@ import { Art, Turning } from "./Art";
 import { BotArt } from "./BotArt";
 import { Count } from "./Count";
 import { Icon } from "./Icon";
+import { Install } from "./Install";
 import type { Stop } from "./JourneyMap";
 import { Person } from "./Live";
 import { LIGHT, Looks } from "./Looks";
 import { Rank } from "./PersonCard";
+import { PostCard } from "./News";
 import { PhotoPick } from "./PhotoPick";
 import { PocketStuck } from "./Pocket";
 import { day } from "./Premium";
@@ -72,7 +74,9 @@ export function Profile({ stops, journey, t, locale }: { stops: Stop[]; journey:
 
       {boss && <Link href="/admin" className="tile tap rise mt-7 flex items-center gap-4 p-4 pr-5"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="shield-check" className="size-8 text-blue" /></span><b className="flex-1 text-xl font-semibold">Admin panel</b><Icon name="caret-right" className="size-5 text-soft" /></Link>}
       {due && <button type="button" onClick={() => setEdit(true)} className="tile tap rise mt-7 flex w-full items-center gap-4 p-4 pr-5 text-left"><span className="relative grid size-13 shrink-0 place-items-center rounded-2xl bg-tint"><Icon name="user-circle" className="size-8 text-blue" /><Dot /></span><span className="min-w-0 flex-1"><b className="block text-lg leading-tight font-semibold">{t.nameDue}</b><span className="mt-0.5 block text-sm text-soft text-pretty">{t.nameDueText}</span></span><Icon name="caret-right" className="size-5 text-soft" /></button>}
+      <PostCard t={t} />
       <UpdateCard t={t} locale={locale} />
+      <Install t={t} className="mt-7" />
       <PocketStuck t={t} />
       <Link href="/premium" className="shine rise relative mt-7 flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-r from-navy to-fill p-6 text-white sm:px-8" style={turn(5)}><span className="flex-1"><b className="block text-xl font-semibold text-balance">{t.premiumTitle}</b><span className="mt-1 flex items-center gap-1 text-white/85">{OPEN ? t.premiumAlready : on ? `${t.premiumIsOn}, ${t.until.replace("{date}", day(on.until))}` : t.heroPremiumGo}<Icon name="caret-right" className="size-4" /></span></span><Art name="crown" className="float -my-5 size-28 sm:size-32" /></Link>
 

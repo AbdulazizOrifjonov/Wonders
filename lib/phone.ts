@@ -8,6 +8,8 @@ declare global { interface Window { WondersPhone?: Phone; /** The phone tells ho
 export const phone = () => window.WondersPhone;
 /** The site is open in one of its own apps, for Android or for Windows. */
 export const inApp = () => / WondersApp\//.test(navigator.userAgent);
+/** This is one of the apps, or the site on the home screen, and not a tab of a browser. */
+export const installed = () => inApp() || !!(navigator as { standalone?: boolean }).standalone || ["fullscreen", "standalone"].some((m) => matchMedia(`(display-mode: ${m})`).matches);
 /** The newest apps; apps/android/build.mjs and apps/windows/Wonders.cs carry the same number. */
 export const NEWEST = "1.3";
 /** An older app. Its pages renew themselves, but what the phone itself does comes only with a new file. */

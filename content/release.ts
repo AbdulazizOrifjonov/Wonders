@@ -1,7 +1,7 @@
 /** What the newest version brings, in a few words. The profile shows it beside the button that renews the app (components/Update.tsx), also in an app that does not have this version yet: scripts/version.ts
     puts it into public/version.json. To be written anew with every version that people should notice. */
 export const RELEASE = {
-  uz: ["AI ustozlarning yuzi tabiiyroq: og'zi, tishlari va iyagi toza, tabassumi jonli.", "Hamma joyda bitta logo: 3D yulduz ham ilova belgisidagidek.", "Bosh sahifada har safar faqat bitta 3D narsa ko'rinadi.", "Daraja testida ikkala tugma doim pastda, qo'l ostida turadi."],
-  ru: ["Лица AI-учителей естественнее: аккуратные рот, зубы и подбородок, живая улыбка.", "Везде один логотип: 3D-звезда теперь такая же, как на значке приложения.", "На главной каждый раз виден только один 3D-предмет.", "В тесте на уровень обе кнопки всегда внизу, под рукой."],
-  en: ["The AI teachers look more natural: a clean mouth, teeth and chin, and a living smile.", "One logo everywhere: the 3D star now looks like the icon of the app.", "The home page shows one 3D object at a time.", "In the level test both buttons always stay at the bottom, within reach."],
+  uz: ["Wonders'dan sizga xabar kelishi mumkin: u bosh sahifada, profilda va Yangiliklar bo'limida chiqadi.", "Ilovani yuklab olish va bosh ekranga yorliq qo'shish endi bitta kartada.", "Ilovada mashq qila boshlasangiz, profil username tanlashni eslatadi."],
+  ru: ["Wonders может прислать вам сообщение: оно появится на главной, в профиле и в разделе новостей.", "Скачать приложение или добавить значок на экран теперь можно в одной карточке.", "Когда вы начнёте заниматься в приложении, профиль напомнит выбрать username."],
+  en: ["Wonders can send you a message: it shows on the home page, in the profile and under News.", "Downloading the app and adding an icon to the home screen are now in one card.", "Once you start practising in the app, the profile reminds you to choose a username."],
 };
