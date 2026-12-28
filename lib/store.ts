@@ -56,13 +56,13 @@ export function redis(url: string, token: string): Store {
 /** On the day a database is connected it is empty, while the names, the pictures and the progress of everybody, and all that was counted, still lie in the cache. What the database does not know is taken over from there when it is
     asked for, so nobody loses a name, and the owner of the site stays its owner. Only what has to last; the rest begins anew. */
 const LASTS = /^(person|copy|photo|board|users|gone|news|letters|days|fresh|games|how)/;
-export const moved = (to: Store, from: Store): Store => { const before = async <T>(key: string): Promise<T | null> => { const old = LASTS.test(key) ? await from.get<T>(key).catch(() => null) : null; if (old !== null) await to.set(key, old, LONG); return old; }, taken = new Map<string, Promise<void>>(); return ({
+export const moved = (to: Store, from: Store): Store => { const before = async <T>(key: string): Promise<T | null> => { const old = LASTS.test(key) ? await from.get<T>(key).catch(() => null) : null; if (old === null) return null; await to.set(key, old, LONG); if (key.startsWith("person")) for (const part of ["copy", "photo"]) { const k = key.replace("person", part); if ((await to.get(k)) === null) await before(k); } return old; } /* an account brings its words and its picture along: whoever does not come for weeks loses nothing either */, taken = new Map<string, Promise<void>>(); return ({
   ...to,
   get: async <T>(key: string) => (await to.get<T>(key)) ?? before<T>(key), many: async <T>(keys: string[]) => Promise.all((await to.many<T>(keys)).map((v, i) => v ?? before<T>(keys[i]))),
   bump: async (key, by, seconds) => { const n = await to.bump(key, by, seconds), old = n === by && LASTS.test(key) ? await from.get<number>(key).catch(() => null) : null; return old ? to.bump(key, old, seconds) : n; }, // the first one here goes on from the number there
   since: async (list, at) => { const take = async () => { if ((await to.bump(`moved:${list}`, 1, LONG)) === 1) for (const [who, last] of Object.entries(await from.all<number>(list).catch(() => ({})))) await to.stamp(list, who, last); }; await (taken.get(list) ?? taken.set(list, take().catch((e) => { taken.delete(list); throw e; })).get(list)); return to.since(list, at); }, // several counts are asked for at once, and all wait until the old stamps are here
   drop: async (key) => { await to.drop(key); if (LASTS.test(key)) await from.drop(key).catch(() => {}); },
-  all: async <T>(list: string) => ({ ...(LASTS.test(list) ? await from.all<T>(list).catch(() => ({})) : {}), ...(await to.all<T>(list)) }), // a name that was given up stands in the new list as null, and covers the old line
+  all: async <T>(list: string) => { const old: Record<string, T> = LASTS.test(list) ? await from.all<T>(list).catch(() => ({})) : {}, now = await to.all<T>(list); for (const name in old) if (!(name in now) && old[name] !== null) await to.put(list, name, old[name]); return { ...old, ...now }; }, // a name that was given up stands in the new list as null, and covers the old line
 }); };
 function vercel(): Store {
   const box = () => getCache({ namespace: "wonders" });
