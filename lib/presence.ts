@@ -3,9 +3,11 @@ import { inApp, installed, isApple } from "./phone.ts";
 
 // A sign once a minute that this device has Wonders open, so that the owner sees how many people use it (lib/live.ts). The device calls itself by a random number; who it is stays unknown.
 export type Sign = { device: string; /** the first one on this day */ first: boolean; /** the first one ever */ fresh?: true; /** how Wonders is open here: said once a day, and when it has changed */ how?: string };
-const KEY = "wonders.device", EVERY = 60_000; let id = "", day = "", told = "", last = 0, fresh = false;
+const KEY = "wonders.device", EVERY = 60_000; let id = "", day = "", told = "", last = 0, fresh = false, named = false;
 const now = () => new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10); // the same day as in lib/live.ts
-const how = (): string | undefined => { try { const a = navigator.userAgent, page = document.documentElement.lang; return `${inApp() ? "app" : installed() ? "home" : "tab"}.${isApple() ? "apple" : /Android/.test(a) ? "android" : /Windows/.test(a) ? "windows" : "other"}.${page}`; } catch { return undefined; } };
+const how = (): string | undefined => { try { const a = navigator.userAgent, page = document.documentElement.lang; return `${inApp() ? "app" : installed() ? "home" : "tab"}.${isApple() ? "apple" : /Android/.test(a) ? "android" : /Windows/.test(a) ? "windows" : "other"}.${page}${named ? ".me" : ""}`; } catch { return undefined; } };
+/** Somebody on this device has a username: that alone is said, not which one. */
+export const known = (yes: boolean) => { named = yes; };
 /** The sign, when it is time for one. Whoever has a username asks about calls anyway, and it travels with that question. */
 export function due(): Sign | undefined {
   if (document.hidden || !navigator.onLine || Date.now() - last < EVERY - 5_000) return; last = Date.now();

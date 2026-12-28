@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import type { Numbers } from "./live";
+import type { Guest, Numbers } from "./live";
 import type { Sent } from "./letters";
 import type { News } from "./news";
 import { BOSS } from "./owner";
@@ -9,7 +9,7 @@ import { parse } from "./progress";
 import { getMe, useMe } from "./useMe";
 
 /** The answers of app/api/admin. */
-export type Answers = { door: { pass: string }; in: { pass: string }; now: Pick<Numbers, "now" | "online" | "today">; look: Numbers; users: { now: number; all: number; users: (Row & { user: string })[] }; remove: { user: string }; rename: { user: string }; news: Written; send: Written; drop: Written; list: Written };
+export type Answers = { door: { pass: string }; in: { pass: string }; now: Pick<Numbers, "now" | "online" | "today" | "fresh" | "games">; look: Numbers; guests: { now: number; all: number; guests: Guest[] }; users: { now: number; all: number; users: (Row & { user: string })[] }; remove: { user: string }; rename: { user: string }; news: Written; send: Written; drop: Written; list: Written };
 /** Everything the owner has written: to all visitors, and to those who were picked. */
 export type Written = { news: News[]; letters: Sent[] };
 const KEY = "wonders.admin", YOUNG = 20_000; let pass = "", given = 0;

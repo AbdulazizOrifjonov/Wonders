@@ -1,15 +1,18 @@
-// How many people are in the app now, and on which days: counted by devices. A device is a random number that it has made itself (lib/presence.ts); beside it stands only how Wonders is open there: as an app or in a browser, on what kind of device and in which language.
+// How many people are in the app now, and on which days: counted by devices. A device is a random number that it has made itself (lib/presence.ts); beside it stands only how Wonders is open there: as an app or in a browser, on what kind of device, in which language, and whether somebody there has a username (never which one).
 import { TITLES, titleOf } from "./progress.ts";
 import { store, type Store } from "./store.ts";
 
 /** An open page gives a sign once a minute; after so long without one it is closed. */
 export const HERE = 100_000;
-const DEVICES = "devices", DAYS = "days", FRESH = "fresh", GAMES = "games", HOW = "how", ALL = "all", DAY = 86_400_000, MONTH = 40 * 86_400, EVER = 3_650 * 86_400, ZONE = 5 * 3_600_000 /* the day begins at midnight in Tashkent */;
+const DEVICES = "devices", DAYS = "days", FRESH = "fresh", GAMES = "games", HOW = "how", BORN = "born" /* since 28 December 2026 */, PAGE = 50, ALL = "all", DAY = 86_400_000, MONTH = 40 * 86_400, EVER = 3_650 * 86_400, ZONE = 5 * 3_600_000 /* the day begins at midnight in Tashkent */;
 export const dayOf = (at: number) => new Date(at + ZONE).toISOString().slice(0, 10);
 export type Numbers = { now: number; online: number; today: number; week: number; month: number; /** every device that has ever opened Wonders */ all: number; /** devices that came today for the first time */ fresh: number; users: number; /** usernames that were taken today */ joined: number; /** games of Word Battle, today and in all */ games: number; gamesAll: number; /** the oldest first, today last */ days: Day[]; /** how many learners carry each title, the beginners first (titleOf in lib/progress.ts) */ titles: number[]; /** devices of the last 30 days, each once */ how: How; /** what all who have a username have done together */ done: { learned: number; answers: number; xp: number }; lasting: boolean };
 /** How Wonders is open: in its own app, from the home screen, in a tab of a browser; the kind of device; the language. */
-const WAYS = { way: ["app", "home", "tab"], kind: ["android", "apple", "windows", "other"], tongue: ["uz", "ru", "en"] } as const, SAYS = new RegExp(`^(${WAYS.way.join("|")})\\.(${WAYS.kind.join("|")})\\.(${WAYS.tongue.join("|")})$`);
+const WAYS = { way: ["app", "home", "tab"], kind: ["android", "apple", "windows", "other"], tongue: ["uz", "ru", "en"] } as const, SAYS = new RegExp(`^(${WAYS.way.join("|")})\\.(${WAYS.kind.join("|")})\\.(${WAYS.tongue.join("|")})(\\.me)?$`);
+const WAYS_OF: Record<string, true> = { app: true, home: true, tab: true };
 export type How = { [K in keyof typeof WAYS]: Record<(typeof WAYS)[K][number], number> };
+/** One device in the list of the panel, as far as it is known. */
+export type Guest = { /** a part of its number */ id: string; seen: number; /** it came today for the first time */ fresh: boolean; way?: keyof How["way"]; kind?: keyof How["kind"]; tongue?: keyof How["tongue"]; /** somebody there has a username */ named: boolean };
 /** One day: devices, new devices, new usernames and games. */
 export type Day = { day: string; n: number; fresh: number; joined: number; games: number };
 export function live(box: Store = store(), clock: () => number = Date.now) {
@@ -17,13 +20,18 @@ export function live(box: Store = store(), clock: () => number = Date.now) {
     /** A sign of life; `first`: the device's first one on this day; `fresh`: its first one ever; `how`: said once a day, and when it has changed. */
     async sign(device: unknown, first: unknown, fresh?: unknown, how?: unknown): Promise<boolean> {
       if (typeof device !== "string" || !/^[0-9a-f]{16}$/.test(device)) return false; const now = clock();
-      await box.stamp(DEVICES, device, now, first === true); if (typeof how === "string" && SAYS.test(how)) await box.put(HOW, device, `${how}.${Math.floor(now / DAY)}`, true); if (first === true) await box.bump(`${DAYS}:${dayOf(now)}`, 1, MONTH);
-      if (fresh === true) { const n = await box.bump(`${FRESH}:${ALL}`, 1, EVER); if (n === 1) await box.bump(`${FRESH}:${ALL}`, Math.max(0, (await box.since(DEVICES, 0)) - 1), EVER); /* those who came before this was counted */ await box.bump(`${FRESH}:${dayOf(now)}`, 1, MONTH); } return true;
+      await box.stamp(DEVICES, device, now, first === true); const said = typeof how === "string" ? SAYS.exec(how) : null; if (said) await box.put(HOW, device, `${said.slice(1, 4).join(".")}.${Math.floor(now / DAY)}${said[4] ?? ""}`, true); if (first === true) await box.bump(`${DAYS}:${dayOf(now)}`, 1, MONTH);
+      if (fresh === true) { await box.put(BORN, device, now, true); const n = await box.bump(`${FRESH}:${ALL}`, 1, EVER); if (n === 1) await box.bump(`${FRESH}:${ALL}`, Math.max(0, (await box.since(DEVICES, 0)) - 1), EVER); /* those who came before this was counted */ await box.bump(`${FRESH}:${dayOf(now)}`, 1, MONTH); } return true;
     },
     /** A game of Word Battle has begun. */
     async game(): Promise<void> { await box.bump(`${GAMES}:${dayOf(clock())}`, 1, MONTH); await box.bump(`${GAMES}:${ALL}`, 1, EVER); },
-    /** The two numbers that change by the minute. */
-    async now(): Promise<Pick<Numbers, "now" | "online" | "today">> { const now = clock(), midnight = Math.floor((now + ZONE) / DAY) * DAY - ZONE; const [online, today] = await Promise.all([box.since(DEVICES, now - HERE), box.since(DEVICES, midnight)]); return { now, online, today }; },
+    /** The numbers that change by the minute. */
+    async now(): Promise<Pick<Numbers, "now" | "online" | "today" | "fresh" | "games">> { const now = clock(), midnight = Math.floor((now + ZONE) / DAY) * DAY - ZONE; const [online, today, [fresh, games]] = await Promise.all([box.since(DEVICES, now - HERE), box.since(DEVICES, midnight), box.many<number>([FRESH, GAMES].map((x) => `${x}:${dayOf(now)}`))]); return { now, online, today, fresh: fresh ?? 0, games: games ?? 0 }; },
+    /** Every device, those who were here last first: also who has no username is seen, though not who it is. */
+    async guests(from = 0): Promise<{ now: number; all: number; guests: Guest[] }> {
+      const now = clock(), [rows, all, how, born] = await Promise.all([box.last(DEVICES, from, PAGE), box.since(DEVICES, 0), box.all<string>(HOW), box.all<number>(BORN)]);
+      return { now, all, guests: rows.map(([device, seen]) => { const [way, kind, tongue, , me] = String(how[device] ?? "").split("."), fresh = !!born[device] && dayOf(born[device]) === dayOf(now); return { id: device.slice(-10), seen, fresh, named: me === "me", ...(way in WAYS_OF && ({ way, kind, tongue } as Pick<Guest, "way" | "kind" | "tongue">)) }; }) };
+    },
     async numbers(users: { since: number; level?: number; learned?: number; answers?: number; xp?: number }[], span = 14): Promise<Numbers> {
       const now = clock(), midnight = Math.floor((now + ZONE) / DAY) * DAY - ZONE, names = Array.from({ length: span }, (_, i) => dayOf(now - (span - 1 - i) * DAY)), titles = Array<number>(TITLES).fill(0), joined: Record<string, number> = {};
       for (const u of users) { titles[titleOf(u.level ?? 1)]++; const d = dayOf(u.since); joined[d] = (joined[d] ?? 0) + 1; }

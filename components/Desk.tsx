@@ -57,7 +57,7 @@ function Menu({ a, part, all }: { a: AdminText; part: Part; all: Look | null }) 
       <p className="flex items-center gap-3 px-2 pt-1"><Star className="size-10" /><span><b className="block text-xl leading-tight">Wonders</b><span className="text-sm text-soft">Admin panel</span></span></p>
       <nav aria-label="Admin panel" className="mt-8"><ul className="space-y-1.5">{PARTS.map(({ id, icon }) => (
         <li key={id}><a href={`#${id}`} aria-current={part === id ? "page" : undefined} className={`flex min-h-13 items-center gap-2.5 rounded-2xl px-3 font-medium transition-colors ${part === id ? "bg-tint text-blue" : "text-soft hover:bg-tint/50 hover:text-ink"}`}><Icon name={icon} /><span className="min-w-0 flex-1 truncate">{nameOf(a, id)}</span>
-          {all && id === "users" && <span className="text-sm text-soft tabular-nums">{money(all.users)}</span>}{all && !all.lasting && id === "base" && <Icon name="warning-circle" className="size-5 text-bad" />}</a></li>))}</ul></nav>
+          {all && id === "users" && <span className="text-sm text-soft tabular-nums">{money(all.all)}</span>}{all && !all.lasting && id === "base" && <Icon name="warning-circle" className="size-5 text-bad" />}</a></li>))}</ul></nav>
       <div className="mt-auto space-y-3 pt-8">
         <div className="flex items-center gap-3 px-2"><Avatar photo={photo} look={look} className="size-11" /><span className="min-w-0"><b className="block truncate font-semibold">{name || a.owner}</b>{user && <span className="block truncate text-sm text-soft">@{user}</span>}</span></div>
         <Link href="/profile" className="btn btn-soft w-full"><Icon name="arrow-left" className="size-5" />{a.toApp}</Link>

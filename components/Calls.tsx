@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useGo } from "@/lib/going";
-import { due, present, signed } from "@/lib/presence";
+import { due, known, present, signed } from "@/lib/presence";
 import { listen, QUICK } from "@/lib/ring";
 import type { Call } from "@/lib/players";
 import type { Ui } from "@/lib/ui";
@@ -22,6 +22,7 @@ const USED = ["pointerdown", "keydown", "visibilitychange", "online", "pageshow"
 /** Somebody calls to a battle: the call comes down from above on every page while the app is open. Nobody without a username is asked about. */
 export function Calls({ t }: { t: Words }) {
   const me = useMe(), path = usePlace(), router = useGo(), [calls, setCalls] = useState<Call[]>([]), fight = path === "/battle";
+  useEffect(() => known(!!me.user), [me.user]);
   useEffect(() => {
     if (!me.user) return setCalls([]);
     let gone = false;

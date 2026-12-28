@@ -14,6 +14,8 @@ export type Store = {
   bump(key: string, by: number, seconds: number): Promise<number>;
   /** When each of many was here last, and how many since a moment. A stamp may wait a little for others, unless it is to be written `soon`. */
   stamp(list: string, who: string, at: number, soon?: boolean): Promise<void>; since(list: string, at: number): Promise<number>;
+  /** Those who were here last, the newest first: so many of them, after the first `from`. */
+  last(list: string, from: number, most: number): Promise<[string, number][]>;
   /** False where things may be forgotten. */
   lasting: boolean;
 };
@@ -31,7 +33,7 @@ const lists = (box: Plain): Omit<Store, keyof Plain | "lasting"> => {
   return {
     all, put: add, stamp: add, many: <T>(keys: string[]) => Promise.all(keys.map((k) => box.get<T>(k))),
     bump: (key, by, seconds) => one(async () => { const n = ((await box.get<number>(key)) ?? 0) + by; await box.set(key, n, seconds); return n; }),
-    since: async (list, at) => Object.values(await all<number>(list)).filter((x) => x >= at).length,
+    since: async (list, at) => Object.values(await all<number>(list)).filter((x) => x >= at).length, last: async (list, from, most) => Object.entries(await all<number>(list)).sort((x, y) => y[1] - x[1]).slice(from, from + most),
   };
 };
 
@@ -46,6 +48,7 @@ export function redis(url: string, token: string): Store {
   const out = async (list: string) => { const h = held.get(list); if (!h?.rows.size) return; const rows = [...h.rows]; h.rows.clear(); h.wrote = Date.now(); await ask("ZADD", list, "GT", ...rows.flatMap(([who, at]) => [at, who])); };
   return {
     lasting: true, put: async (list, name, value) => void (await ask("HSET", list, name, JSON.stringify(value))), since: async (list, at) => { await out(list); return Number(await ask("ZCOUNT", list, at, "+inf")); },
+    last: async (list, from, most) => { await out(list); const r = ((await ask("ZRANGE", list, from, from + most - 1, "REV", "WITHSCORES")) ?? []) as (string | number)[]; return Array.from({ length: r.length / 2 }, (_, i): [string, number] => [String(r[2 * i]), Number(r[2 * i + 1])]); },
     stamp: async (list, who, at, soon) => { const h = held.get(list) ?? held.set(list, { rows: new Map(), wrote: 0 }).get(list)!; h.rows.set(who, Math.max(at, h.rows.get(who) ?? 0)); if (soon || Date.now() - h.wrote > TOGETHER) await out(list); },
     many: async <T>(keys: string[]) => (keys.length ? ((await ask("MGET", ...keys)) as (string | null)[]).map((v) => (v === null ? null : (JSON.parse(v) as T))) : []),
     bump: async (key, by, seconds) => { const n = Number(await ask("INCRBY", key, by)); if (n === by) await ask("EXPIRE", key, seconds); return n; },
@@ -56,11 +59,11 @@ export function redis(url: string, token: string): Store {
 /** On the day a database is connected it is empty, while the names, the pictures and the progress of everybody, and all that was counted, still lie in the cache. What the database does not know is taken over from there when it is
     asked for, so nobody loses a name, and the owner of the site stays its owner. Only what has to last; the rest begins anew. */
 const LASTS = /^(person|copy|photo|board|users|gone|news|letters|days|fresh|games|how)/;
-export const moved = (to: Store, from: Store): Store => { const before = async <T>(key: string): Promise<T | null> => { const old = LASTS.test(key) ? await from.get<T>(key).catch(() => null) : null; if (old === null) return null; await to.set(key, old, LONG); if (key.startsWith("person")) for (const part of ["copy", "photo"]) { const k = key.replace("person", part); if ((await to.get(k)) === null) await before(k); } return old; } /* an account brings its words and its picture along: whoever does not come for weeks loses nothing either */, taken = new Map<string, Promise<void>>(); return ({
+export const moved = (to: Store, from: Store): Store => { const before = async <T>(key: string): Promise<T | null> => { const old = LASTS.test(key) ? await from.get<T>(key).catch(() => null) : null; if (old === null) return null; await to.set(key, old, LONG); if (key.startsWith("person")) for (const part of ["copy", "photo"]) { const k = key.replace("person", part); if ((await to.get(k)) === null) await before(k); } return old; } /* an account brings its words and its picture along: whoever does not come for weeks loses nothing either */, taken = new Map<string, Promise<void>>(), here = (list: string): Promise<void> => { const take = async () => { if ((await to.bump(`moved:${list}`, 1, LONG)) === 1) for (const [who, last] of Object.entries(await from.all<number>(list).catch(() => ({})))) await to.stamp(list, who, last); }; return taken.get(list) ?? taken.set(list, take().catch((e) => { taken.delete(list); throw e; })).get(list)!; }; /* several counts are asked for at once, and all wait until the old stamps are here */ return ({
   ...to,
   get: async <T>(key: string) => (await to.get<T>(key)) ?? before<T>(key), many: async <T>(keys: string[]) => Promise.all((await to.many<T>(keys)).map((v, i) => v ?? before<T>(keys[i]))),
   bump: async (key, by, seconds) => { const n = await to.bump(key, by, seconds), old = n === by && LASTS.test(key) ? await from.get<number>(key).catch(() => null) : null; return old ? to.bump(key, old, seconds) : n; }, // the first one here goes on from the number there
-  since: async (list, at) => { const take = async () => { if ((await to.bump(`moved:${list}`, 1, LONG)) === 1) for (const [who, last] of Object.entries(await from.all<number>(list).catch(() => ({})))) await to.stamp(list, who, last); }; await (taken.get(list) ?? taken.set(list, take().catch((e) => { taken.delete(list); throw e; })).get(list)); return to.since(list, at); }, // several counts are asked for at once, and all wait until the old stamps are here
+  since: async (list, at) => { await here(list); return to.since(list, at); }, last: async (list, first, most) => { await here(list); return to.last(list, first, most); },
   drop: async (key) => { await to.drop(key); if (LASTS.test(key)) await from.drop(key).catch(() => {}); },
   all: async <T>(list: string) => { const old: Record<string, T> = LASTS.test(list) ? await from.all<T>(list).catch(() => ({})) : {}, now = await to.all<T>(list); for (const name in old) if (!(name in now) && old[name] !== null) await to.put(list, name, old[name]); return { ...old, ...now }; }, // a name that was given up stands in the new list as null, and covers the old line
 }); };
