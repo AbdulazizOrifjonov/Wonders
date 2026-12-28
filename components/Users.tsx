@@ -24,8 +24,8 @@ const WIDE = "lg:grid-cols-[3rem_minmax(0,1.35fr)_minmax(0,1.25fr)_4rem_5.5rem_7
 
 const agoText = (ago: number, a: AdminText) => { const m = Math.max(2, Math.round(ago / 60_000)), h = Math.round(m / 60), [text, n] = isHere(ago) ? [a.agoNow, 0] : m < 60 ? [a.agoMin, m] : m < 1_440 ? [a.agoHour, h] : [a.agoDay, Math.round(m / 1_440)]; return text.replace("{n}", String(n)); };
 
-/** Everybody with a username; `short`: those who were here last. `round` grows when the panel is to be read anew, `onChange` tells it that somebody was deleted or got another name. */
-export function Users({ a, t, locale, short, round, onChange }: { a: AdminText; t: Ui; locale: "uz" | "ru" | "en"; short?: boolean; round: number; onChange: () => void }) {
+/** Everybody with a username; `short`: those who were here last. `round` grows when the panel is to be read anew, `onChange` tells it that somebody was deleted or got another name, `onWrite` that the owner wants to write to somebody. */
+export function Users({ a, t, locale, short, round, onChange, onWrite }: { a: AdminText; t: Ui; locale: "uz" | "ru" | "en"; short?: boolean; round: number; onChange: () => void; onWrite: (user: string) => void }) {
   const [ask, setAsk] = useState(""), [by, setBy] = useState<(typeof ORDERS)[number]>("seen"), [got, setGot] = useState<Answers["users"] | string | null>(null), [who, setWho] = useState<Open | null>(null), [note, setNote] = useState(""), turn = useRef(0), list = got && typeof got === "object" ? got : null;
   const load = useCallback(async (find: string, from = 0) => { const mine = ++turn.current, next = await admin("users", { find, from, by }); if (mine !== turn.current) return; setGot((was) => (from && typeof next === "object" && was && typeof was === "object" ? { ...next, users: [...was.users, ...next.users.filter((u) => !was.users.some((x) => x.user === u.user))] } : next)); }, [by]);
   useEffect(() => { const timer = setTimeout(() => void load(ask), ask ? 350 : 0); return () => clearTimeout(timer); }, [ask, load, round]);
@@ -52,7 +52,7 @@ export function Users({ a, t, locale, short, round, onChange }: { a: AdminText; 
                 {!short && <span className="pointer-events-auto hidden justify-end gap-1.5 lg:order-2 lg:flex">{u.user !== BOSS && <><button type="button" aria-label={`${a.rename}: @${u.user}`} title={a.rename} onClick={() => open(u, list.now, "rename")} className="round size-10"><Icon name="pencil-simple" className="size-5" /></button><button type="button" aria-label={`${a.remove}: @${u.user}`} title={a.remove} onClick={() => open(u, list.now, "remove")} className="round size-10 text-bad"><Icon name="trash" className="size-5" /></button></>}</span>}
               </div></li>); })}</ul>)}
       {short ? list && list.all > SHORT && <a href="#users" className="btn btn-soft mt-4 w-full">{a.everybody}</a> : list && list.users.length < list.all && <button type="button" onClick={() => void load(ask, list.users.length)} className="btn btn-soft mt-4 w-full">{a.more}</button>}
-      <Sheet open={!!who} onClose={() => setWho(null)} title={who?.what === "rename" ? a.rename : who?.what === "remove" ? a.remove : a.card} close={t.close}>{who && (who.what === "look" ? <Look who={who} a={a} t={t} locale={locale} onWhat={(what) => setWho({ ...who, what })} />
+      <Sheet open={!!who} onClose={() => setWho(null)} title={who?.what === "rename" ? a.rename : who?.what === "remove" ? a.remove : a.card} close={t.close}>{who && (who.what === "look" ? <Look who={who} a={a} t={t} locale={locale} onWhat={(what) => setWho({ ...who, what })} onWrite={() => { setWho(null); onWrite(who.row.user); }} />
         : who.what === "rename" ? <Rename key={who.row.user} row={who.row} a={a} t={t} onBack={() => setWho(null)} onDone={(to) => done(a.renamed.replace("{a}", who.row.user).replace("{b}", to), (all) => all.map((u) => (u.user === who.row.user ? { ...u, user: to } : u)))} />
           : <Remove key={who.row.user} row={who.row} a={a} onBack={() => setWho(null)} onDone={() => done(a.removed.replace("{u}", who.row.user), (all) => all.filter((u) => u.user !== who.row.user))} />)}</Sheet>
     </section>
@@ -62,12 +62,13 @@ export function Users({ a, t, locale, short, round, onChange }: { a: AdminText; 
 const why = (e: string, a: AdminText, t: Ui) => ({ name: t.userRule, taken: a.nameTaken, own: a.ownNote, nobody: a.sleeping })[e] ?? a.net;
 const Head = ({ row, a }: { row: Row; a: AdminText }) => <div className="flex items-center gap-4"><Avatar photo={photoOf(row)} look={row.look} className="size-14" /><span className="min-w-0"><b className="block truncate text-lg font-semibold">@{row.user}</b><span className="block truncate text-soft">{row.name || a.noName}</span></span></div>;
 
-function Look({ who: { row, ago, person }, a, t, locale, onWhat }: { who: Open; a: AdminText; t: Ui; locale: "uz" | "ru" | "en"; onWhat: (what: "rename" | "remove") => void }) {
+function Look({ who: { row, ago, person }, a, t, locale, onWhat, onWrite }: { who: Open; a: AdminText; t: Ui; locale: "uz" | "ru" | "en"; onWhat: (what: "rename" | "remove") => void; onWrite: () => void }) {
   return (
     <>
       {person ? <PersonCard person={person} ago={ago} t={t} /> : person === null ? <><Head row={row} a={a} /><p className="mt-4 text-soft text-pretty">{a.sleeping}</p></> : <div aria-busy className="bones"><Bone className="h-88 rounded-3xl" /></div>}
       <p className="mt-4 flex items-center gap-2 break-all"><Icon name="envelope" className="size-5 shrink-0 text-blue" />{row.mail || <span className="text-soft">{a.noMail}</span>}</p><p className="mt-2 flex items-center gap-2"><Icon name="calendar-check" className="size-5 shrink-0 text-blue" />{a.since.replace("{d}", written(row.since, locale, true))}</p>
-      {row.user === BOSS ? <p className="mt-5 border-t border-line pt-4 text-soft text-pretty">{a.ownNote}</p> : <div className="mt-6 grid gap-3 sm:grid-cols-2">{person !== null && <button type="button" onClick={() => onWhat("rename")} className="btn btn-soft"><Icon name="pencil-simple" className="size-5" />{a.rename}</button>}<button type="button" onClick={() => onWhat("remove")} className="btn btn-soft text-bad"><Icon name="trash" className="size-5" />{a.remove}</button></div>}
+      <button type="button" onClick={onWrite} className="btn mt-6 w-full"><Icon name="envelope" className="size-5" />{a.writeTo}</button>
+      {row.user === BOSS ? <p className="mt-5 border-t border-line pt-4 text-soft text-pretty">{a.ownNote}</p> : <div className="mt-3 grid gap-3 sm:grid-cols-2">{person !== null && <button type="button" onClick={() => onWhat("rename")} className="btn btn-soft"><Icon name="pencil-simple" className="size-5" />{a.rename}</button>}<button type="button" onClick={() => onWhat("remove")} className="btn btn-soft text-bad"><Icon name="trash" className="size-5" />{a.remove}</button></div>}
     </>
   );
 }

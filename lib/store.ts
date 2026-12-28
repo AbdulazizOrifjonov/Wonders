@@ -55,7 +55,7 @@ export function redis(url: string, token: string): Store {
 }
 /** On the day a database is connected it is empty, while the names, the pictures and the progress of everybody, and all that was counted, still lie in the cache. What the database does not know is taken over from there when it is
     asked for, so nobody loses a name, and the owner of the site stays its owner. Only what has to last; the rest begins anew. */
-const LASTS = /^(person|copy|photo|board|users|gone|news|days|fresh|games)/;
+const LASTS = /^(person|copy|photo|board|users|gone|news|letters|days|fresh|games|how)/;
 export const moved = (to: Store, from: Store): Store => { const before = async <T>(key: string): Promise<T | null> => { const old = LASTS.test(key) ? await from.get<T>(key).catch(() => null) : null; if (old !== null) await to.set(key, old, LONG); return old; }, taken = new Map<string, Promise<void>>(); return ({
   ...to,
   get: async <T>(key: string) => (await to.get<T>(key)) ?? before<T>(key), many: async <T>(keys: string[]) => Promise.all((await to.many<T>(keys)).map((v, i) => v ?? before<T>(keys[i]))),

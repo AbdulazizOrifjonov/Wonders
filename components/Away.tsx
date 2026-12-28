@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { begin, useKeep } from "@/lib/keep";
 import { useAway } from "@/lib/net";
-import { installed } from "./Install";
+import { installed } from "@/lib/phone";
 import { Icon } from "./Icon";
 
 const CALM = 8_000; // the app first opens in peace

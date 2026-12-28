@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { username } from "./arena.ts";
 import { boss, fair } from "./boss.ts";
+import { letters } from "./letters.ts";
 import { isLook, LEARNER, type Look } from "./looks.ts";
 import { BOSS } from "./owner.ts";
 import { BADGES, MAX_NAME } from "./progress.ts";
@@ -15,7 +16,7 @@ type Kept = Person & { trace: string; since: number; /** the experience in the c
 /** What stays behind where the owner of the site took a username away: the phone that comes with this trace is told so, or goes on under the name `to`. Without a trace it is meant for any phone. */
 type Mark = { trace: string; to?: string; at: number };
 /** One line of the list of all users, for the admin panel. */
-export type Row = { name: string; look: Look; photo: number; level: number; seen: number; since: number; mail?: string; /** experience and games; a line written before they were kept has none */ xp?: number; games?: number };
+export type Row = { name: string; look: Look; photo: number; level: number; seen: number; since: number; mail?: string; /** experience, games, learned words and answers; a line written before they were kept has none */ xp?: number; games?: number; learned?: number; answers?: number };
 /** One line of the ranking. */
 export type Place = Pick<Person, "user" | "photo"> & { name: string; look: Look; words: number; rated: number; frame: FrameId | ""; at: number };
 export type Ranking = { top: Place[]; /** from 1; 0 for somebody who is not in it */ place: number; all: number };
@@ -56,7 +57,7 @@ export function players(given?: Store, clock: () => number = Date.now) {
   const box = given ?? store(), quick = given ?? brief();
   const near = lately.get(box) ?? lately.set(box, new Map()).get(box)!;
   const at = (user: string) => `person${ERA}:${user}`, inbox = (user: string) => `calls${ERA}:${user}`, picture = (user: string) => `photo${ERA}:${user}`, copy = (user: string) => `copy${ERA}:${user}`, left = (user: string) => `gone${ERA}:${user}`;
-  const read = (user: string) => box.get<Kept>(at(user)), rowOf = (k: Kept): Row => ({ name: k.card.name, look: k.card.look, photo: k.photo, level: k.card.level, seen: k.seen, since: k.since, xp: k.card.xp, games: k.card.games, ...(k.mail && { mail: k.mail }) });
+  const read = (user: string) => box.get<Kept>(at(user)), rowOf = (k: Kept): Row => ({ name: k.card.name, look: k.card.look, photo: k.photo, level: k.card.level, seen: k.seen, since: k.since, xp: k.card.xp, games: k.card.games, learned: k.card.learned, answers: k.card.answers, ...(k.mail && { mail: k.mail }) });
   const write = async (k: Kept, soon = false) => { await box.set(at(k.user), k, KEEP); await box.put(USERS, k.user, rowOf(k), soon); };
   const marks = async (user: string) => (await box.get<Mark[]>(left(user))) ?? [], mark = async (user: string, m: Omit<Mark, "at">) => box.set(left(user), [{ ...m, at: clock() }, ...(await marks(user)).filter((x) => x.trace !== m.trace)].slice(0, 5), KEEP), unmark = async (user: string, m: Mark) => box.set(left(user), (await marks(user)).filter((x) => x.trace !== m.trace), KEEP);
   /** Everything under a username goes, and the name is free. */
@@ -88,13 +89,13 @@ export function players(given?: Store, clock: () => number = Date.now) {
       }
       if (user !== asked && !his) return "taken"; if (was && user === BOSS && b === "none" && !(await fair(box, key + last, his, clock))) return his ? "many" : "taken"; if (was && !his && b === "none") return ask.login === true && was.born ? `born:${was.born}` : "taken"; const old = his ? was : null; // the owner of the site gets the name back from whoever had it, but nothing of theirs
       if (was && !his) { await box.drop(picture(user)); await box.drop(copy(user)); }
-      const now = clock(), before = username(ask.before), card = cleanCard(ask.card), back = old && ask.login === true ? await box.get<string>(copy(user)) : null; // the device puts it together with its own and sends the whole again
+      const now = clock(), before = username(ask.before), former = before && before !== user && !old ? await own(before, last) : null, card = cleanCard(ask.card), back = old && ask.login === true ? await box.get<string>(copy(user)) : null; // the device puts it together with its own and sends the whole again
       const sent = back ? undefined : ask.photo, photo = sent === undefined ? undefined : cleanPhoto(sent), keep = !back && typeof ask.copy === "string" && ask.copy.length <= COPY && card.xp >= (old?.kept ?? 0) * 0.8 ? ask.copy : undefined; // a forgotten word takes some points away; a device with far less does not cover the copy
-      const next: Kept = { user, card: back ? old!.card : card, photo: photo ? now : sent === null ? 0 : (old?.photo ?? 0), seen: now, trace: trace(key), since: old?.since ?? now, kept: ask.copy === null ? 0 : keep !== undefined ? card.xp : old?.kept, mail: (ask.mail === undefined || (back && !ask.mail) ? old?.mail : cleanMail(ask.mail)) || undefined, ...(old?.born && same(key, old.trace) && { born: old.born }) };
+      const next: Kept = { user, card: back ? old!.card : card, photo: photo ? now : sent === null ? 0 : (old?.photo ?? 0), seen: now, trace: trace(key), since: old?.since ?? former?.since ?? now, kept: ask.copy === null ? 0 : keep !== undefined ? card.xp : old?.kept, mail: (ask.mail === undefined || (back && !ask.mail) ? old?.mail : cleanMail(ask.mail)) || undefined, ...(old?.born && same(key, old.trace) && { born: old.born }) };
       if (photo) await box.set(picture(user), photo.toString("base64"), KEEP); else if (sent === null) await box.drop(picture(user));
       if (keep !== undefined) await box.set(copy(user), keep, KEEP); else if (ask.copy === null) await box.drop(copy(user));
       await write(next, !old || old.card.name !== next.card.name || old.photo !== next.photo || old.mail !== next.mail); near.delete(user); if (!old) { const check = await read(user); if (check && !same(key, check.trace)) return "taken"; } // two people took it in the same moment
-      if (before && before !== user && !old && (await own(before, last))) { await clear(before); await rank(open(next), before); } else await rank(open(next));
+      if (former) { await clear(former.user); await letters(box, clock).moved(former.user, user); await rank(open(next), former.user); } else await rank(open(next));
       return { ...open(next), ...(back && { copy: back, mail: next.mail }) };
     },
     /** Everybody who has a username, those who were here last first. Without a database a line of the list may get lost, or come back after its account is gone, so the accounts themselves are asked, and those in the ranking are looked for too. */
@@ -107,13 +108,13 @@ export function players(given?: Store, clock: () => number = Date.now) {
     /** The owner of the site takes a username away, with everything under it. Null when it is done. */
     async remove(given: unknown): Promise<"own" | "nobody" | null> {
       const user = username(given); if (!user) return "nobody"; if (user === BOSS) return "own"; const k = await read(user); if (!k && !(await box.all<Row | null>(USERS))[user]) return "nobody";
-      await mark(user, { trace: k?.trace ?? "" }); await clear(user); const all = (await box.get<Place[]>(BOARD)) ?? []; if (all.some((r) => r.user === user)) await box.set(BOARD, all.filter((r) => r.user !== user), KEEP); return null;
+      await mark(user, { trace: k?.trace ?? "" }); await clear(user); await letters(box, clock).moved(user); const all = (await box.get<Place[]>(BOARD)) ?? []; if (all.some((r) => r.user === user)) await box.set(BOARD, all.filter((r) => r.user !== user), KEEP); return null;
     },
     /** The owner of the site gives somebody another username. The password, the results and the picture stay; the phone follows by itself, because it finds the mark under the former name. */
     async rename(given: unknown, wish: unknown): Promise<"own" | "nobody" | "name" | "taken" | { user: string }> {
       const user = username(given), to = username(wish); if (!user) return "nobody"; if (!to) return "name"; if (user === BOSS) return "own"; if (to === BOSS) return "taken"; const k = await read(user); if (!k) return "nobody"; if (to === user) return { user }; if (await read(to)) return "taken";
       const next: Kept = { ...k, user: to, born: k.born ?? user }; for (const place of [picture, copy]) { const x = await box.get<string>(place(user)); if (x) await box.set(place(to), x, KEEP); else await box.drop(place(to)); }
-      await write(next, true); near.delete(to); const check = await read(to); if (check && check.trace !== k.trace) return "taken"; await mark(user, { trace: k.trace, to }); await clear(user); await rank(open(next), user); return { user: to };
+      await write(next, true); near.delete(to); const check = await read(to); if (check && check.trace !== k.trace) return "taken"; await mark(user, { trace: k.trace, to }); await clear(user); await letters(box, clock).moved(user, to); await rank(open(next), user); return { user: to };
     },
     find: async (user: unknown): Promise<Person | null> => { const name = username(user), k = name && (await read(name)); return k ? open(k) : null; },
     /** The best, and the place of one learner among all who have played. */

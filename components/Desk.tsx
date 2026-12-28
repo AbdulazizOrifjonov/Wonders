@@ -16,9 +16,10 @@ import { Bars, DayChart } from "./Charts";
 import { Count } from "./Count";
 import { Icon } from "./Icon";
 import { Star } from "./Star";
+import { THREE } from "./Stock";
 
 type Look = Answers["look"];
-const PARTS = [{ id: "stats", icon: "gauge" }, { id: "users", icon: "users" }, { id: "news", icon: "megaphone" }, { id: "base", icon: "database" }] as const;
+const PARTS = [{ id: "stats", icon: "gauge" }, { id: "users", icon: "users" }, { id: "news", icon: "megaphone" }, { id: "words", icon: "translate" }, { id: "base", icon: "database" }] as const;
 export type Part = (typeof PARTS)[number]["id"];
 const hear = (go: () => void) => { addEventListener("hashchange", go); return () => removeEventListener("hashchange", go); };
 /** The open part of the panel stands in the address (/admin#users), so the back button of a phone goes from part to part. */
@@ -27,7 +28,7 @@ export function usePart(): Part { const hash = useSyncExternalStore(hear, () => 
 const SHUT = "wonders.desk", hearShut = (go: () => void) => { addEventListener(SHUT, go); return () => removeEventListener(SHUT, go); };
 const useShut = () => useSyncExternalStore(hearShut, () => { try { return localStorage.getItem(SHUT) === "1"; } catch { return false; } }, () => false);
 const putShut = (shut: boolean) => { try { if (shut) localStorage.setItem(SHUT, "1"); else localStorage.removeItem(SHUT); } catch { /* it stays open then */ } dispatchEvent(new Event(SHUT)); };
-const nameOf = (a: AdminText, id: Part) => ({ stats: a.stats, users: a.users, news: a.newsTab, base: a.base })[id];
+const nameOf = (a: AdminText, id: Part) => ({ stats: a.stats, users: a.users, news: a.newsTab, words: a.words, base: a.base })[id];
 
 /** The frame of the panel: its menu stands beside it on a computer, in the place of the site's own one (.desk in globals.css), and slides in from the side on a phone. The three lines open and shut it on both. */
 export function Desk({ a, t, part, all, onFresh, children }: { a: AdminText; t: Ui; part: Part; all: Look | null; onFresh: () => Promise<void>; children: React.ReactNode }) {
@@ -74,6 +75,8 @@ export function Overview({ all, a, t, locale, lately }: { all: Look; a: AdminTex
   const yesterday = (of: (d: Day) => number) => { const past = all.days.slice(0, -1); return past.some(of) ? `${a.yesterday.replace("{n}", money(of(past[past.length - 1])))}, ` : ""; }; // nothing is said about a day on which it was not counted yet
   const today = [[a.today, all.today, yesterday((d) => d.n) + a.weekN.replace("{n}", money(all.week))], [a.newDevices, all.fresh, yesterday((d) => d.fresh) + a.total.replace("{n}", money(all.all))], [a.newNames, all.joined, yesterday((d) => d.joined) + a.total.replace("{n}", money(all.users))], [a.plays, all.games, yesterday((d) => d.games) + a.total.replace("{n}", money(all.gamesAll))]] as const;
   const small = [[a.newDevices, (d: Day) => d.fresh], [a.newNames, (d: Day) => d.joined], [a.battles, (d: Day) => d.games]] as const;
+  const done = [[a.learnedAll, all.done.learned], [a.answersAll, all.done.answers], [a.pointsAll, all.done.xp]] as const, { way, kind, tongue } = all.how, told = way.app + way.home + way.tab;
+  const ways: [string, [string, number][]][] = [[a.openHow, [[a.wayApp, way.app], [a.wayHome, way.home], [a.wayTab, way.tab]]], [a.kinds, [["Android", kind.android], ["iPhone, iPad", kind.apple], ["Windows", kind.windows], [a.kindOther, kind.other]]], [a.tongues, [[a.inUz, tongue.uz], [a.inRu, tongue.ru], [a.inEn, tongue.en]]]];
   return (
     <>
       {!all.lasting && <p className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-[1.5px] border-line bg-card px-4 py-3"><Icon name="warning-circle" className="size-6 text-bad" /><span className="min-w-52 flex-1 text-pretty">{a.forget}</span><a href="#base" className="font-semibold text-blue underline-offset-4 hover:underline">{a.howTo}</a></p>}
@@ -97,6 +100,11 @@ export function Overview({ all, a, t, locale, lately }: { all: Look; a: AdminTex
           <section className="tile p-5 sm:p-6"><h2 className="text-lg font-semibold">{a.ranks}</h2><Bars rows={all.titles.map((n, i) => [t[`title_${i}` as "title_0"], n])} /></section>
         </div>
       </div>
+      <h2 className="mt-9 mb-4 text-xl font-semibold">{a.together}</h2>
+      <section aria-label={a.together} className="tile overflow-hidden"><dl className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">{done.map(([name, n]) => <div key={name} className="flex flex-col bg-card p-4 sm:p-5"><dt className="text-sm font-medium text-soft text-balance">{name}</dt><dd className="mt-auto pt-1 text-2xl font-bold tabular-nums sm:text-3xl">{money(n)}</dd></div>)}
+        <div className="relative flex flex-col bg-card p-4 transition-colors hover:bg-tint/50 sm:p-5"><dt className="text-sm font-medium text-balance"><a href="#words" className="text-blue after:absolute after:inset-0">{a.wordsInBase}</a></dt><dd className="mt-auto pt-1 text-2xl font-bold tabular-nums sm:text-3xl">{money(THREE)}</dd></div></dl></section>
+      <h2 className="mt-9 text-xl font-semibold">{a.openTitle}</h2><p className="mt-1 mb-4 text-sm text-soft">{a.openNote}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{ways.map(([name, rows]) => <section key={name} className="tile p-5 sm:p-6"><h3 className="font-semibold">{name}</h3>{told ? <Bars rows={rows} /> : <p className="mt-3 text-sm text-soft">{a.noneYet}</p>}</section>)}</div>
       <p className="mt-5 max-w-[75ch] text-sm text-soft text-pretty">{a.counted}</p>
     </>
   );

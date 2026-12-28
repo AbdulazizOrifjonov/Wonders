@@ -16,6 +16,8 @@ const FIRST = "wonders.since"; // "wonders.first" belongs to lib/keep.ts
 /** The day of the first opening on this device; "0" for whoever was here before it was written down. */
 export function firstDay(today: string): string { try { const had = localStorage.getItem(FIRST); if (had) return had; const day = kept(WELCOME) || kept(PLAN) || kept("wonders.progress") ? "0" : today; localStorage.setItem(FIRST, day); return day; } catch { return today; } }
 export const nameDue = (user: string | null, first: string, today: string) => !user && first < today;
+/** Somebody who really learns here: ten answers, a game of Word Battle or a second day. In an installed app the reminder comes then, even on the first day: the name is taken where it will stay. */
+export const lively = (p: Pick<Progress, "days" | "games">) => p.games > 0 || Object.keys(p.days).length > 1 || Object.values(p.days).reduce((n, x) => n + x, 0) >= 10;
 
 /** A username that fits a name: "Jasur Rahimov" gives "jasur_rahimov", "Жасур" gives "jasur". Empty when nothing can be made of it. */
 const LATIN: Record<string, string> = { а: "a", б: "b", в: "v", г: "g", ғ: "g", д: "d", е: "e", ё: "yo", ж: "j", з: "z", и: "i", й: "y", к: "k", қ: "q", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ў: "o", ф: "f", х: "x", ҳ: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sh", ъ: "", ы: "i", ь: "", э: "e", ю: "yu", я: "ya" };
